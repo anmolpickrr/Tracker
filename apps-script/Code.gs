@@ -2906,11 +2906,31 @@ function dropOldTrishla_() {
   }
   clearCache_(); bumpVersion_();
 }
+/* One-time, asked for by the owner (27 and 30 Nov 2026): remove Trishla's old Inactive team-list row(s). The dashboard
+ * hides inactive people's names, so the row showed as "T - Inactive User"; its real name is Trishla / Trishla Raj or it
+ * lists trishla.raj@shiprocket.com. Only Inactive rows are removed; her Active "Trishla" row is kept. */
+function dropInactiveTrishla_() {
+  const sh = openTab_(teamSource_()), v = sh.getDataRange().getValues(), hd = v[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  const cn = hd.findIndex(function (h) { return /^name/.test(h); }), cs = hd.findIndex(function (h) { return /^status/.test(h); }), ca = hd.findIndex(function (h) { return /also|alias/.test(h); });
+  if (cn < 0 || cs < 0) throw new Error('team list needs Name and Status columns');
+  let active = false; const gone = [];
+  for (let i = 1; i < v.length; i++) { const n = String(v[i][cn]).trim().toLowerCase(); if (/^trishla\b/.test(n) && !/inactive|left|former|^no$/i.test(String(v[i][cs]).trim())) active = true; }
+  if (!active) throw new Error('no Active Trishla row yet; nothing removed');
+  for (let i = v.length - 1; i >= 1; i--) {
+    const n = String(v[i][cn]).trim(), st = String(v[i][cs]).trim(), al = ca >= 0 ? String(v[i][ca]).toLowerCase() : '';
+    if (!/inactive|left|former|^no$/i.test(st)) continue;
+    if (!/^trishla\b/i.test(n) && al.indexOf('trishla.raj@shiprocket.com') < 0) continue;
+    sh.deleteRow(i + 1); gone.push(n + ' (row ' + (i + 1) + ')');
+  }
+  if (gone.length) audit_([{ who: 'system', role: 'Admin', action: 'Team member removed', sheet: sh.getParent().getName(), tab: sh.getName(), record: 'Trishla', details: 'Old Inactive row(s) removed at the owner\'s request: ' + gone.join(', ') }]);
+  clearCache_(); bumpVersion_(); try { CacheService.getScriptCache().remove('users'); } catch (e) {}
+}
 /* Housekeeping on the 10-minute timer, so nobody has to run anything by hand:
  * - once: replace SESSION_SECRET and API_KEY (their values were shared in a screenshot on 10 Nov 2026; everyone signs in again);
  * - pick the fastest working Gemini model when there is none yet, then once a week. */
 function maintenance_() {
   const p = PropertiesService.getScriptProperties();
+  if (!secondary_() && !p.getProperty('TRISHLA_2026_11_30')) { try { dropInactiveTrishla_(); p.setProperty('TRISHLA_2026_11_30', new Date().toISOString()); } catch (e) { console.log('trishla inactive rows: ' + e); } }
   if (!secondary_() && !p.getProperty('TRISHLA_2026_11_27c')) { try { dropOldTrishla_(); p.setProperty('TRISHLA_2026_11_27c', new Date().toISOString()); } catch (e) { console.log('trishla old row: ' + e); } }
   if (!secondary_() && !p.getProperty('TRISHLA_2026_11_27b')) { try { trishlaSetup_(); p.setProperty('TRISHLA_2026_11_27b', new Date().toISOString()); } catch (e) { console.log('trishla: ' + e); } }
   if (!secondary_() && p.getProperty('TEAM_PERMS_2026_11_27') && !p.getProperty('TEAM_PERMS_2026_11_27b')) { try { applyTeamDefaults_(/^(trishla|shivam)/i); p.setProperty('TEAM_PERMS_2026_11_27b', new Date().toISOString()); } catch (e) { console.log('team defaults b: ' + e); } }
@@ -3167,7 +3187,10 @@ function teamMatch_(user, members) {
   const gname = String(user.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const aliasesOf = function (m) { return String(m.aliases || '').toLowerCase().split(/\s*[,;\n]\s*/).map(function (x) { return x.trim(); }).filter(Boolean); };
   const nm = function (m) { return String(m.name || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
-  let hit = email && members.filter(function (m) { return aliasesOf(m).indexOf(email) >= 0; })[0];
+  // An Active row always wins, at every step: an old Inactive row that still lists the same email or name (shown as
+  // "T - Inactive User") must never be picked over the person's Active row.
+  const byEmail = email ? members.filter(function (m) { return aliasesOf(m).indexOf(email) >= 0; }) : [];
+  let hit = byEmail.filter(function (m) { return m.status !== 'Inactive'; })[0];
   if (hit) return hit;
   const tries = [gname, parts.join(' '), local].filter(function (x) { return x && x.length > 1; });
   // An Active person always wins over an Inactive row: a Google profile named "T - Inactive User" must never pull
@@ -3179,6 +3202,7 @@ function teamMatch_(user, members) {
   const fit = function (m) { const f = nm(m).split(' ')[0]; return firsts.indexOf(f) >= 0 || aliasesOf(m).some(function (a) { return firsts.indexOf(a.split(' ')[0]) >= 0 && a.indexOf('@') < 0; }); };
   const act = firsts.length ? members.filter(function (m) { return m.status !== 'Inactive' && fit(m); }) : [];
   if (act.length === 1) return act[0];
+  if (byEmail[0]) return byEmail[0];
   if (named[0]) return named[0];
   if (!firsts.length) return null;
   const any = members.filter(fit);

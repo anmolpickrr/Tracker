@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-11-30-one-person', date: '2026-11-30', kind: 'fixed', who: 'page:access', title: 'One name per person everywhere',
+    what: 'A person with an old Inactive row on the team list is now always matched to their Active row, so the Access page, Team page, filters and My work show the same name.',
+    does: 'Trishla\'s old Inactive row (shown as "T - Inactive User") is removed from the team list once; she appears only as Trishla.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-11-29-scroll', date: '2026-11-29', kind: 'fixed', who: 'all', title: 'Smooth scrolling and no jump to the top',
     what: 'Live updates no longer move the page, even while you are scrolling, and the mouse wheel now works with the pointer over any card.',
     does: 'Stand-up cards show all their tasks and the page itself scrolls, so the wheel is never caught inside a card. Updates keep the page exactly where you are reading.',
