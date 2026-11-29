@@ -3588,9 +3588,9 @@ button.dp-flag:hover { background: color-mix(in srgb, var(--fg) 10%, transparent
 .ed-cst label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--fg); }
 .ed-cst input { accent-color: var(--primary); }
 .t-focus-w:empty { display: none; } .t-focus-w { display: inline-flex; }
-/* ===== Stand-up (Nov 2026): every task listed, cards scroll inside a fixed height ===== */
-[data-draw="standup"] .su { max-height: 640px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-[data-draw="standup"] .su .su-head { position: sticky; top: -1px; z-index: 2; background: var(--panel); padding-bottom: 6px; }
+/* ===== Stand-up (Nov 2026): every task listed. Cards grow to fit and the page is the only thing that scrolls, so the
+   mouse wheel works everywhere (a card that scrolled inside itself, with overscroll contained, swallowed the wheel). */
+[data-draw="standup"] .su .su-head { padding-bottom: 6px; }
 /* Rows waiting on content and writers' content rows: the card's own status chip on the meta line (same shape, size
    and colours as the chips under each name); no extra borders or fills. Late and today keep the usual date colours. */
 .su-item .su-chip { grid-column: 1 / -1; justify-self: start; margin-top: 4px; padding: 2px 9px 2px 8px; font-size: 11px; line-height: 1.5; }
@@ -3746,7 +3746,7 @@ button.dp-flag:hover { background: color-mix(in srgb, var(--fg) 10%, transparent
 .ax-seg-b.on small { background: var(--accent); color: var(--accent-ink); }
 .ax-bar .co-search { width: 16rem; max-width: 100%; }
 /* list */
-.ax-list { display: grid; margin: 0 -24px -22px; border-top: 1px solid var(--line); max-height: 34rem; overflow: auto; overscroll-behavior: contain; }
+.ax-list { display: grid; margin: 0 -24px -22px; border-top: 1px solid var(--line); max-height: 34rem; overflow: auto; }
 .ax-row { display: grid; grid-template-columns: minmax(13rem, 1.5fr) minmax(8.5rem, .8fr) minmax(10rem, 1fr) minmax(8.5rem, .8fr) auto; align-items: center; gap: 12px 18px; padding: 12px 24px; border-bottom: 1px solid var(--line-2); transition: background .15s; }
 .ax-row:last-child { border-bottom: 0; }
 .ax-row:hover { background: color-mix(in srgb, var(--sunken) 60%, transparent); }
@@ -4043,7 +4043,7 @@ button.wc-kpi:hover { border-color: var(--fg-2); transform: translateY(-1px); }
 .wc-sort { margin-left: auto; }
 .wc-f { margin: -6px 0 0; }
 /* brand table */
-.wc-tbl { display: grid; margin: 0 -24px -22px; border-top: 1px solid var(--line); max-height: 38rem; overflow: auto; overscroll-behavior: contain; }
+.wc-tbl { display: grid; margin: 0 -24px -22px; border-top: 1px solid var(--line); max-height: 38rem; overflow: auto; }
 .wc-th, .wc-br-top { display: grid; grid-template-columns: minmax(12rem, 1.4fr) minmax(8rem, .8fr) minmax(8rem, 1fr) 4.5rem auto; align-items: center; gap: 14px; padding: 0 24px; }
 .wc-th { position: sticky; top: 0; z-index: 1; height: 36px; background: var(--panel); border-bottom: 1px solid var(--line-2); font-size: 11.5px; font-weight: 600; color: var(--muted); }
 .wc-br { border-bottom: 1px solid var(--line-2); }

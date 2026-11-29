@@ -47,13 +47,15 @@
     colors,
     params: () => P,
     setParams(o) {
+      const wasTab = P.tab; const shownTabNow = () => wasTab;
       Object.assign(P, o);
       LS.set('co.view', JSON.stringify({ src: P.src, designer: P.designer, brand: P.brand, type: P.type, stage: P.stage, susort: P.susort, who: P.who, rpreset: P.rpreset, rfrom: P.rfrom, rto: P.rto, rchart: P.rchart }));
       if (o.tab) { try { history.replaceState(null, '', '#' + o.tab); } catch (e) { /* ignore */ } }
       if (o.tab === 'access') axRefresh(true);
       if (o.tab === 'issues') ISS.load();
       if (o.tab && o.tab !== 'tasks' && P.focus) P.focus = null;
-      if (o.tab) { closeNav(); window.scrollTo({ top: 0 }); }
+      if (o.tab) closeNav();
+      if (o.tab && o.tab !== shownTabNow()) window.scrollTo({ top: 0 }); // only a different page starts at the top; re-opening the same page keeps your place
       renderAll();
     },
     setLink(id) { try { history.replaceState(null, '', '#' + id); } catch (e) { /* ignore */ } },
@@ -75,13 +77,16 @@
   const atPath = (root, path) => { let n = root; if (!path) return n; for (const i of path.split('.')) { n = n && n.children[+i]; if (!n) return null; } return n; };
   const keyOf = (n) => n.id || n.dataset.draw || n.dataset.k || n.dataset.tab || (typeof n.className === 'string' ? n.className.split(' ')[0] : '');
   function keepPlace(el, fn) {
+    // Every redraw keeps the page where it is: the section holds its height while it is rebuilt, so the page never
+    // collapses and the browser never pulls the scroll back to the top. (Before, a redraw within 0.7 s of a wheel or
+    // key skipped this, which is exactly when someone is scrolling and reading.) Only focus is left alone then.
     const background = Date.now() - USER.at > 700;
-    if (!background || !el.isConnected) { fn(); return; }
+    if (!el.isConnected) { fn(); return; }
     const before = el.innerHTML;
     const sx = window.scrollX, sy = window.scrollY, h = el.offsetHeight;
     const scrolled = [...el.querySelectorAll('*')].filter((n) => n.scrollTop > 0 || n.scrollLeft > 0).map((n) => ({ path: pathOf(el, n), key: keyOf(n), t: n.scrollTop, l: n.scrollLeft }));
     const opened = [...el.querySelectorAll('details[open]')].map((n) => ({ path: pathOf(el, n), key: keyOf(n) }));
-    const focusPath = el.contains(document.activeElement) && document.activeElement !== el ? pathOf(el, document.activeElement) : null;
+    const focusPath = background && el.contains(document.activeElement) && document.activeElement !== el ? pathOf(el, document.activeElement) : null;
     if (h) el.style.minHeight = h + 'px';
     fn();
     el.querySelectorAll('.na-row.in, .tw-item.in').forEach((n) => n.classList.remove('in')); // no fade-in replay: updated rows just appear
@@ -89,9 +94,9 @@
     const find = (x) => { const n = atPath(el, x.path); return n && keyOf(n) === x.key ? n : null; };
     scrolled.forEach((x) => { const n = find(x); if (n) { n.scrollTop = x.t; n.scrollLeft = x.l; } });
     opened.forEach((x) => { const n = find(x); if (n && n.tagName === 'DETAILS') n.open = true; });
-    if (focusPath && !el.contains(document.activeElement)) { const n = atPath(el, focusPath); if (n && n.focus && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) n.focus({ preventScroll: true }); }
+    if (background && focusPath && !el.contains(document.activeElement)) { const n = atPath(el, focusPath); if (n && n.focus && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(n.tagName)) n.focus({ preventScroll: true }); }
     if (window.scrollX !== sx || window.scrollY !== sy) window.scrollTo(sx, sy);
-    requestAnimationFrame(() => { el.style.minHeight = ''; if (window.scrollY !== sy && Date.now() - USER.at > 700) window.scrollTo(sx, sy); });
+    const ty = window.scrollY; requestAnimationFrame(() => { el.style.minHeight = ''; if (window.scrollY !== ty && Math.abs(window.scrollY - ty) > 40 && Date.now() - USER.at > 120) window.scrollTo(sx, ty); });
   }
   function runDraw(name) {
     const fn = draws.get(name); if (!fn) return;

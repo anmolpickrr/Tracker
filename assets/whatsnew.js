@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-11-29-scroll', date: '2026-11-29', kind: 'fixed', who: 'all', title: 'Smooth scrolling and no jump to the top',
+    what: 'Live updates no longer move the page, even while you are scrolling, and the mouse wheel now works with the pointer over any card.',
+    does: 'Stand-up cards show all their tasks and the page itself scrolls, so the wheel is never caught inside a card. Updates keep the page exactly where you are reading.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-11-27-docs-api', date: '2026-11-27', kind: 'fixed', who: 'page:issues', title: 'No more false "Turn on the Google Docs API" issue',
     what: 'The Docs API is already on for the main dashboard. The repeated issue came from the Shiprocket copy, where Google does not let it be switched on.',
     does: 'That copy now skips the Docs API quietly; briefs still open as before.',
