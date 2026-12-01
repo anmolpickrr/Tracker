@@ -4,6 +4,18 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-01-followups', date: '2026-12-01', kind: 'new', who: 'page:brands', go: 'brands', title: 'Track client follow-ups',
+    what: 'Waiting on client now keeps a record of follow-ups per brand: up to 5 (1st to 5th), each with its own date and who logged it.',
+    does: 'Each brand row shows how many follow-ups are done and the last date. Open a brand to see all five slots and log the next one. Copy follow-up works exactly as before.',
+    how: 'Brands → Waiting on client → open a brand → pick the date → Log follow-up.'
+  },
+  {
+    id: '2026-12-01-calmer', date: '2026-12-01', kind: 'fixed', who: 'all', title: 'A calmer, lighter dashboard',
+    what: 'The dashboard no longer redraws itself several times a second in the background.',
+    does: 'Pages stay still while you read, hovering and typing feel steadier, and less data is fetched.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-11-30-one-person', date: '2026-11-30', kind: 'fixed', who: 'page:access', title: 'One name per person everywhere',
     what: 'A person with an old Inactive row on the team list is now always matched to their Active row, so the Access page, Team page, filters and My work show the same name.',
     does: 'Trishla\'s old Inactive row (shown as "T - Inactive User") is removed from the team list once; she appears only as Trishla.',

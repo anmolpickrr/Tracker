@@ -5290,3 +5290,19 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 .boot-msg { position: absolute; left: 0; right: 0; top: calc(50% + 78px); margin: 0; text-align: center; font: 500 14px/1.4 var(--font-body); color: var(--muted); animation: bootMsgIn .4s ease both .3s; }
 @keyframes bootMsgIn { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .boot-msg { animation: none; } }
+/* ===== Client follow-ups (Dec 2026): 1st to 5th attempt per brand, each with its date ===== */
+.wc-fu-chip { margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--fg-2); background: var(--panel-2, rgba(127, 127, 127, .1)); white-space: nowrap; }
+.wc-fu-chip.on { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.wc-fu-chip.max { color: var(--bad, #c62828); background: color-mix(in srgb, var(--bad, #c62828) 12%, transparent); }
+.wc-fu { display: grid; gap: 10px; margin: 6px 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.wc-fu-hd { display: flex; align-items: baseline; gap: 10px; } .wc-fu-hd b { font-size: 13.5px; } .wc-fu-hd small { color: var(--fg-2); font-size: 12px; }
+.wc-fu-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.wc-fu-st { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--line); min-width: 0; }
+.wc-fu-st .wc-fu-n { font-size: 11px; font-weight: 600; color: var(--fg-2); }
+.wc-fu-st b { font-size: 13px; } .wc-fu-st small { font-size: 11px; color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wc-fu-st.done { border-style: solid; border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); background: color-mix(in srgb, var(--primary) 7%, transparent); }
+.wc-fu-st.done .wc-fu-n { color: var(--primary); }
+.wc-fu-st.next { border-color: var(--primary); }
+.wc-fu-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.wc-fu-date { width: auto; min-width: 9.5rem; }
+@media (max-width: 700px) { .wc-fu-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wc-items { padding-left: 12px; padding-right: 12px; } }

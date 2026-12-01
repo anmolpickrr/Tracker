@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', followups: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -519,6 +519,9 @@ function write_(body, user) {
     else if (body.action === 'domainRuleSave') out = domainRuleSave_(body, user);
     else if (body.action === 'musicAdd') out = musicAdd_(body, user);
     else if (body.action === 'musicDel') out = musicDel_(body, user);
+    else if (body.action === 'followups') out = followups_(user);
+    else if (body.action === 'followupLog') out = followupLog_(body, user);
+    else if (body.action === 'followupUndo') out = followupUndo_(body, user);
     else if (body.action === 'soundPrefs') out = soundPrefs_(body, user);
     else if (body.action === 'notifySend') out = notifySend_(body, user);
     else if (body.action === 'prefs') out = prefs_(body, user);
@@ -3349,6 +3352,45 @@ function awardDelete_(b, u) {
   A.sh.getRange(i + 2, 10).setValue(true);
   return { ok: true, changes: [{ action: 'Award removed', sheet: 'Awards', record: String(A.rows[i][1]), details: String(A.rows[i][2]) }] };
 }
+/* Client follow-ups (Waiting on client, Dec 2026): up to 5 attempts per brand (1st to 5th), each with its own date.
+   Kept in the dashboard's own book (tab "Follow-ups"), never in the task sheets. A brand's history stays until an Admin
+   clears it; only the latest attempt can be removed, by the person who logged it or an Admin. */
+const FU_HEAD = ['Brand', 'Attempt', 'Date', 'Logged at', 'Email', 'Name', 'Note', 'Removed'];
+const FU_MAX = 5;
+function fuRows_() { return studioRows_('Follow-ups', FU_HEAD); }
+function followups_(u) {
+  const out = {};
+  fuRows_().rows.forEach(function (r) {
+    if (!r[0] || r[7] === true || String(r[7]).toUpperCase() === 'TRUE') return;
+    const b = String(r[0]); (out[b] = out[b] || []).push({ n: Number(r[1]) || 0, date: r[2] instanceof Date ? Utilities.formatDate(r[2], IST, 'yyyy-MM-dd') : String(r[2]).slice(0, 10), at: iso_(r[3]), email: String(r[4] || '').toLowerCase(), by: String(r[5] || ''), note: String(r[6] || '') });
+  });
+  Object.keys(out).forEach(function (b) { out[b].sort(function (x, y) { return x.n - y.n; }); });
+  return { ok: true, brands: out, max: FU_MAX, admin: isAdminUser_(u) };
+}
+function followupLog_(b, u) {
+  const brand = clean_(b.brand).slice(0, 120), date = String(b.date || '');
+  if (!brand) return { ok: false, error: 'Pick a brand.' };
+  if (!plain_(brand)) return { ok: false, error: 'Names cannot start with = + - or @' };
+  const today = Utilities.formatDate(new Date(), IST, 'yyyy-MM-dd');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return { ok: false, error: 'Pick the date of the follow-up (today or earlier).' };
+  const have = (followups_(u).brands[brand] || []);
+  if (have.length >= FU_MAX) return { ok: false, error: 'All ' + FU_MAX + ' follow-ups for ' + brand + ' are already logged.' };
+  const last = have[have.length - 1]; if (last && date < last.date) return { ok: false, error: 'This date is before the ' + ordinal_(last.n) + ' follow-up (' + last.date + ').' };
+  const n = have.length + 1, note = clean_(b.note).slice(0, 200);
+  fuRows_().sh.appendRow([safe_(brand), n, "'" + date, new Date(), u.email, clean_(u.name).slice(0, 80), safe_(note), false]);
+  return { ok: true, n: n, changes: [{ action: 'Client follow-up logged', sheet: 'Follow-ups', record: brand, details: ordinal_(n) + ' follow-up on ' + date + (note ? ': ' + note : '') }] };
+}
+function followupUndo_(b, u) {
+  const brand = clean_(b.brand).slice(0, 120), F = fuRows_();
+  let idx = -1, best = 0;
+  F.rows.forEach(function (r, i) { if (String(r[0]) === brand && !(r[7] === true || String(r[7]).toUpperCase() === 'TRUE') && (Number(r[1]) || 0) >= best) { best = Number(r[1]) || 0; idx = i; } });
+  if (idx < 0) return { ok: true };
+  if (!(isAdminUser_(u) || String(F.rows[idx][4]).toLowerCase() === u.email)) return { ok: false, error: 'Only the person who logged it or an Admin can remove it.' };
+  if (b.all && isAdminUser_(u)) { F.rows.forEach(function (r, i) { if (String(r[0]) === brand) F.sh.getRange(i + 2, 8).setValue(true); }); return { ok: true, changes: [{ action: 'Client follow-ups cleared', sheet: 'Follow-ups', record: brand, details: 'history cleared' }] }; }
+  F.sh.getRange(idx + 2, 8).setValue(true);
+  return { ok: true, changes: [{ action: 'Client follow-up removed', sheet: 'Follow-ups', record: brand, details: ordinal_(best) + ' follow-up' }] };
+}
+function ordinal_(n) { return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th'); }
 /* Team playlist: anyone signed in suggests a trending song (any language or genre); likes use the Cheers tab ("mu:<id>"). */
 const MUSIC_HEAD = ['ID', 'At', 'Email', 'Name', 'Song', 'Artist', 'Language', 'Link'];
 const MUSIC_LANGS = ['Hindi', 'Punjabi', 'English', 'Tamil', 'Telugu', 'Bengali', 'Marathi', 'Haryanvi', 'Bhojpuri', 'Gujarati', 'Malayalam', 'Kannada', 'K-pop', 'Lo-fi', 'Instrumental', 'Other'];

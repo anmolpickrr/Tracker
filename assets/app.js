@@ -1772,10 +1772,60 @@
      a brief without an ETA counts from its request date. A summary row, one age bar (click a band to filter), then a
      compact table: one row per brand, expand for each item, and a ready-to-send follow-up message per brand. */
   const WC = { band: '', kind: '', q: '', sort: 'wait', open: new Set() };
+  /* Client follow-ups: up to 5 attempts per brand (1st to 5th), each with its date, logged by anyone who sees this
+     section. Stored by the web app (its own "Follow-ups" tab), never in the task sheets. Copy follow-up works as before. */
+  const FU = { brands: {}, max: 5, admin: false, at: 0, busy: false, off: '' };
+  const fuOrd = (n) => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th');
+  async function fuLoad(force) {
+    if (A.mode !== 'auth' || FU.busy || (!force && Date.now() - FU.at < 60000)) return;
+    FU.busy = true;
+    try { const r = await post({ action: 'followups' }); FU.brands = r.brands || {}; FU.max = r.max || 5; FU.admin = !!r.admin; FU.off = ''; }
+    catch (e) { FU.off = /unknown/i.test(e.message) ? 'Follow-up tracking switches on after the next web app update.' : ''; }
+    FU.at = Date.now(); FU.busy = false; dash.draw('waiting');
+  }
   const WAIT_BANDS = [['b7', 'Up to 7 days', (d) => d <= 7, 'fresh'], ['b14', '8–14 days', (d) => d > 7 && d <= 14, 'mid'], ['b30', '15–30 days', (d) => d > 14 && d <= 30, 'old'], ['b99', 'Over 30 days', (d) => d > 30, 'stale']];
   const wcEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  function fuPanel(brand, fl) {
+    const box = wcEl('div', 'wc-fu'), hd = wcEl('div', 'wc-fu-hd');
+    hd.append(wcEl('b', '', 'Client follow-ups'), wcEl('small', '', fl.length + ' of ' + FU.max + ' logged'));
+    box.append(hd);
+    const steps = wcEl('ol', 'wc-fu-steps');
+    for (let i = 1; i <= FU.max; i++) {
+      const x = fl.find((f) => f.n === i), li = wcEl('li', 'wc-fu-st' + (x ? ' done' : i === fl.length + 1 ? ' next' : ''));
+      li.append(wcEl('span', 'wc-fu-n', fuOrd(i)));
+      if (x) { li.append(wcEl('b', '', CO.fmtDate(x.date)), wcEl('small', '', x.by || '')); li.title = fuOrd(i) + ' follow-up on ' + CO.fmtDate(x.date) + (x.by ? ', logged by ' + x.by : '') + (x.note ? ': ' + x.note : ''); }
+      else li.append(wcEl('small', '', i === fl.length + 1 ? 'Next' : '—'));
+      steps.append(li);
+    }
+    box.append(steps);
+    const act = wcEl('div', 'wc-fu-act');
+    if (fl.length < FU.max) {
+      const d = wcEl('input', 'co-input wc-fu-date'); d.type = 'date'; d.max = CO.today(); d.value = CO.today(); if (fl.length) d.min = fl[fl.length - 1].date; d.setAttribute('aria-label', 'Date of the ' + fuOrd(fl.length + 1) + ' follow-up for ' + brand);
+      const b = wcEl('button', 'co-btn primary wc-fu-log', 'Log ' + fuOrd(fl.length + 1) + ' follow-up'); b.type = 'button';
+      b.addEventListener('click', async () => {
+        if (!d.value) { toast('Pick the date of the follow-up', true); return; }
+        try { await post({ action: 'followupLog', brand, date: d.value }); toast(fuOrd(fl.length + 1) + ' follow-up for ' + brand + ' logged for ' + CO.fmtDate(d.value)); FU.brands[brand] = fl.concat([{ n: fl.length + 1, date: d.value, by: (A.user && A.user.name) || '', email: A.user && A.user.email }]); dash.draw('waiting'); fuLoad(true); }
+        catch (e) { toast(e.message, true); }
+      });
+      act.append(d, b);
+    } else act.append(wcEl('span', 'co-note', 'All ' + FU.max + ' follow-ups are logged.'));
+    const z = fl[fl.length - 1];
+    if (z && (FU.admin || (A.user && z.email === A.user.email))) {
+      const u = wcEl('button', 'co-link wc-fu-undo', 'Remove the ' + fuOrd(z.n)); u.type = 'button';
+      u.addEventListener('click', async () => { if (!confirm('Remove the ' + fuOrd(z.n) + ' follow-up for ' + brand + ' (' + CO.fmtDate(z.date) + ')?')) return; try { await post({ action: 'followupUndo', brand }); FU.brands[brand] = fl.slice(0, -1); dash.draw('waiting'); fuLoad(true); } catch (e) { toast(e.message, true); } });
+      act.append(u);
+    }
+    if (FU.admin && fl.length) {
+      const c = wcEl('button', 'co-link wc-fu-undo', 'Start over'); c.type = 'button'; c.title = 'Clear this brand\'s follow-up history (Admins)';
+      c.addEventListener('click', async () => { if (!confirm('Clear all ' + fl.length + ' follow-ups for ' + brand + '?')) return; try { await post({ action: 'followupUndo', brand, all: true }); FU.brands[brand] = []; dash.draw('waiting'); fuLoad(true); } catch (e) { toast(e.message, true); } });
+      act.append(c);
+    }
+    box.append(act);
+    return box;
+  }
   dash.draw('waiting', (el) => {
     if (CO.notReady(el, 'box')) return;
+    fuLoad(false);
     el.replaceChildren();
     const t = CO.today();
     const isBrief = (r) => r.awaiting && /client/i.test(r.sub || '');
@@ -1857,6 +1907,8 @@
       const cp = wcEl('button', 'wc-copy'); cp.type = 'button'; cp.title = 'Copy a follow-up message for ' + g.brand + ' with every pending item and its link';
       cp.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>'; cp.append(wcEl('span', '', 'Copy follow-up'));
       cp.addEventListener('click', async () => { const txt = follow(g); try { await navigator.clipboard.writeText(txt); toast('Follow-up for ' + g.brand + ' copied: paste it in WhatsApp, Slack or email'); } catch (e) { window.prompt('Copy this follow-up:', txt); } cp.classList.add('done'); setTimeout(() => cp.classList.remove('done'), 1600); });
+      const fl = FU.brands[g.brand] || [], fz = fl[fl.length - 1];
+      if (A.mode === 'auth' && !FU.off) { const fc = wcEl('span', 'wc-fu-chip' + (fl.length ? ' on' : '') + (fl.length >= FU.max ? ' max' : ''), fl.length ? fl.length + '/' + FU.max + ' follow-ups · last ' + CO.fmtDate(fz.date) : 'No follow-up yet'); fc.title = fl.length ? fl.map((x) => fuOrd(x.n) + ': ' + CO.fmtDate(x.date) + (x.by ? ' by ' + x.by : '')).join('\n') : 'Open the brand to log a follow-up'; cnt.append(fc); }
       top.append(tog, cnt, strip, old, cp);
       tog.addEventListener('click', () => { if (WC.open.has(g.brand)) WC.open.delete(g.brand); else WC.open.add(g.brand); row.classList.toggle('open'); tog.setAttribute('aria-expanded', String(WC.open.has(g.brand))); });
       const items = wcEl('div', 'wc-items');
@@ -1870,6 +1922,7 @@
         if (op.tagName === 'A') { op.href = url; op.target = '_blank'; op.rel = 'noopener noreferrer'; } else op.classList.add('none');
         it.append(w, st, when, pill, op); items.append(it);
       });
+      if (A.mode === 'auth' && !FU.off) items.prepend(fuPanel(g.brand, fl));
       row.append(top, items); tbl.append(row);
     });
     el.append(tbl);
