@@ -41,7 +41,7 @@
   const SAVING = new Set();
   const savingPill = () => requestAnimationFrame(() => document.querySelectorAll('[data-uid]').forEach((e) => e.classList.toggle('is-saving', SAVING.has(e.dataset.uid))));
   // Chart categories in a fixed, validated order (never cycled past the last slot: the tail folds into "Other").
-  const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
+  const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c9)', 'var(--c10)', 'var(--c11)', 'var(--c12)'];
   const draws = new Map();
   const dash = {
     colors,
@@ -581,7 +581,9 @@
       if (/^P[01]$/.test(r.priority || '')) { const p = document.createElement('span'); p.className = 'pri'; p.textContent = r.priority; m.append(p); }
       d.append(t, m); return d;
     };
-    const topTypes = (rs, n) => { const c = d3.rollups(rs, (v) => sumQty(v), (r) => r.type).sort((a, b) => b[1] - a[1]); const top = c.slice(0, n).map((d) => d[0]); return c.length > n ? top.concat('Other') : top; };
+    // Charts by type: every type with more than 5 creatives gets its own colour and legend entry (AI Catalogue, GIF,
+    // In-House Video…), up to 10; smaller ones fold into "Other". Compact views ask for fewer (n < 5).
+    const topTypes = (rs, n) => { const c = d3.rollups(rs, (v) => sumQty(v), (r) => r.type).sort((a, b) => b[1] - a[1]); const keep = n >= 5 ? Math.min(10, Math.max(n, c.filter((d) => d[1] > 5 && d[0] !== 'Unspecified').length)) : n; const top = c.slice(0, keep).map((d) => d[0]); return c.length > keep ? top.concat('Other') : top; };
     const typeOf = (r, top) => top.includes(r.type) ? r.type : 'Other';
     const tip = (host) => { const t = document.createElement('div'); t.className = 'co-tip'; t.hidden = true; host.append(t); return t; };
     const placeTip = (t, host, x, y) => { t.hidden = false; const w = t.offsetWidth, hw = host.clientWidth; t.style.left = Math.max(0, Math.min(hw - w, x - w / 2)) + 'px'; t.style.top = Math.max(0, y - t.offsetHeight - 10) + 'px'; };

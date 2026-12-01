@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-01-types', date: '2026-12-01', kind: 'improved', who: 'page:reports', go: 'reports', title: 'More creative types in the charts',
+    what: 'Charts by type now show every creative type with more than 5 creatives on its own: AI Catalogue, GIF, In-House Video, Listing and more.',
+    does: 'Each gets its own colour, legend entry and line in the hover; only the smallest types are grouped as Other.',
+    how: 'Reports → Creatives completed → By type.'
+  },
+  {
     id: '2026-12-01-followups', date: '2026-12-01', kind: 'new', who: 'page:brands', go: 'brands', title: 'Track client follow-ups',
     what: 'Waiting on client now keeps a record of follow-ups per brand: up to 5 (1st to 5th), each with its own date and who logged it.',
     does: 'Each brand row shows how many follow-ups are done and the last date. Open a brand to see all five slots and log the next one. Copy follow-up works exactly as before.',
