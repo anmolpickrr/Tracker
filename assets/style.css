@@ -5306,11 +5306,19 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 .wc-fu-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .wc-fu-date { width: auto; min-width: 9.5rem; }
 @media (max-width: 700px) { .wc-fu-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .wc-items { padding-left: 12px; padding-right: 12px; } }
-/* ===== Stand-up drag to reassign (Dec 2026) ===== */
-.su-item.dnd { cursor: grab; }
+/* ===== Stand-up drag to reassign (Dec 2026): any task onto anyone's card ===== */
+.su-item.dnd { cursor: grab; transition: opacity .15s ease, transform .15s ease; }
+.su-item.dnd:hover { background: color-mix(in srgb, var(--primary) 5%, transparent); }
 .su-item.dnd:active { cursor: grabbing; }
-.su-item.dragging { opacity: .45; }
-body.su-dragging .su.drop-ok { transition: box-shadow .15s ease, border-color .15s ease, background-color .15s ease; }
-body.su-dragging .su:not(.drop-ok) { opacity: .55; }
-.su.drop-on { border-color: var(--primary) !important; box-shadow: 0 0 0 2px var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--panel)); }
-@media (prefers-reduced-motion: reduce) { body.su-dragging .su.drop-ok { transition: none; } }
+.su-item.dragging { opacity: .35; transform: scale(.98); }
+.su-ghost { position: fixed; top: -1000px; left: -1000px; padding: 10px 12px; border-radius: 12px; background: var(--panel); color: var(--fg); border: 1px solid var(--primary); box-shadow: 0 16px 36px -14px rgba(0, 0, 0, .45); }
+body.su-dragging .su { transition: box-shadow .18s ease, border-color .18s ease, background-color .18s ease, opacity .18s ease, transform .18s ease; }
+body.su-dragging .su.drop-ok:not(.drag-from) { outline: 1.5px dashed color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 3px; }
+body.su-dragging .su:not(.drop-ok) { opacity: .5; }
+.su.drop-on { outline: 2px solid var(--primary) !important; outline-offset: 3px; background-color: color-mix(in srgb, var(--primary) 8%, var(--panel)) !important; transform: translateY(-3px); animation: su-glow 1.2s ease-in-out infinite; }
+@keyframes su-glow { 0%, 100% { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--primary) 55%, transparent)); } 50% { filter: drop-shadow(0 0 22px color-mix(in srgb, var(--primary) 75%, transparent)); } }
+.su.landed { animation: su-landed 1.4s ease-out 1; }
+@keyframes su-landed { 0% { outline: 2px solid var(--primary); outline-offset: 3px; filter: drop-shadow(0 0 22px color-mix(in srgb, var(--primary) 70%, transparent)); } 100% { outline: 2px solid transparent; outline-offset: 3px; filter: none; } }
+.su-item.landed { background: color-mix(in srgb, var(--primary) 14%, transparent); transition: background-color 1.2s ease; }
+@media (prefers-reduced-motion: reduce) { body.su-dragging .su, .su-item.dnd { transition: none; } .su.drop-on, .su.landed { animation: none; transform: none; } }
+body.su-dragging .su.drop-no { opacity: .45; outline: none !important; }

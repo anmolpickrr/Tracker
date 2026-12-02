@@ -2074,30 +2074,46 @@
       /* Drag a task onto someone's card to reassign it (Admins and people allowed to reassign). The same save as the
          task editor's Designer field, so permissions, live sync, the activity log and retries all work as usual. */
       const canMove = () => A.mode === 'key' || isOwner() || perm('assign');
-      const suDnD = (card, c, cOnly) => {
+      const suDnD = (card, c) => {
         if (!canMove()) return;
         const target = c.name === 'Unassigned' ? '' : c.name;
-        const okTarget = !cOnly && !/– Inactive User$/.test(c.name);
+        // Every task on a card can be dragged: design and editing work (Designer column) and content tasks on a
+        // writer's card (Content Owner column). Everyone's card takes a drop, except people marked Inactive.
         card.querySelectorAll('.su-item[data-uid]').forEach((it) => {
-          it.draggable = true; it.classList.add('dnd');
-          it.addEventListener('dragstart', (e) => { SU.drag = it.dataset.uid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.dataset.uid); } catch (x) { /* ignore */ } it.classList.add('dragging'); document.body.classList.add('su-dragging'); });
-          it.addEventListener('dragend', () => { it.classList.remove('dragging'); document.body.classList.remove('su-dragging'); document.querySelectorAll('.su.drop-on').forEach((x) => x.classList.remove('drop-on')); SU.drag = null; });
+          const kind = it.closest('.su-ct-list') ? 'owner' : 'designer';
+          it.draggable = true; it.classList.add('dnd'); it.dataset.kind = kind;
+          it.addEventListener('dragstart', (e) => {
+            SU.drag = { uid: it.dataset.uid, kind, from: c.name }; e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', it.dataset.uid); const g = it.cloneNode(true); g.classList.add('su-ghost'); g.style.width = it.offsetWidth + 'px'; document.body.append(g); e.dataTransfer.setDragImage(g, 24, 18); setTimeout(() => g.remove(), 0); } catch (x) { /* default image */ }
+            requestAnimationFrame(() => { it.classList.add('dragging'); document.body.classList.add('su-dragging'); card.classList.add('drag-from'); if (kind === 'owner') document.querySelectorAll('[data-draw="standup"] .su.drop-ok:not([data-writer="1"])').forEach((x) => x.classList.add('drop-no')); });
+          });
+          it.addEventListener('dragend', () => { it.classList.remove('dragging'); document.body.classList.remove('su-dragging'); document.querySelectorAll('.su.drop-on, .su.drag-from, .su.drop-no').forEach((x) => x.classList.remove('drop-on', 'drag-from', 'drop-no')); SU.drag = null; });
+          // the drop animation: the moved task lands on its new card from where it was dropped, and the card glows once
+          if (SU.land && SU.land.uid === it.dataset.uid && SU.land.to === c.name && Date.now() - SU.land.at < 8000) {
+            const L = SU.land; SU.land = null;
+            requestAnimationFrame(() => {
+              const r0 = it.getBoundingClientRect(), dx = L.x - (r0.left + r0.width / 2), dy = L.y - (r0.top + r0.height / 2);
+              if (!RM()) { it.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.96)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+              it.classList.add('landed'); card.classList.add('landed'); setTimeout(() => { it.classList.remove('landed'); card.classList.remove('landed'); }, 1600);
+            });
+          }
         });
-        if (!okTarget) return;
-        card.classList.add('drop-ok');
-        card.addEventListener('dragover', (e) => { if (!SU.drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; card.classList.add('drop-on'); });
+        if (/– Inactive User$/.test(c.name)) return;
+        card.classList.add('drop-ok'); if (c.content || !target) card.dataset.writer = '1'; // content tasks go to writers (or Unassigned)
+        card.addEventListener('dragover', (e) => { if (!SU.drag || SU.drag.from === c.name || (SU.drag.kind === 'owner' && card.dataset.writer !== '1')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; card.classList.add('drop-on'); });
         card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('drop-on'); });
         card.addEventListener('drop', async (e) => {
           e.preventDefault(); card.classList.remove('drop-on');
-          const uid = SU.drag || e.dataTransfer.getData('text/plain'); SU.drag = null;
-          const r = (S.tasks || []).find((x) => x.uid === uid); if (!r || !TASK_SAVE) return;
-          const cur = (r.list && r.list.length ? r.list : String(r.designers || '').split(/\s*\+\s*/)).filter(Boolean), was = cur.join(', ');
-          if ((cur.length === 1 && cur[0] === target) || (!target && !was)) return; // dropped on the same person
-          const label = (r.id || r.brand) + ' · ' + CO.topicText(r);
+          const D = SU.drag; SU.drag = null; if (!D || D.from === c.name || (D.kind === 'owner' && card.dataset.writer !== '1')) return;
+          const r = (S.tasks || []).find((x) => x.uid === D.uid); if (!r || !TASK_SAVE) return;
+          const field = D.kind, cur = field === 'owner' ? [String(r.owner || '').trim()].filter(Boolean) : (r.list && r.list.length ? r.list : String(r.designers || '').split(/\s*\+\s*/)).filter(Boolean), was = cur.join(', ');
+          if ((cur.length === 1 && cur[0] === target) || (!target && !was)) return;
+          const label = (r.id || r.brand) + ' · ' + CO.topicText(r), what = field === 'owner' ? 'content' : 'task';
+          SU.land = { uid: D.uid, to: c.name, x: e.clientX, y: e.clientY, at: Date.now() };
           try {
-            await TASK_SAVE(r, { designer: target }, { designer: was });
-            toast(label + (target ? ' moved to ' + target.split(' ')[0] : ' unassigned'), false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === uid); if (now) { try { await TASK_SAVE(now, { designer: was }, { designer: target }); toast('Moved back to ' + (was || 'Unassigned')); } catch (er) { toast(er.message, true); } } } });
-          } catch (er) { toast('Could not move ' + label + ': ' + er.message, true); }
+            await TASK_SAVE(r, { [field]: target }, { [field]: was });
+            toast(label + (target ? ' · ' + what + ' moved to ' + target.split(' ')[0] : ' · unassigned'), false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === D.uid); if (now) { SU.land = { uid: D.uid, to: D.from, x: innerWidth / 2, y: innerHeight / 2, at: Date.now() }; try { await TASK_SAVE(now, { [field]: was }, { [field]: target }); toast('Moved back to ' + (was || 'Unassigned')); } catch (er) { toast(er.message, true); } } } });
+          } catch (er) { SU.land = null; toast('Could not move ' + label + ': ' + er.message, true); }
         });
       };
       cards.forEach((c) => {
@@ -2126,7 +2142,7 @@
         if (!c.all.length && !onlyContent) { const f = document.createElement('p'); f.className = 'su-free'; const adm0 = A.mode !== 'auth' || isAdmin(); f.textContent = (c.review.length ? 'No open design work, ' + c.review.length + ' with reviewers.' : 'No open design work.') + (adm0 ? ' Free to take new tasks.' : ''); card.append(f); }
         if (c.done.length) { const d = document.createElement('p'); d.className = 'su-done'; const nd = CO.sumQty(c.done); d.textContent = CO.num(nd) + (nd === 1 ? ' creative' : ' creatives') + ' delivered in the last 7 days (by ETA)'; card.append(d); }
         if (c.content) card.append(contentBlock(c.content, c.name));
-        el.append(card); suFade(card); suDnD(card, c, cOnly);
+        el.append(card); suFade(card); suDnD(card, c);
       });
     });
   })();
@@ -3656,6 +3672,7 @@
       if (fields.status) { t.stage = fields.status; t.open = CODATA.OPEN_STAGES.includes(fields.status); t.awaiting = false; }
       if ('eta' in fields) t.eta = fields.eta || null;
       if ('designer' in fields) { t.designers = fields.designer ? fields.designer.split(/\s*,\s*/).join(' + ') : ''; t.list = fields.designer ? fields.designer.split(/\s*,\s*/) : []; }
+      if ('owner' in fields) t.owner = fields.owner || '';
       if ('priority' in fields) t.priority = fields.priority;
       if (fields.qty) t.qty = Number(fields.qty);
       if ('link' in fields) t.link = fields.link;

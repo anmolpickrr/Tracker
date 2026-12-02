@@ -489,7 +489,7 @@ function write_(body, user) {
       // Rescheduling (ETA) and reassigning (designer) are for Admins only; status, creative link, priority and quantity
       // follow the person's switches; outside Admins, only tasks assigned to them (unless given access to others').
       const ff = body.fields || {}, pm = permsOf_(user), adm = isAdminUser_(user);
-      out = ff.designer != null && !pm.assign ? { ok: false, error: 'You do not have permission to reassign tasks. Ask an Admin.' }
+      out = (ff.designer != null || ff.owner != null) && !pm.assign ? { ok: false, error: 'You do not have permission to reassign tasks. Ask an Admin.' }
         : ff.eta != null && !pm.eta && !pm.delivery ? { ok: false, error: 'You do not have permission to change dates. Ask an Admin.' }
         // submitting the finished creative's link may move the task to Under review in the same step
         : ff.status != null && !pm.status && !(ff.status === 'Under review' && ff.link && pm.links && Object.keys(ff).every(function (k) { return ['status', 'link', 'file'].indexOf(k) >= 0; })) ? { ok: false, error: 'You do not have permission to change task status. Ask an Admin.' }
@@ -591,7 +591,7 @@ const STATUS_WORDS = {
 const QTY_HEADER = /^(no\.?\s*of\s*creatives?|number of creatives?|qty|quantity|creatives?\s*count|count of creatives?)$/;
 
 /**
- * body: { source: a name from CONFIG.sources, id, row, fields: { status?, eta?, designer?, priority?, qty? } }
+ * body: { source: a name from CONFIG.sources, id, row, fields: { status?, eta?, designer?, owner?, priority?, qty? } }
  * Finds the row by its ID (using `row` as a hint), then writes only the fields given.
  */
 function updateTask_(body, mine, pm, contentMine) {
@@ -633,6 +633,8 @@ function updateTask_(body, mine, pm, contentMine) {
   if (f.eta != null && f.eta !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(f.eta))) return { ok: false, error: 'bad date' };
   if (f.designer != null && c.designer < 0) return { ok: false, error: 'No designer column found' };
   if (f.designer != null && !plain_(f.designer)) return { ok: false, error: 'Designer names cannot start with = + - or @' };
+  if (f.owner != null && c.owner < 0) return { ok: false, error: 'No Content Owner column found' };
+  if (f.owner != null && !plain_(f.owner)) return { ok: false, error: 'Names cannot start with = + - or @' };
   if (f.priority != null && c.priority < 0) return { ok: false, error: 'No Priority column found' };
   if (f.priority != null && clean_(f.priority) && !/^P[0-3]$/.test(clean_(f.priority).toUpperCase())) return { ok: false, error: 'bad priority' };
   if (f.qty != null && c.qty < 0) return { ok: false, error: 'Add a "No. of Creatives" column to the sheet first' };
@@ -695,6 +697,14 @@ function updateTask_(body, mine, pm, contentMine) {
     }
     f.designer = value;
   }
+  if (f.owner != null) {
+    // Content Owner (drag on Stand-up, Dec 2026): same rule as the designer, a name outside the dropdown is refused.
+    if (!(wc.owner >= 0)) return { ok: false, error: 'No Content Owner column found' };
+    const nameO = clean_(f.owner).slice(0, 120), optsO = listOptions_(wS.getRange(wR, wc.owner + 1));
+    let valO = nameO;
+    if (nameO && optsO.length && optsO.indexOf(nameO) < 0) { valO = optsO.filter(function (o) { return o.toLowerCase() === nameO.toLowerCase(); })[0]; if (!valO) return { ok: false, error: '"' + nameO + '" is not in the sheet\'s Content Owner dropdown' }; }
+    f.owner = valO;
+  }
   if (f.status != null) {
     // A creative link moves the task to Under review on its way; if the status column is protected, the link is still
     // saved (the protected column is reported to the owner) instead of losing the whole save.
@@ -713,6 +723,7 @@ function updateTask_(body, mine, pm, contentMine) {
     written.eta = f.eta;
   }
   if (f.designer != null) { track(wc.designer, function (cell) { cell.setValue(f.designer); }); written.designer = f.designer; }
+  if (f.owner != null) { track(wc.owner, function (cell) { cell.setValue(f.owner); }); written.owner = f.owner; }
   if (f.priority != null) { const p = clean_(f.priority).toUpperCase(); track(wc.priority, function (cell) { cell.setValue(p); }); written.priority = p; }
   if (f.link != null) { const l = String(f.link).trim(); track(wc.link, function (cell) { cell.setValue(l); }); written.link = l; }
   if (f.file != null) { const l = String(f.file).trim(); track(wc.file, function (cell) { cell.setValue(l); }); written.file = l; }
@@ -1748,7 +1759,7 @@ function issueReport_(b, u) {
 // reported it was allowed to change themselves (an Admin's click must not carry more than that person could do).
 function retryOk_(r, u) {
   if (!r || typeof r !== 'object' || r.action !== 'updateTask' || !r.fields || typeof r.fields !== 'object') return null;
-  const pm = permsOf_(u), f = {}, may = { status: pm.status || (r.fields.status === 'Under review' && !!r.fields.link && pm.links), link: pm.links, file: pm.links, brief: pm.links, cstatus: !!r.fields.brief && pm.links, priority: pm.details, qty: pm.details, eta: pm.eta || pm.delivery, designer: pm.assign };
+  const pm = permsOf_(u), f = {}, may = { owner: pm.assign, status: pm.status || (r.fields.status === 'Under review' && !!r.fields.link && pm.links), link: pm.links, file: pm.links, brief: pm.links, cstatus: !!r.fields.brief && pm.links, priority: pm.details, qty: pm.details, eta: pm.eta || pm.delivery, designer: pm.assign };
   Object.keys(r.fields).forEach(function (k) { if (may[k]) f[k] = String(r.fields[k]).slice(0, 2000); });
   if (!Object.keys(f).length) return null;
   return { action: 'updateTask', source: String(r.source || '').slice(0, 40), id: String(r.id || '').slice(0, 60), row: Number(r.row) || 0, fields: f };
