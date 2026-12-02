@@ -489,7 +489,10 @@ function write_(body, user) {
       // Rescheduling (ETA) and reassigning (designer) are for Admins only; status, creative link, priority and quantity
       // follow the person's switches; outside Admins, only tasks assigned to them (unless given access to others').
       const ff = body.fields || {}, pm = permsOf_(user), adm = isAdminUser_(user);
-      out = (ff.designer != null || ff.owner != null) && !pm.assign ? { ok: false, error: 'You do not have permission to reassign tasks. Ask an Admin.' }
+      // Reassigning from the Stand-up (drag and drop, Dec 2026): anyone who sees the whole team's stand-up may move a
+      // task to another person; only the designer / Content Owner changes in that case.
+      const standupMove = pm.pages.indexOf('standup') >= 0 && pm.scope === 'all' && Object.keys(ff).every(function (k) { return k === 'designer' || k === 'owner'; });
+      out = (ff.designer != null || ff.owner != null) && !pm.assign && !standupMove ? { ok: false, error: 'You do not have permission to reassign tasks. Ask an Admin.' }
         : ff.eta != null && !pm.eta && !pm.delivery ? { ok: false, error: 'You do not have permission to change dates. Ask an Admin.' }
         // submitting the finished creative's link may move the task to Under review in the same step
         : ff.status != null && !pm.status && !(ff.status === 'Under review' && ff.link && pm.links && Object.keys(ff).every(function (k) { return ['status', 'link', 'file'].indexOf(k) >= 0; })) ? { ok: false, error: 'You do not have permission to change task status. Ask an Admin.' }
@@ -1772,7 +1775,7 @@ function issueReport_(b, u) {
 // reported it was allowed to change themselves (an Admin's click must not carry more than that person could do).
 function retryOk_(r, u) {
   if (!r || typeof r !== 'object' || r.action !== 'updateTask' || !r.fields || typeof r.fields !== 'object') return null;
-  const pm = permsOf_(u), f = {}, may = { owner: pm.assign, status: pm.status || (r.fields.status === 'Under review' && !!r.fields.link && pm.links), link: pm.links, file: pm.links, brief: pm.links, cstatus: !!r.fields.brief && pm.links, priority: pm.details, qty: pm.details, eta: pm.eta || pm.delivery, designer: pm.assign };
+  const pm = permsOf_(u), f = {}, may = { owner: pm.assign || (pm.pages.indexOf('standup') >= 0 && pm.scope === 'all'), status: pm.status || (r.fields.status === 'Under review' && !!r.fields.link && pm.links), link: pm.links, file: pm.links, brief: pm.links, cstatus: !!r.fields.brief && pm.links, priority: pm.details, qty: pm.details, eta: pm.eta || pm.delivery, designer: pm.assign || (pm.pages.indexOf('standup') >= 0 && pm.scope === 'all') };
   Object.keys(r.fields).forEach(function (k) { if (may[k]) f[k] = String(r.fields[k]).slice(0, 2000); });
   if (!Object.keys(f).length) return null;
   return { action: 'updateTask', source: String(r.source || '').slice(0, 40), id: String(r.id || '').slice(0, 60), row: Number(r.row) || 0, fields: f };

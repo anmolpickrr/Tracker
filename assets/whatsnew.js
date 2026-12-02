@@ -4,8 +4,8 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
-    id: '2026-12-03-drag-fix', date: '2026-12-03', kind: 'fixed', who: 'perm:assign', go: 'standup', title: 'Drag to reassign: faster and works everywhere',
-    what: 'Any task can now be dropped on anyone\'s card: assigned or unassigned, one designer or two, design or content, onto busy or empty cards.',
+    id: '2026-12-03-drag-fix', date: '2026-12-03', kind: 'fixed', who: 'page:standup', go: 'standup', title: 'Drag to reassign: faster and works everywhere',
+    what: 'Everyone who sees the whole team\'s stand-up can now drag tasks to reassign them, and any task can be dropped on anyone\'s card: assigned or unassigned, one designer or two, design or content, onto busy or empty cards.',
     does: 'While it saves, the task shows a small spinner (no blinking); once the sheet confirms, only that task glows briefly. Names are matched to the sheet\'s dropdown spelling, so saves no longer fail on "Yashika" vs "Yashika Agrawal".',
     how: 'Stand-up → Cards → drag a task onto a card.'
   },
@@ -16,7 +16,7 @@ window.CO_WHATSNEW = [
     how: 'Click Hall of Fame at the top → open an entry.'
   },
   {
-    id: '2026-12-03-drag', date: '2026-12-03', kind: 'new', who: 'perm:assign', go: 'standup', title: 'Drag a task to reassign it',
+    id: '2026-12-03-drag', date: '2026-12-03', kind: 'new', who: 'page:standup', go: 'standup', title: 'Drag a task to reassign it',
     what: 'On Stand-up (Cards), drag any task onto another person\'s card and it is reassigned to them in the sheet: designers, editors and content writers.',
     does: 'The task you drag gets a soft violet highlight (the cards themselves stay as they are); once it is saved, only that task\'s edges glow and blink three times, with Undo. Design work changes the Designer; a content task on a writer\'s card changes its Content Owner (it goes to another writer or Unassigned). Clicking a task still opens it.',
     how: 'Stand-up → Cards → drag a task line onto a card.'

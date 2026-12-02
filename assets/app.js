@@ -2073,7 +2073,8 @@
       if (!cards.length) { const n = document.createElement('p'); n.className = 'co-note'; n.textContent = 'No active team members match these filters.'; el.append(n); return; }
       /* Drag a task onto someone's card to reassign it (Admins and people allowed to reassign). The same save as the
          task editor's Designer field, so permissions, live sync, the activity log and retries all work as usual. */
-      const canMove = () => A.mode === 'key' || isOwner() || perm('assign');
+      // anyone who sees the whole team's stand-up can drag (the web app checks the same rule)
+      const canMove = () => A.mode === 'key' || isOwner() || isAdmin() || perm('assign') || (pageOk('standup') && !!(A.user && A.user.perms && A.user.perms.scope === 'all'));
       SU.moving = SU.moving || new Set();
       const blinkOn = (n) => { const B = SU.blink, el0 = B ? Date.now() - B.at : 9e9; if (el0 > 2400) return; n.classList.add('saved'); n.style.animationDelay = (-el0) + 'ms'; clearTimeout(n._bt); n._bt = setTimeout(() => { n.classList.remove('saved'); n.style.animationDelay = ''; }, 2400 - el0); };
       const suDnD = (card, c) => {
