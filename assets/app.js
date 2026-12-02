@@ -2094,7 +2094,7 @@
             requestAnimationFrame(() => {
               const r0 = it.getBoundingClientRect(), dx = L.x - (r0.left + r0.width / 2), dy = L.y - (r0.top + r0.height / 2);
               if (!RM()) { it.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.96)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
-              it.classList.add('landed'); card.classList.add('landed'); setTimeout(() => { it.classList.remove('landed'); card.classList.remove('landed'); }, 1600);
+              it.classList.add('landed'); setTimeout(() => it.classList.remove('landed'), 1700);
             });
           }
         });

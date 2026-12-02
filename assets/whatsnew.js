@@ -6,7 +6,7 @@ window.CO_WHATSNEW = [
   {
     id: '2026-12-03-drag', date: '2026-12-03', kind: 'new', who: 'perm:assign', go: 'standup', title: 'Drag a task to reassign it',
     what: 'On Stand-up (Cards), drag any task onto another person\'s card and it is reassigned to them in the sheet: designers, editors and content writers.',
-    does: 'Cards that can take the task show a dashed outline and the one under your pointer glows; drop it and the task glides onto the new card, with Undo. Design work changes the Designer; a content task on a writer\'s card changes its Content Owner (it goes to another writer or Unassigned). Clicking a task still opens it.',
+    does: 'The task you drag gets a soft violet highlight (the cards themselves stay as they are); drop it on a card and it glides into place with a brief glow, with Undo. Design work changes the Designer; a content task on a writer\'s card changes its Content Owner (it goes to another writer or Unassigned). Clicking a task still opens it.',
     how: 'Stand-up → Cards → drag a task line onto a card.'
   },
   {
