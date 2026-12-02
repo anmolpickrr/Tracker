@@ -33,6 +33,7 @@
   const perm = (k) => A.mode === 'key' || !!(A.user && (A.user.owner || (A.user.perms ? !!A.user.perms[k] : (k === 'edit' ? RANK[A.user.role] >= 2 : k === 'export' || k === 'fasty' ? true : RANK[A.user.role] >= 3))));
   const pageOk = (t) => { if (t === 'whatsnew') return true; /* What's new is for everyone, whatever their role */ if (t === 'studio') return false; /* the Studio page is retired (Nov 2026): the Hall of Fame lives beside the clock */ if (A.mode !== 'auth' || !A.user) return t !== 'notes' && t !== 'mine' && t !== 'access' && t !== 'issues'; if (t === 'access') return isAdmin(); if (t === 'issues' && isAdmin()) return true; if (A.user.owner) return true; const pg = A.user.perms && A.user.perms.pages; return pg ? pg.includes(t) : (t !== 'health' || RANK[A.user.role] >= 3); };
   if (TABS.includes(location.hash.slice(1))) P.tab = location.hash.slice(1);
+  else if (window.CO_PAGE && TABS.includes(window.CO_PAGE)) P.tab = window.CO_PAGE; // opened in a new tab from the Apps Script address (?page=notes)
 
   const S = { status: 'idle', error: '', tasks: null, team: null, teamRaw: [], sources: {}, generatedAt: null, loadedAt: null };
   /* Task saves in flight (uid -> the task as it will be once saved). A refresh that arrives before the sheet has the
@@ -726,7 +727,15 @@
     if (S.status === 'ok' || S.status === 'error' || S.status === 'unconfigured') hideBoot();
     document.getElementById('btn-connect').hidden = A.mode === 'auth';
   }
-  document.querySelectorAll('.co-tab, .bt[data-tab]').forEach((b) => b.addEventListener('click', () => dash.setParams({ tab: b.dataset.tab })));
+  // Ctrl/Cmd + click (or a middle click) opens that section in a new browser tab, like a normal link.
+  const tabUrl = (t) => (GAS && window.CO_GAS_URL ? window.CO_GAS_URL + '?page=' + encodeURIComponent(t) : location.href.split('#')[0] + '#' + t);
+  const openInNewTab = (t) => { try { const w = window.open(tabUrl(t), '_blank', 'noopener'); if (!w) toast('Your browser blocked the new tab. Allow pop-ups for this site.', true); } catch (e) { /* blocked */ } };
+  document.querySelectorAll('.co-tab, .bt[data-tab]').forEach((b) => {
+    b.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); openInNewTab(b.dataset.tab); return; } dash.setParams({ tab: b.dataset.tab }); });
+    b.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); openInNewTab(b.dataset.tab); } });
+    b.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll on a middle click
+    b.title = b.title || 'Ctrl/⌘ + click to open in a new tab';
+  });
   /* Navigation drawer (phones and narrow windows) */
   function closeNav() { document.body.classList.remove('nav-open'); document.getElementById('scrim').hidden = true; document.getElementById('btn-menu').setAttribute('aria-expanded', 'false'); }
   function openNav() { document.body.classList.add('nav-open'); document.getElementById('scrim').hidden = false; document.getElementById('btn-menu').setAttribute('aria-expanded', 'true'); }

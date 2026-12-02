@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**New tab (2 Dec 2026):** Ctrl/⌘ + click, Shift + click or a middle click on a sidebar or bottom-bar section opens it in a new tab. On the Apps Script address the new tab is `…/exec?page=<section>` (`appPage_(page)` sets `window.CO_PAGE`); on Pages it is `#<section>`.
+
 **Types in charts (1 Dec 2026):** `topTypes` shows every type with more than 5 creatives in the data shown (up to 10) instead of the top 5; smaller types fold into Other. Four more chart colours (`--c9`–`--c12`, light and dark).
 
 **Client follow-ups (1 Dec 2026):** Waiting on client logs up to 5 follow-ups per brand (`followups`, `followupLog`, `followupUndo`; tab "Follow-ups" in the dashboard's own book, never the task sheets). Each has a date (today or earlier, not before the previous one), who logged it and an audit entry. Only the latest can be removed, by whoever logged it or an Admin; Admins can start a brand over.

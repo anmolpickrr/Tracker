@@ -222,7 +222,7 @@ function doGet(e) {
   // Public: tells the dashboard whether to show Google sign-in. Contains no data.
   // Visiting the web app's own address opens the dashboard, served by Apps Script (works with "Anyone within" the
   // organisation: Google signs people in, no "Anyone" access needed). The data API below is unchanged.
-  if (!p.mode && !p.key && !p.fresh) return appPage_();
+  if (!p.mode && !p.key && !p.fresh) return appPage_(p.page);
   if (p.mode === 'config') return json_({ ok: true, api: 5, auth: authOn_(), clientId: authOn_() ? CONFIG.access.clientId : '', domains: CONFIG.access.domains });
   if (authOn_()) return json_({ ok: false, error: 'signin_required' });
   // Older shared-key access, used only while sign-in is not set up.
@@ -1087,13 +1087,13 @@ function appPageWarm_() {
   try { CacheService.getScriptCache().put('apppage', html, 21600); } catch (e) { /* too big for the cache: fetched on each visit */ }
   return html;
 }
-function appPage_() {
+function appPage_(page) {
   let html = CacheService.getScriptCache().get('apppage') || appPageWarm_();
   if (!html) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:40px">The dashboard could not be loaded from GitHub Pages. Reload in a minute.</p>');
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
   html = html
     .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, '') // Apps Script serves the page in its own sandbox
-    .replace(/<head>/i, '<head><base href="' + PAGES_URL + '" target="_top"><script>window.CO_GAS=1;window.CO_GAS_URL=' + JSON.stringify(url) + ';</script>');
+    .replace(/<head>/i, '<head><base href="' + PAGES_URL + '" target="_top"><script>window.CO_GAS=1;window.CO_GAS_URL=' + JSON.stringify(url) + ';window.CO_PAGE=' + JSON.stringify(/^[a-z]{2,12}$/.test(String(page || '')) ? String(page) : '') + ';</script>');
   const out = HtmlService.createHtmlOutput(html).setTitle('Creative Ops Tracker').addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
   try { out.setFaviconUrl(PAGES_URL + 'assets/favicon.png'); } catch (e) { /* optional */ }
   return out;

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-02-newtab', date: '2026-12-02', kind: 'new', who: 'all', title: 'Open any section in a new tab',
+    what: 'Hold Ctrl (Windows) or ⌘ Command (Mac) and click a section in the sidebar to open it in a new browser tab. A middle click works too.',
+    does: 'The new tab opens straight on that section; the tab you are in stays where it is.',
+    how: 'Ctrl/⌘ + click any sidebar item, for example Notes or Tasks.'
+  },
+  {
     id: '2026-12-01-types', date: '2026-12-01', kind: 'improved', who: 'page:reports', go: 'reports', title: 'More creative types in the charts',
     what: 'Charts by type now show every creative type with more than 5 creatives on its own: AI Catalogue, GIF, In-House Video, Listing and more.',
     does: 'Each gets its own colour, legend entry and line in the hover; only the smallest types are grouped as Other.',
