@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-03-drag-fix', date: '2026-12-03', kind: 'fixed', who: 'perm:assign', go: 'standup', title: 'Drag to reassign: faster and works everywhere',
+    what: 'Any task can now be dropped on anyone\'s card: assigned or unassigned, one designer or two, design or content, onto busy or empty cards.',
+    does: 'While it saves, the task shows a small spinner (no blinking); once the sheet confirms, only that task glows briefly. Names are matched to the sheet\'s dropdown spelling, so saves no longer fail on "Yashika" vs "Yashika Agrawal".',
+    how: 'Stand-up → Cards → drag a task onto a card.'
+  },
+  {
     id: '2026-12-03-hof-credits', date: '2026-12-03', kind: 'new', who: 'all', title: 'See who recognised whom in the Hall of Fame',
     what: 'Each Hall of Fame entry now shows who featured the person, who cheered, and songs dedicated to them with who dedicated each one.',
     does: '"Featured by" sits under the person\'s name; cheers and dedicated songs sit in a compact strip. A dedicated song plays by itself (15 seconds) when you open or swipe to that person, with a small play/stop button and a progress ring. Music follows your Sound settings.',

@@ -594,6 +594,17 @@ const QTY_HEADER = /^(no\.?\s*of\s*creatives?|number of creatives?|qty|quantity|
  * body: { source: a name from CONFIG.sources, id, row, fields: { status?, eta?, designer?, owner?, priority?, qty? } }
  * Finds the row by its ID (using `row` as a hint), then writes only the fields given.
  */
+/* The sheet's own spelling of a person in a dropdown: exact (any case), else the one option that is their first name or
+   starts with it ("Yashika" for "Yashika Agrawal", "Shivam Rana" for "Shivam"), else their spellings on the team list. */
+function dropdownPick_(opts, name) {
+  const n = String(name).toLowerCase().trim(), f = n.split(' ')[0];
+  const exact = opts.filter(function (o) { return o.toLowerCase().trim() === n; }); if (exact.length) return exact[0];
+  const near = opts.filter(function (o) { const x = o.toLowerCase().trim(); return x === f || x.split(' ')[0] === f; }); if (near.length === 1) return near[0];
+  try { const me = (teamMembers_() || []).filter(function (m) { return String(m.name).toLowerCase() === n || String(m.key || '').toLowerCase() === n; })[0];
+    if (me) { const al = [me.name, me.key].concat(String(me.aliases || '').split(/[,;\n]/)).map(function (a) { return String(a || '').toLowerCase().trim(); }).filter(function (a) { return a && a.indexOf('@') < 0; });
+      const hit = opts.filter(function (o) { return al.indexOf(o.toLowerCase().trim()) >= 0; }); if (hit.length) return hit[0]; } } catch (e) { /* no team list */ }
+  return '';
+}
 function updateTask_(body, mine, pm, contentMine) {
   const src = CONFIG.sources[body.source];
   if (!src || kindOf_(body.source) === 'team') return { ok: false, error: 'unknown sheet' };
@@ -692,7 +703,7 @@ function updateTask_(body, mine, pm, contentMine) {
     const opts = listOptions_(wS.getRange(wR, wc.designer + 1));
     let value = name;
     if (name && opts.length && opts.indexOf(name) < 0) {
-      value = opts.filter(function (o) { return o.toLowerCase() === name.toLowerCase(); })[0];
+      value = dropdownPick_(opts, name);
       if (!value) return { ok: false, error: '"' + name + '" is not in the sheet\'s designer dropdown' };
     }
     f.designer = value;
@@ -702,7 +713,7 @@ function updateTask_(body, mine, pm, contentMine) {
     if (!(wc.owner >= 0)) return { ok: false, error: 'No Content Owner column found' };
     const nameO = clean_(f.owner).slice(0, 120), optsO = listOptions_(wS.getRange(wR, wc.owner + 1));
     let valO = nameO;
-    if (nameO && optsO.length && optsO.indexOf(nameO) < 0) { valO = optsO.filter(function (o) { return o.toLowerCase() === nameO.toLowerCase(); })[0]; if (!valO) return { ok: false, error: '"' + nameO + '" is not in the sheet\'s Content Owner dropdown' }; }
+    if (nameO && optsO.length && optsO.indexOf(nameO) < 0) { valO = dropdownPick_(optsO, nameO); if (!valO) return { ok: false, error: '"' + nameO + '" is not in the sheet\'s Content Owner dropdown' }; }
     f.owner = valO;
   }
   if (f.status != null) {
