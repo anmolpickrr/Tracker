@@ -6,7 +6,7 @@ window.CO_WHATSNEW = [
   {
     id: '2026-12-03-hof-credits', date: '2026-12-03', kind: 'new', who: 'all', title: 'See who recognised whom in the Hall of Fame',
     what: 'Each Hall of Fame entry now shows who featured the person, who cheered, and songs dedicated to them with who dedicated each one.',
-    does: 'Names are softly highlighted. Anyone can dedicate a song from the team playlist with "Dedicate a song"; song previews now play 15 seconds and start faster.',
+    does: '"Featured by" sits under the person\'s name; cheers and dedicated songs sit in a compact strip. A dedicated song plays by itself (15 seconds) when you open or swipe to that person, with a small play/stop button and a progress ring. Music follows your Sound settings.',
     how: 'Click Hall of Fame at the top → open an entry.'
   },
   {

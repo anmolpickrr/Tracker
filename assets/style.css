@@ -5317,15 +5317,32 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 .su-item.saved { animation: su-saved .8s ease-in-out 3; }
 @keyframes su-saved { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 75%, transparent), 0 0 14px -2px color-mix(in srgb, var(--primary) 55%, transparent); } }
 @media (prefers-reduced-motion: reduce) { .su-item.saved { animation: none; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 60%, transparent); } }
-/* ===== Hall of Fame credits (Dec 2026): featured by, cheers and songs dedicated, per entry ===== */
-.hof2-credit { display: grid; gap: 6px; margin-top: 2px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 4%, transparent); font-size: 12.5px; color: var(--muted); }
-.hof2-credit:empty { display: none; }
-.hof2-cr { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; line-height: 1.4; }
-.hof2-cr-i { text-align: center; font-size: 12px; opacity: .85; }
+/* ===== Hall of Fame credits and mini player (Dec 2026) ===== */
+.hof2-by { display: block; margin-top: -2px; font-size: 12px; color: var(--muted); }
 .hof2-hl { font-weight: 600; color: var(--primary); }
+.hof2-credit { display: grid; gap: 4px; padding: 8px 10px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 4%, transparent); font-size: 12.5px; color: var(--muted); }
+.hof2-credit:empty { display: none; }
+.hof2-cr { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: center; gap: 8px; line-height: 1.35; min-height: 28px; animation: hof2-cr-in .35s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes hof2-cr-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.hof2-cr-i { text-align: center; font-size: 12px; opacity: .8; }
+.hof2-cr-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hof2-song-n { color: var(--fg); font-weight: 600; }
-.hof2-song .pl-prev { width: 30px; height: 30px; }
-.hof2-credit .pl-player { list-style: none; grid-column: 1 / -1; }
-.hof2-credit .pl-player iframe { width: 100%; height: 80px; border: 0; border-radius: 10px; }
-.hof2-ded { justify-self: start; font-size: 12.5px; }
+.hof2-song .hof2-cr-l br { display: none; }
+.hof2-song .hof2-cr-l { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.hof2-song .hof2-song-n::after { content: " — "; color: var(--muted); font-weight: 400; }
+.hof2-play { position: relative; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--primary); color: #fff; cursor: pointer; transition: transform .15s ease, opacity .15s ease; }
+.hof2-play:hover { transform: scale(1.06); } .hof2-play:active { transform: scale(.96); } .hof2-play:disabled { opacity: .35; cursor: default; transform: none; }
+.hof2-play svg { width: 13px; height: 13px; fill: currentColor; } .hof2-play .st { display: none; } .hof2-play.on .pl { display: none; } .hof2-play.on .st { display: block; }
+.hof2-play .ring { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); fill: none; stroke: var(--primary); stroke-width: 2; stroke-dasharray: 101; stroke-dashoffset: 101; transform: rotate(-90deg); opacity: 0; }
+.hof2-play.on .ring { opacity: .55; animation: hof2-ring var(--dur, 15s) linear forwards; }
+@keyframes hof2-ring { to { stroke-dashoffset: 0; } }
+.hof2-play.on::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); animation: hof2-beat 1.4s ease-out infinite; }
+@keyframes hof2-beat { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent); } to { box-shadow: 0 0 0 8px transparent; } }
+.hof2-yt { position: absolute; width: 2px; height: 2px; opacity: .01; pointer-events: none; border: 0; left: 0; bottom: 0; }
+.hof2-credit { position: relative; }
+.hof2-sp { width: 100%; height: 80px; border: 0; border-radius: 12px; }
+.hof2-ded { justify-self: start; font-size: 12px; margin-top: 2px; }
 .hof2-ded-sel { width: 100%; font-size: 12.5px; }
+.hof2-card.on .hof2-b > * { animation: hof2-cr-in .4s cubic-bezier(.2, .8, .2, 1) both; }
+.hof2-card.on .hof2-b > *:nth-child(2) { animation-delay: .03s; } .hof2-card.on .hof2-b > *:nth-child(3) { animation-delay: .06s; } .hof2-card.on .hof2-b > *:nth-child(n+4) { animation-delay: .09s; }
+@media (prefers-reduced-motion: reduce) { .hof2-cr, .hof2-card.on .hof2-b > * { animation: none; } .hof2-play.on::before { animation: none; } .hof2-play.on .ring { animation: none; opacity: 0; } }
