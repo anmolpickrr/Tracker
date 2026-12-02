@@ -340,7 +340,8 @@ window.CO_HOFINIT = function (api) {
   /* ---------- emoji reactions (on award messages and creatives) ----------
      Stored with cheers: one key per target and emoji ("rx:<award>:<m|c1|c2>:<emoji>"), toggled per person. */
   // a person's name from their email (team names first), for "who reacted" and "who suggested"
-  const nameOf = (email) => { const loc = String(email || '').split('@')[0]; const f = loc.split(/[._-]/)[0].toLowerCase(); const t = (SD().people ? SD().people() : []).find((n) => n.toLowerCase().split(' ')[0] === f); return t || loc.split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' '); };
+  // a person's name: their saved Studio name, else their team-list name (by first name), else from their email
+  const nameOf = (email) => { const pr = ((SD().state || {}).profiles || []).find((x) => x.email === String(email || '').toLowerCase() && x.who); if (pr) return pr.who; const loc = String(email || '').split('@')[0]; const f = loc.split(/[._-]/)[0].toLowerCase(); const t = (SD().people ? SD().people() : []).find((n) => n.toLowerCase().split(' ')[0] === f); return t || loc.split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' '); };
   const EMO = ['❤️', '🔥', '😂', '😍', '👏', '🎉', '💯', '🙌'];
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '').replace(/^(drive|docs)\.google\.com$/, 'Google Drive'); } catch (e) { return 'link'; } };
   const linkIcon = (u) => /figma/i.test(u) ? '◆' : /youtu|vimeo|\.mp4/i.test(u) ? '▶' : /drive|docs\.google/i.test(u) ? '▲' : /canva/i.test(u) ? '●' : '↗';
