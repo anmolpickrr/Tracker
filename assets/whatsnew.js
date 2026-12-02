@@ -6,7 +6,7 @@ window.CO_WHATSNEW = [
   {
     id: '2026-12-02-newtab', date: '2026-12-02', kind: 'new', who: 'all', title: 'Open any section in a new tab',
     what: 'Hold Ctrl (Windows) or ⌘ Command (Mac) and click a section in the sidebar to open it in a new browser tab. A middle click works too.',
-    does: 'The new tab opens straight on that section; the tab you are in stays where it is.',
+    does: 'The new tab opens straight on the section you clicked, not the default page; the tab you are in stays where it is.',
     how: 'Ctrl/⌘ + click any sidebar item, for example Notes or Tasks.'
   },
   {

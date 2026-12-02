@@ -133,6 +133,12 @@
   /* Inside Apps Script (the dashboard served by the web app itself) requests go through google.script.run instead of
      fetch: no "Anyone" access needed, and Google has already signed the person in. Same requests, same answers. */
   const GAS = !!(window.CO_GAS && window.google && google.script && google.script.run);
+  // A new tab opened on the Apps Script address (…/exec?page=notes): read the section from the top window's address.
+  // google.script.url sees the real address even inside Apps Script's frame, so this works before and after the
+  // web app itself is updated.
+  if (GAS && google.script.url && google.script.url.getLocation) {
+    try { google.script.url.getLocation((l) => { const t = String((l && l.parameter && l.parameter.page) || (l && l.hash) || '').toLowerCase(); if (TABS.includes(t) && P.tab !== t) dash.setParams({ tab: t }); }); } catch (e) { /* stays on the default page */ }
+  }
   const gasRun = (body, ms) => new Promise((res, rej) => {
     const t = setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'AbortError' })), ms || 30000);
     google.script.run.withSuccessHandler((txt) => { clearTimeout(t); res(String(txt)); }).withFailureHandler((e) => { clearTimeout(t); rej(new Error((e && e.message) || 'The web app could not be reached')); }).gasCall(JSON.stringify(body));
@@ -728,7 +734,7 @@
     document.getElementById('btn-connect').hidden = A.mode === 'auth';
   }
   // Ctrl/Cmd + click (or a middle click) opens that section in a new browser tab, like a normal link.
-  const tabUrl = (t) => (GAS && window.CO_GAS_URL ? window.CO_GAS_URL + '?page=' + encodeURIComponent(t) : location.href.split('#')[0] + '#' + t);
+  const tabUrl = (t) => (GAS && window.CO_GAS_URL ? window.CO_GAS_URL + '?page=' + encodeURIComponent(t) + '#' + t : location.href.split('#')[0] + '#' + t);
   const openInNewTab = (t) => { try { const w = window.open(tabUrl(t), '_blank', 'noopener'); if (!w) toast('Your browser blocked the new tab. Allow pop-ups for this site.', true); } catch (e) { /* blocked */ } };
   document.querySelectorAll('.co-tab, .bt[data-tab]').forEach((b) => {
     b.addEventListener('click', (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); openInNewTab(b.dataset.tab); return; } dash.setParams({ tab: b.dataset.tab }); });
