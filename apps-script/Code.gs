@@ -2500,7 +2500,12 @@ function testRead() {
       if (!KNOWN.includes(stage)) flags.push('Unrecognised status');
       const des = designersOf(fromEmail(r.designer));
       const dsU = clean(r.design_status).toUpperCase(), csU = clean(r.content_status).toUpperCase(), idU = clean(r.id).toUpperCase();
-      if (open && !eta) flags.push('Open, no ETA');
+      // An ETA before the task was even requested is a typing mistake (usually the month: requested 1 Dec, ETA typed
+      // 2 Nov). For work not finished yet it must never read as "30d late": the ETA is set aside (eta_bad keeps what the
+      // sheet says), the task shows "Check ETA" everywhere, and Data health lists it so the sheet can be corrected.
+      let etaBad = null;
+      if (eta && req && days(req, eta) < 0 && !G.done && G.group !== 'rejected') { etaBad = eta; eta = null; }
+      if (open && !eta && !etaBad) flags.push('Open, no ETA');
       if ((open || G.review || G.shared) && !des.length) flags.push('No designer assigned');
       if (G.done && !des.length) flags.push('Completed, no designer');
       if (G.done && !/^https?:/i.test(clean(r.creative_link))) flags.push('Completed, no creative link');
@@ -2526,7 +2531,7 @@ function testRead() {
         topic: clean(r.topic), type: typeName.get(typeKey(t0)) || t0, channel: clean(r.channel), qty: 1, qtySheet: r.qty || 1, // each Creative ID is one creative request, whatever No. of Creatives says
         priority: /^P\d$/.test(pri) ? pri : '', owner: clean(r.owner),
         designers: des.join(' + '), stage, open, group: G.group, done: G.done, shared: G.shared, review: G.review, awaiting: G.brief,
-        sub: sub || '', design_status: clean(r.design_status), content_status: clean(r.content_status), req, eta,
+        sub: sub || '', design_status: clean(r.design_status), content_status: clean(r.content_status), req, eta, eta_bad: etaBad,
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
         brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file),

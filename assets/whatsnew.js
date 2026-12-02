@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-02-eta', date: '2026-12-02', kind: 'fixed', who: 'all', title: 'No false "late" on new tasks',
+    what: 'A task whose Design ETA is earlier than its request date (usually a mistyped month) no longer shows as days late.',
+    does: 'It shows "Check ETA" on Stand-up, Overview, Tasks and My work, is counted with tasks that need an ETA, and Data health lists it so the sheet can be corrected. Hover to see the date the sheet has.',
+    how: 'Fix the Design ETA in the sheet; the task updates within 30 seconds.'
+  },
+  {
     id: '2026-12-02-newtab', date: '2026-12-02', kind: 'new', who: 'all', title: 'Open any section in a new tab',
     what: 'Hold Ctrl (Windows) or ⌘ Command (Mac) and click a section in the sidebar to open it in a new browser tab. A middle click works too.',
     does: 'The new tab opens straight on the section you clicked, not the default page; the tab you are in stays where it is.',

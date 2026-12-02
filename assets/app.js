@@ -1072,7 +1072,7 @@
       const sp = document.createElement('span'); sp.className = 'kpi-split'; sp.textContent = CO.num(CO.sumQty(list) - rej) + ' approved · ' + CO.num(rej) + ' rejected'; el.append(sp);
     }
   });
-  const whenChip = (r) => { const s = document.createElement('span'); const d = r.eta ? CO.diffDays(CO.today(), r.eta) : null; s.className = 'when' + (d == null ? '' : d < 0 ? ' bad' : d <= 1 ? ' warn' : ''); s.textContent = d == null ? 'No ETA' : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); s.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : 'No Design ETA'; return s; };
+  const whenChip = (r) => { const s = document.createElement('span'); const d = r.eta ? CO.diffDays(CO.today(), r.eta) : null; s.className = 'when' + (d == null ? '' : d < 0 ? ' bad' : d <= 1 ? ' warn' : ''); s.textContent = d == null ? (r.eta_bad ? 'Check ETA' : 'No ETA') : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); s.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : r.eta_bad ? 'The sheet says ETA ' + CO.fmtDate(r.eta_bad, true) + ', before the request date ' + CO.fmtDate(r.req, true) + ': please correct the ETA' : 'No Design ETA'; return s; };
   const cells = (tr, r, cols) => {
     tr.dataset.uid = r.uid; tr.classList.add('click');
     for (const c of cols) {
@@ -1161,7 +1161,7 @@
       nm.slice(0, 2).forEach((x) => who.append(CO.av(x))); who.title = r.list.join(', ') || 'Unassigned';
       const wn = document.createElement('span'); wn.className = 'na-wn'; wn.textContent = r.list.length ? r.list[0].split(' ')[0] + (r.list.length > 1 ? ' +' + (r.list.length - 1) : '') : 'Unassigned'; who.append(wn);
       const d = r.eta ? CO.diffDays(t, r.eta) : null;
-      const when = document.createElement('span'); when.className = 'na-when k-' + k; when.textContent = d == null ? 'No ETA' : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); when.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : 'No Design ETA';
+      const when = document.createElement('span'); when.className = 'na-when k-' + k; when.textContent = d == null ? (r.eta_bad ? 'Check ETA' : 'No ETA') : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); when.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : r.eta_bad ? 'The sheet says ETA ' + CO.fmtDate(r.eta_bad, true) + ', before the request date ' + CO.fmtDate(r.req, true) + ': please correct the ETA' : 'No Design ETA';
       const lk = CO.links(r); lk.classList.add('na-links'); if (lk.textContent === '—') lk.hidden = true;
       li.append(rail, main, lk, who, when); ul.append(li);
     });
@@ -1580,7 +1580,7 @@
     const when = document.createElement('span'); when.className = 'na-when k-' + k;
     if (o.waiting) { const wd = r.eta ? Math.max(0, CO.diffDays(r.eta, t)) : null; when.textContent = wd == null ? 'No date' : wd + 'd waiting'; when.title = r.eta ? 'Shared about ' + CO.fmtDate(r.eta, true) + ' (design ETA)' : ''; }
     else if (o.done) { when.textContent = r.ddate === t ? 'Today' : CO.fmtDate(r.ddate); when.title = r.date_basis === 'eta' ? 'Delivered ' + CO.fmtDate(r.ddate, true) + ' (Design ETA)' : 'No Design ETA: dated by request date'; }
-    else { when.textContent = d == null ? 'No ETA' : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); when.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : 'No Design ETA'; }
+    else { when.textContent = d == null ? (r.eta_bad ? 'Check ETA' : 'No ETA') : d < 0 ? (-d) + 'd late' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : CO.fmtDate(r.eta); when.title = r.eta ? 'Design ETA ' + CO.fmtDate(r.eta, true) : r.eta_bad ? 'The sheet says ETA ' + CO.fmtDate(r.eta_bad, true) + ', before the request date ' + CO.fmtDate(r.req, true) + ': please correct the ETA' : 'No Design ETA'; }
     li.append(when); return li;
   };
   const mondayOf = (iso) => { let d = iso; while (new Date(d + 'T00:00:00Z').getUTCDay() !== 1) d = CO.addDays(d, -1); return d; };
@@ -1847,7 +1847,7 @@
     const t = CO.today();
     const isBrief = (r) => r.awaiting && /client/i.test(r.sub || '');
     const all = CO.rows().filter((r) => !r.private && (r.shared || isBrief(r)));
-    const since = (r) => (r.eta && r.eta < t ? r.eta : isBrief(r) && !r.eta && r.req && r.req < t ? r.req : null);
+    const since = (r) => (r.eta && r.eta < t ? r.eta : (isBrief(r) || r.eta_bad) && !r.eta && r.req && r.req < t ? r.req : null); // an ETA before the request date is a typo: count from the request date
     const days = (r) => { const s0 = since(r); return s0 ? CO.diffDays(s0, t) : 0; };
     const bandOf = (d) => WAIT_BANDS.find((b) => b[2](d));
     const kindOf = (r) => (isBrief(r) ? 'brief' : r.stage === 'No update' ? 'noreply' : 'creative');
@@ -1986,7 +1986,7 @@
       const t = document.createElement('span'); t.className = 't'; const b = document.createElement('b'); b.textContent = r.brand; t.append(b, ' · ' + CO.topicText(r));
       const m = document.createElement('span'); m.className = 'm';
       const dd = r.eta ? CO.diffDays(CO.today(), r.eta) : null;
-      m.textContent = (r.qty > 1 ? r.qty + '× · ' : '') + (dd == null ? 'No ETA' : dd < 0 ? (-dd) + 'd late' : dd === 0 ? 'Today' : dd === 1 ? 'Tomorrow' : CO.fmtDate(r.eta));
+      m.textContent = (r.qty > 1 ? r.qty + '× · ' : '') + (dd == null ? (r.eta_bad ? 'Check ETA' : 'No ETA') : dd < 0 ? (-dd) + 'd late' : dd === 0 ? 'Today' : dd === 1 ? 'Tomorrow' : CO.fmtDate(r.eta));
       if (dd != null && dd < 0) m.classList.add('bad'); else if (dd === 0) m.classList.add('warn');
       const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = [r.id, r.type, r.stage, r.priority, CO.cls(r)].filter(Boolean).join(' · ');
       d.append(t, m, meta);
@@ -2010,7 +2010,7 @@
     const CLAB = { 'UNDER REVIEW': 'Under review', WIP: 'WIP', CHANGES: 'Changes', 'INCOMPLETE BRIEF': 'Incomplete brief', TBP: 'TBP' };
     const cline = (r) => {
       const d = line(r); d.classList.remove('await'); d.querySelectorAll('.su-chip').forEach((x) => x.remove()); const m = d.querySelector('.meta'); m.textContent = [r.id, r.type, r.designers ? 'Design: ' + r.designers : '', CO.cls(r)].filter(Boolean).join(' · ');
-      const mm = d.querySelector('.m'); mm.textContent = r.eta ? 'ETA ' + CO.fmtDate(r.eta) : 'No ETA'; mm.classList.remove('bad', 'warn'); return d;
+      const mm = d.querySelector('.m'); mm.textContent = r.eta ? 'ETA ' + CO.fmtDate(r.eta) : r.eta_bad ? 'Check ETA' : 'No ETA'; mm.classList.remove('bad', 'warn'); return d;
     };
     function contentBlock(ct, name) {
       const box = document.createElement('div'); box.className = 'su-content';
@@ -3748,7 +3748,7 @@
       const chip = (label, val, cls) => { if (!val) return; const c = el('span', 'ed-fact' + (cls ? ' ' + cls : '')); c.append(el('small', '', label), el('b', '', val)); box.append(c); };
       const t = CO.today(), late = r.open && r.eta && r.eta < t;
       chip('Status', r.awaiting ? 'Awaiting brief' : r.stage, 'st st-' + String(r.group || 'open'));
-      chip('Due', r.eta ? CO.fmtDate(r.eta) + (late ? ' · late' : r.eta === t ? ' · today' : '') : 'No ETA', late ? 'late' : r.eta === t ? 'today' : '');
+      chip('Due', r.eta ? CO.fmtDate(r.eta) + (late ? ' · late' : r.eta === t ? ' · today' : '') : r.eta_bad ? 'Check ETA (sheet: ' + CO.fmtDate(r.eta_bad) + ')' : 'No ETA', late ? 'late' : r.eta === t ? 'today' : '');
       chip('Designer', r.designers ? r.designers.split(' + ').map(CO.canon).join(', ') : 'Unassigned');
       if (r.priority) chip('Priority', r.priority, 'pr pr-' + r.priority.toLowerCase());
       if (links && links.textContent && links.textContent !== '—') { const w = el('span', 'ed-fact links'); w.append(links); box.append(w); }
