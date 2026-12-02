@@ -1106,11 +1106,13 @@ function appPageWarm_() {
   const r = UrlFetchApp.fetch(PAGES_URL + 'index.html?t=' + Date.now(), { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) return '';
   const html = r.getContentText();
-  try { CacheService.getScriptCache().put('apppage', html, 21600); } catch (e) { /* too big for the cache: fetched on each visit */ }
+  try { CacheService.getScriptCache().put('apppage', html, 21600); CacheService.getScriptCache().put('apppage-fresh', '1', 600); } catch (e) { /* too big for the cache: fetched on each visit */ }
   return html;
 }
 function appPage_(page) {
-  let html = CacheService.getScriptCache().get('apppage') || appPageWarm_();
+  // a stored page older than 10 minutes is fetched again, so a new release reaches everyone even if the timer is late
+  const C0 = CacheService.getScriptCache(); let html = C0.get('apppage-fresh') ? C0.get('apppage') : '';
+  if (!html) { html = appPageWarm_() || C0.get('apppage') || ''; }
   if (!html) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:40px">The dashboard could not be loaded from GitHub Pages. Reload in a minute.</p>');
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
   html = html

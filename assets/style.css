@@ -5350,3 +5350,6 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 [data-draw="standup"] .su-item.moving, [data-draw="standup"] .su-item.moving.is-saving { animation: none !important; opacity: 1; }
 [data-draw="standup"] .su-item.moving .m::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--primary) 35%, transparent); border-top-color: var(--primary); animation: su-spin .7s linear infinite; }
 @keyframes su-spin { to { transform: rotate(360deg); } }
+.pl-prev.find, .hof2-play.find { display: inline-grid; place-items: center; text-decoration: none; }
+.pl-prev.find svg, .hof2-play.find svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.hof2-play.find { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }

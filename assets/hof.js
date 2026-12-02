@@ -180,7 +180,6 @@ window.CO_HOFINIT = function (api) {
       const stats = el('div', 'hof2-stats');
       [[m.week, 'this week'], [m.last, 'last week'], [m.awards.length, m.awards.length === 1 ? 'award' : 'awards']].forEach(([v, l]) => { const s2 = el('span'); s2.append(el('b', '', String(v)), el('small', '', l)); stats.append(s2); });
       body.append(stats);
-      body.append(credits(m, aw, mon));
       const row = el('div', 'hof2-row');
       if (S2.cheerBtn) row.append(S2.cheerBtn('pw:' + m.name + ':' + mon, true));
       if (S2.state && S2.state.canAward) {
@@ -190,7 +189,7 @@ window.CO_HOFINIT = function (api) {
       }
       if (aw) { const L2 = S2.awLinks ? S2.awLinks(aw) : [aw.link].filter(Boolean); if (L2.length) { const sc = el('div', 'hof2-shows n' + L2.length); L2.forEach((u, k) => { const t = el('div', 'hof2-show'); const a = el('a', 'hof2-show-a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open ' + host(u); const tx2 = el('span', 'hof2-show-tx'); tx2.append(el('b', '', L2.length > 1 ? 'Creative ' + (k + 1) : 'Creative'), el('small', '', host(u) + ' ↗')); a.append(el('span', 'hof2-show-ic', linkIcon(u)), tx2); t.append(a, reactBar('rx:' + aw.id + ':c' + (k + 1))); sc.append(t); }); body.append(sc); } }
       if (aw && S2.state && S2.state.canEditAward && S2.award) tools.prepend(ibtn('Edit award', '<path d="M4 20h4L19 9l-4-4L4 16z"/>', () => { popClose(); S2.award(aw); }));
-      body.append(row);
+      body.append(credits(m, aw, mon), row);
       card.append(stage, body); track.append(card);
     });
     const pv = btn('', 'hof2-arr hof2-prev', () => go(-1)); pv.setAttribute('aria-label', 'Previous teammate'); pv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
@@ -265,7 +264,9 @@ window.CO_HOFINIT = function (api) {
   }
   function miniBtn(song, row) {
     const b = btn('', 'hof2-play'); b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
-    const ok = ytId(song.link) || spId(song.link); b.disabled = !ok; b.setAttribute('aria-label', ok ? 'Play ' + song.song : 'No preview for ' + song.song); b.title = ok ? 'Play 15 seconds' : 'Add a YouTube or Spotify link to play it';
+    const ok = ytId(song.link) || spId(song.link);
+    if (!ok) { const a = el('a', 'hof2-play find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Find "' + song.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
+    b.disabled = !ok; b.setAttribute('aria-label', ok ? 'Play ' + song.song : 'No preview for ' + song.song); b.title = ok ? 'Play 15 seconds' : 'Add a YouTube or Spotify link to play it';
     b.addEventListener('click', (e) => { e.stopPropagation(); if (HP.cur && HP.cur.b === b) hpStop(); else hpPlay(song, row, b); });
     return b;
   }
@@ -383,7 +384,7 @@ window.CO_HOFINIT = function (api) {
   // Clean songs only: explicit, vulgar or adult words in English, Hindi and Punjabi (transliterated) are refused.
   const BAD = /\b(f+u+c*k+\w*|sh[i1]t\w*|b[i1]tch\w*|sexy?|sexual|nud(e|ity)|porn\w*|d[i1]ck|puss(y|ies)|asshole|bastard|slut|whore|horny|explicit|nsfw|18\+|xxx|boobs?|naked|kiss me all over|chut\w*|chu+t[i1]y\w*|madarc\w*|bh?en ?ch\w*|bc|mc|bsdk|gaa?nd\w*|lu+nd|randi|harami|kamin[ae]|saal[ia]|daaru|daru|sharaab?|peg|nasha|bottle|tharki|jawani|choli)\b/i;
   const dirty = (t) => BAD.test(String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, ''));
-  // 5-second previews: YouTube links play their first 5 seconds in a small player; Spotify links open Spotify's own preview player.
+  // 15-second previews: YouTube links play their first 15 seconds in a small player; Spotify links open Spotify's own preview player.
   const ytId = (u) => { const m = String(u).match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/); return m ? m[1] : ''; };
   const spId = (u) => { const m = String(u).match(/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w+)/); return m ? m[1] : ''; };
   let playing = null;
@@ -391,7 +392,7 @@ window.CO_HOFINIT = function (api) {
   function previewBtn(m, li) {
     const yt = ytId(m.link), sp = spId(m.link);
     const b = btn('', 'pl-prev'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><i class="pl-ring"></i>';
-    if (!yt && !sp) { b.disabled = true; b.title = 'Add a YouTube or Spotify link to preview'; b.setAttribute('aria-label', 'No preview for ' + m.song); return b; }
+    if (!yt && !sp) { const a = el('a', 'pl-prev find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.song + ' ' + (m.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Find "' + m.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
     b.setAttribute('aria-label', 'Preview ' + m.song); b.title = yt ? 'Play the first 15 seconds' : 'Spotify preview';
     b.addEventListener('click', () => {
       const same = playing && playing.m.id === m.id; stopPreview(); if (same) return;
@@ -413,7 +414,7 @@ window.CO_HOFINIT = function (api) {
     if (!d.dataset.wired) { d.dataset.wired = '1'; d.addEventListener('close', stopPreview); }
     const paint = () => {
       stopPreview(); d.replaceChildren();
-      const h = el('div', 'pl-h'); const ht = el('div'); const t = el('h2', '', 'Team playlist'); t.id = 'pl-t'; ht.append(t, el('p', 'co-note', 'Clean, trending songs the team is into, in any language. Tap ▶ for a 5-second preview (YouTube links); full songs open on YouTube, Spotify and others under their own licences.'));
+      const h = el('div', 'pl-h'); const ht = el('div'); const t = el('h2', '', 'Team playlist'); t.id = 'pl-t'; ht.append(t, el('p', 'co-note', 'Clean, trending songs the team is into, in any language. Tap ▶ for a 15-second preview (YouTube links); songs without a link open a YouTube search; full songs open on YouTube, Spotify and others under their own licences.'));
       const x = btn('', 'hof2-x', () => d.close()); x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; h.append(ht, x);
       // suggest
       const form = el('form', 'pl-form'); form.noValidate = true;
