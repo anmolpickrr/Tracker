@@ -5358,3 +5358,6 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 .hof2-play.on .ring { animation-delay: var(--el, 0ms); }
 .hof2-cr.muted .hof2-cr-l { font-style: normal; opacity: .75; }
 a.hof2-song-n { color: var(--fg); text-decoration: none; } a.hof2-song-n:hover { text-decoration: underline; }
+.hof2-play.paused .ring { opacity: .55; animation: hof2-ring var(--dur, 20s) linear forwards; animation-delay: var(--el, 0ms); animation-play-state: paused; }
+.hof2-play.paused { background: color-mix(in srgb, var(--primary) 80%, var(--panel)); }
+.hof2-play.on .st { display: block; } .hof2-play .st rect { fill: currentColor; }

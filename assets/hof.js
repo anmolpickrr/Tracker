@@ -141,13 +141,13 @@ window.CO_HOFINIT = function (api) {
     popPaint(true); requestAnimationFrame(() => W.pop && W.pop.classList.add('in'));
     setTimeout(() => { const t = W.pop && W.pop.querySelector('.hof2-track'); if (t) t.focus({ preventScroll: true }); }, 60);
   }
-  function popClose() { hpStop(); HP.auto = ''; if (W.pop) { const p = W.pop; p.classList.remove('in'); setTimeout(() => p.remove(), 200); } W.pop = null; }
+  function popClose() { hpStop(); HP.opened = ''; if (W.pop) { const p = W.pop; p.classList.remove('in'); setTimeout(() => p.remove(), 200); } W.pop = null; }
   document.addEventListener('click', (e) => { if (W.pop && e.target.isConnected && !W.pop.contains(e.target) && !e.target.closest('.hof-w') && !e.target.closest('dialog')) popClose(); });
   document.addEventListener('keydown', (e) => { if (!W.pop) return; if (e.key === 'Escape') popClose(); else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input,textarea')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); } });
   window.addEventListener('resize', () => { if (W.pop) place(); });
   function place() { const r = W.el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 24); W.pop.style.width = w + 'px'; W.pop.style.top = (r.bottom + 8) + 'px'; W.pop.style.maxHeight = (window.innerHeight - r.bottom - 20) + 'px'; W.pop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px'; }
   let curIdx = 0;
-  function go(d) { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; const n = t.children.length; curIdx = Math.max(0, Math.min(n - 1, curIdx + d)); t.children[curIdx].scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); mark(); }
+  function go(d) { HP.nav = Date.now(); const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; const n = t.children.length; curIdx = Math.max(0, Math.min(n - 1, curIdx + d)); t.children[curIdx].scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); mark(); }
   function mark() { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; setTimeout(hpAuto, 0); [...t.children].forEach((c, i) => c.classList.toggle('on', i === curIdx)); const ctr = W.pop.querySelector('.hof2-ctr'); if (ctr) { ctr.replaceChildren(); [...t.children].forEach((_, i) => { const d = el('i', i === curIdx ? 'on' : ''); ctr.append(d); }); ctr.setAttribute('aria-label', (curIdx + 1) + ' of ' + t.children.length); } const pv = W.pop.querySelector('.hof2-prev'), nx = W.pop.querySelector('.hof2-next'); if (pv) pv.disabled = curIdx === 0; if (nx) nx.disabled = curIdx >= t.children.length - 1; }
   function popPaint(first0) {
     const pop = W.pop; if (!pop) return; place();
@@ -163,7 +163,7 @@ window.CO_HOFINIT = function (api) {
     const wrap = el('div', 'hof2-wrap'), track = el('div', 'hof2-track'); track.tabIndex = 0; track.setAttribute('aria-label', 'Team members');
     list.forEach((m) => {
       const ch = charOf(m.name), aw = m.awards[0], tg = aw ? tagOf(aw.tag) : null, color = aw ? tg[1] : m.stars.length ? '#ddff00' : '#c9b6ff';
-      const card = el('article', 'hof2-card'); if (aw) card.dataset.aw = aw.id; card.style.setProperty('--hc', color); card.setAttribute('aria-label', m.name);
+      const card = el('article', 'hof2-card'); card.dataset.name = m.name; if (aw) card.dataset.aw = aw.id; card.style.setProperty('--hc', color); card.setAttribute('aria-label', m.name);
       const stage = el('div', 'hof2-stage');
       stage.append(figure(ch, { label: m.name, crown: !!m.awards.find((a) => a.tag === 'best-performer'), sparkle: aw || m.stars.length ? color : '' }));
       stage.addEventListener('click', () => { const f = stage.querySelector('.pf'); const mv = MOVES[(MOVES.findIndex((v) => f.classList.contains('mv-' + v[0])) + 1) % MOVES.length][0]; f.className = f.className.replace(/mv-\w+/, 'mv-' + mv); });
@@ -195,7 +195,8 @@ window.CO_HOFINIT = function (api) {
     const pv = btn('', 'hof2-arr hof2-prev', () => go(-1)); pv.setAttribute('aria-label', 'Previous teammate'); pv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
     const nx = btn('', 'hof2-arr hof2-next', () => go(1)); nx.setAttribute('aria-label', 'Next teammate'); nx.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     wrap.append(track, pv, nx); pop.append(wrap);
-    let st0 = 0; track.addEventListener('scroll', () => { clearTimeout(st0); st0 = setTimeout(() => { const w = track.clientWidth; curIdx = Math.round(track.scrollLeft / w); mark(); }, 60); }, { passive: true });
+    let st0 = 0; track.addEventListener('scroll', () => { clearTimeout(st0); st0 = setTimeout(() => { const w = track.clientWidth; if (!w) return; const i = Math.round(track.scrollLeft / w); if (!Number.isFinite(i) || i === curIdx || i < 0 || i >= track.children.length) return; curIdx = i; mark(); }, 80); }, { passive: true });
+    ['pointerdown', 'wheel', 'touchstart'].forEach((ev) => track.addEventListener(ev, () => { HP.nav = Date.now(); }, { passive: true }));
     const foot = el('div', 'hof2-f');
     const ctr = el('span', 'hof2-ctr', ''); if (list.length < 2) ctr.hidden = true; foot.append(ctr);
     const mine = charOf(myDesigner() || (A.user && A.user.name));
@@ -225,7 +226,7 @@ window.CO_HOFINIT = function (api) {
       const r = line('♫', ''); r.classList.add('hof2-song');
       const t = r.lastChild, nm0 = el(song.link && /^https:/.test(song.link) ? 'a' : 'b', 'hof2-song-n', song.song + (song.artist ? ' · ' + song.artist : '')); if (nm0.tagName === 'A') { nm0.href = song.link; nm0.target = '_blank'; nm0.rel = 'noopener noreferrer'; nm0.title = 'Open the exact song: ' + song.link; }
       t.append(nm0, el('br'), 'Dedicated by '); people(t, d.who);
-      r.dataset.song = song.id; r.append(miniBtn(song, r));
+      r.dataset.song = song.id; r.append(miniBtn(song));
     });
     if (A.user) {
       // the song picker stays open across live repaints of the Hall of Fame (W.ded remembers which entry it is for)
@@ -251,43 +252,61 @@ window.CO_HOFINIT = function (api) {
   /* Compact Hall of Fame player: one round play/stop button with a 15-second progress ring; the YouTube player itself
      is kept out of sight (Spotify shows its slim 80px bar, it cannot autoplay). Autoplays the first song dedicated to
      the entry you are looking at, unless music is switched off in Sound settings. */
-  const HP = { cur: null, auto: '', holder: null, SECS: 20 };
-  // The YouTube player lives outside the pop-up (a hidden holder on the page), so live data refreshes, repaints and
-  // syncing never interrupt or restart the song; only one song plays at a time across the dashboard.
+  /* Hall of Fame player. One song at a time, always exactly the video in the song's own link. It lives outside the
+     pop-up (a hidden holder), so repaints, cheers and live syncing never touch it. Play / Pause control that same
+     song through YouTube's player API (no reload, no track change); it plays for 20 seconds of listening in total.
+     It autoplays once when the Hall of Fame opens, and again only when YOU move to another person. */
+  const HP = { cur: null, holder: null, SECS: 20, opened: '', nav: 0 };
   const hpHolder = () => { if (!HP.holder || !HP.holder.isConnected) { HP.holder = el('div', 'hof2-holder'); HP.holder.setAttribute('aria-hidden', 'true'); document.body.append(HP.holder); } return HP.holder; };
-  function hpStop() { if (!HP.cur) return; clearTimeout(HP.cur.t); HP.cur.f.remove(); document.querySelectorAll('.hof2-play.on').forEach((x) => { x.classList.remove('on'); x.style.removeProperty('--el'); }); const nb = document.querySelector('.hof2-now'); if (nb) nb.remove(); HP.cur = null; }
-  function hpPlay(song, row, b) {
+  const ytCmd = (f, func) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch (e) { /* player not ready */ } };
+  function hpStop() { if (!HP.cur) return; clearTimeout(HP.cur.t); HP.cur.f.remove(); HP.cur = null; hpMark(); }
+  function hpTick() { const c = HP.cur; if (!c || c.paused) return; clearTimeout(c.t); c.t = setTimeout(hpStop, Math.max(0, HP.SECS * 1000 - c.used) + 300); }
+  function hpPlay(song) {
+    if (HP.cur && HP.cur.song.id === song.id) { if (HP.cur.paused) hpResume(); return; }
     hpStop(); try { stopPreview(); } catch (e) { /* playlist preview not open */ }
     const yt = ytId(song.link), sp = spId(song.link); if (!yt && !sp) return;
     const f = document.createElement('iframe'); f.title = 'Playing: ' + song.song; f.allow = 'autoplay; encrypted-media'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin';
     f.className = yt ? 'hof2-yt' : 'hof2-sp';
-    // exactly the video in the song's link, from its first second
-    f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&end=' + HP.SECS + '&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3' : 'https://open.spotify.com/embed/track/' + sp + '?utm_source=generator&theme=0';
-    if (yt) hpHolder().append(f); else row.parentNode.append(f);
-    HP.cur = { song, f, at: Date.now(), t: setTimeout(hpStop, yt ? HP.SECS * 1000 + 400 : 30000) };
+    f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin)
+      : 'https://open.spotify.com/embed/track/' + sp + '?utm_source=generator&theme=0';
+    if (yt) hpHolder().append(f); else { const row = document.querySelector('.hof2-song[data-song="' + CSS.escape(song.id) + '"]'); (row ? row.parentNode : hpHolder()).append(f); }
+    HP.cur = { song, f, yt: !!yt, paused: false, used: 0, from: Date.now(), t: 0 };
+    if (yt) { f.addEventListener('load', () => ytCmd(f, 'playVideo')); hpTick(); } else HP.cur.t = setTimeout(hpStop, 30000);
     hpMark();
   }
-  // show the playing state on whichever button is on screen for that song (it survives repaints)
+  function hpPause() { const c = HP.cur; if (!c || c.paused || !c.yt) { if (c && !c.yt) hpStop(); return; } c.used += Date.now() - c.from; c.paused = true; clearTimeout(c.t); ytCmd(c.f, 'pauseVideo'); hpMark(); }
+  function hpResume() { const c = HP.cur; if (!c || !c.paused) return; c.paused = false; c.from = Date.now(); ytCmd(c.f, 'playVideo'); hpTick(); hpMark(); }
+  // every button for the song on screen shows the same state (survives repaints)
   function hpMark() {
-    if (!HP.cur) return; const id = HP.cur.song.id, el0 = Date.now() - HP.cur.at;
-    document.querySelectorAll('.hof2-play[data-song="' + CSS.escape(id) + '"]').forEach((x) => { x.classList.add('on'); x.style.setProperty('--dur', HP.SECS + 's'); x.style.setProperty('--el', (-el0) + 'ms'); x.setAttribute('aria-label', 'Stop ' + HP.cur.song.song); });
+    document.querySelectorAll('.hof2-play[data-song]').forEach((x) => {
+      const c = HP.cur, me = c && c.song.id === x.dataset.song;
+      x.classList.toggle('on', !!(me && !c.paused)); x.classList.toggle('paused', !!(me && c.paused));
+      if (me) { const used = c.used + (c.paused ? 0 : Date.now() - c.from); x.style.setProperty('--dur', HP.SECS + 's'); x.style.setProperty('--el', (-used) + 'ms'); }
+      x.setAttribute('aria-label', (me && !c.paused ? 'Pause ' : 'Play ') + x.dataset.name); x.title = me && !c.paused ? 'Pause' : me ? 'Resume' : 'Play ' + HP.SECS + ' seconds of the exact song in its link';
+    });
   }
-  function miniBtn(song, row) {
+  function miniBtn(song) {
     const ok = ytId(song.link) || spId(song.link);
     if (!ok) { const a = el('a', 'hof2-play find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'This song has no link yet: find "' + song.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
-    const b = btn('', 'hof2-play'); b.dataset.song = song.id; b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
-    b.setAttribute('aria-label', 'Play ' + song.song); b.title = 'Play ' + HP.SECS + ' seconds of the exact song in its link';
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (HP.cur && HP.cur.song.id === song.id) hpStop(); else hpPlay(song, row, b); });
-    if (HP.cur && HP.cur.song.id === song.id) requestAnimationFrame(hpMark);
+    const b = btn('', 'hof2-play'); b.dataset.song = song.id; b.dataset.name = song.song;
+    b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
+    b.addEventListener('click', (e) => { e.stopPropagation(); const c = HP.cur; if (c && c.song.id === song.id) { if (c.paused) hpResume(); else hpPause(); } else hpPlay(song); });
+    requestAnimationFrame(hpMark);
     return b;
   }
   function hpAuto() {
-    const card = W.pop && W.pop.querySelector('.hof2-card.on'); if (!card) { hpStop(); return; }
-    if (HP.cur && !card.querySelector('.hof2-play[data-song="' + CSS.escape(HP.cur.song.id) + '"]')) hpStop();
+    const card = W.pop && W.pop.querySelector('.hof2-card.on'); if (!card) return;
+    const key = card.dataset.name || '';
+    const first = HP.opened === '', userMoved = Date.now() - HP.nav < 1500;
+    if (!first && !userMoved) return; // repaints, syncing and stray scroll events never change the song
+    if (HP.opened === key && !first) return;
+    if (!PL.list) return; // the playlist is still loading: autoplay runs when it arrives
+    HP.opened = key;
+    const row = card.querySelector('.hof2-song[data-song]');
+    if (!row) { if (userMoved) hpStop(); return; }
     const snd = window.CO_SOUND && window.CO_SOUND.prefs ? window.CO_SOUND.prefs() : null; if (snd && snd.music === false) return;
-    const row = card.querySelector('.hof2-song[data-song]'); if (!row) return;
-    const k = card.dataset.aw + ':' + row.dataset.song; if (HP.auto === k || HP.cur) return; HP.auto = k;
-    const b = row.querySelector('.hof2-play'); if (b && !b.disabled) b.click();
+    const song = (PL.list || []).find((x) => x.id === row.dataset.song); if (!song || !(ytId(song.link) || spId(song.link))) return;
+    if (!(HP.cur && HP.cur.song.id === song.id)) hpPlay(song);
   }
 
   /* ---------- choose your character ---------- */
