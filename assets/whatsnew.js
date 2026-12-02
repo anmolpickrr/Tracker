@@ -4,9 +4,15 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-03-hof-credits', date: '2026-12-03', kind: 'new', who: 'all', title: 'See who recognised whom in the Hall of Fame',
+    what: 'Each Hall of Fame entry now shows who featured the person, who cheered, and songs dedicated to them with who dedicated each one.',
+    does: 'Names are softly highlighted. Anyone can dedicate a song from the team playlist with "Dedicate a song"; song previews now play 15 seconds and start faster.',
+    how: 'Click Hall of Fame at the top → open an entry.'
+  },
+  {
     id: '2026-12-03-drag', date: '2026-12-03', kind: 'new', who: 'perm:assign', go: 'standup', title: 'Drag a task to reassign it',
     what: 'On Stand-up (Cards), drag any task onto another person\'s card and it is reassigned to them in the sheet: designers, editors and content writers.',
-    does: 'The task you drag gets a soft violet highlight (the cards themselves stay as they are); drop it on a card and it glides into place with a brief glow, with Undo. Design work changes the Designer; a content task on a writer\'s card changes its Content Owner (it goes to another writer or Unassigned). Clicking a task still opens it.',
+    does: 'The task you drag gets a soft violet highlight (the cards themselves stay as they are); once it is saved, only that task\'s edges glow and blink three times, with Undo. Design work changes the Designer; a content task on a writer\'s card changes its Content Owner (it goes to another writer or Unassigned). Clicking a task still opens it.',
     how: 'Stand-up → Cards → drag a task line onto a card.'
   },
   {

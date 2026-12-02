@@ -2094,7 +2094,7 @@
             requestAnimationFrame(() => {
               const r0 = it.getBoundingClientRect(), dx = L.x - (r0.left + r0.width / 2), dy = L.y - (r0.top + r0.height / 2);
               if (!RM()) { it.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.96)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
-              it.classList.add('landed'); setTimeout(() => it.classList.remove('landed'), 1700);
+              
             });
           }
         });
@@ -2112,6 +2112,8 @@
           SU.land = { uid: D.uid, to: c.name, x: e.clientX, y: e.clientY, at: Date.now() };
           try {
             await TASK_SAVE(r, { [field]: target }, { [field]: was });
+            // saved: only that task's edges glow and blink three times, softly (the member card is untouched)
+            setTimeout(() => { const n = document.querySelector('[data-draw="standup"] .su-item[data-uid="' + CSS.escape(D.uid) + '"]'); if (n) { n.classList.remove('saved'); void n.offsetWidth; n.classList.add('saved'); setTimeout(() => n.classList.remove('saved'), 2600); } }, 120);
             toast(label + (target ? ' · ' + what + ' moved to ' + target.split(' ')[0] : ' · unassigned'), false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === D.uid); if (now) { SU.land = { uid: D.uid, to: D.from, x: innerWidth / 2, y: innerHeight / 2, at: Date.now() }; try { await TASK_SAVE(now, { [field]: was }, { [field]: target }); toast('Moved back to ' + (was || 'Unassigned')); } catch (er) { toast(er.message, true); } } } });
           } catch (er) { SU.land = null; toast('Could not move ' + label + ': ' + er.message, true); }
         });

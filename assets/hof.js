@@ -130,7 +130,10 @@ window.CO_HOFINIT = function (api) {
   });
 
   /* ---------- the pop-up: every teammate, one card at a time ---------- */
+  let warmed = false;
+  const warmPlayer = () => { if (warmed) return; warmed = true; ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://i.ytimg.com', 'https://open.spotify.com'].forEach((h) => { const l = document.createElement('link'); l.rel = 'preconnect'; l.href = h; l.crossOrigin = ''; document.head.append(l); }); };
   function popToggle(startName) {
+    warmPlayer(); if (!PL.list) plLoad().then(() => { if (W.pop) popPaint(); });
     if (W.pop) { popClose(); return; }
     W.pop = el('div', 'hof2'); W.pop.setAttribute('role', 'dialog'); W.pop.setAttribute('aria-label', 'Hall of Fame: the team and their achievements');
     document.body.append(W.pop);
@@ -139,7 +142,7 @@ window.CO_HOFINIT = function (api) {
     setTimeout(() => { const t = W.pop && W.pop.querySelector('.hof2-track'); if (t) t.focus({ preventScroll: true }); }, 60);
   }
   function popClose() { if (W.pop) { const p = W.pop; p.classList.remove('in'); setTimeout(() => p.remove(), 200); } W.pop = null; }
-  document.addEventListener('click', (e) => { if (W.pop && !W.pop.contains(e.target) && !e.target.closest('.hof-w') && !e.target.closest('dialog')) popClose(); });
+  document.addEventListener('click', (e) => { if (W.pop && e.target.isConnected && !W.pop.contains(e.target) && !e.target.closest('.hof-w') && !e.target.closest('dialog')) popClose(); });
   document.addEventListener('keydown', (e) => { if (!W.pop) return; if (e.key === 'Escape') popClose(); else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input,textarea')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); } });
   window.addEventListener('resize', () => { if (W.pop) place(); });
   function place() { const r = W.el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 24); W.pop.style.width = w + 'px'; W.pop.style.top = (r.bottom + 8) + 'px'; W.pop.style.maxHeight = (window.innerHeight - r.bottom - 20) + 'px'; W.pop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px'; }
@@ -176,6 +179,7 @@ window.CO_HOFINIT = function (api) {
       const stats = el('div', 'hof2-stats');
       [[m.week, 'this week'], [m.last, 'last week'], [m.awards.length, m.awards.length === 1 ? 'award' : 'awards']].forEach(([v, l]) => { const s2 = el('span'); s2.append(el('b', '', String(v)), el('small', '', l)); stats.append(s2); });
       body.append(stats);
+      body.append(credits(m, aw, mon));
       const row = el('div', 'hof2-row');
       if (S2.cheerBtn) row.append(S2.cheerBtn('pw:' + m.name + ':' + mon, true));
       if (S2.state && S2.state.canAward) {
@@ -202,6 +206,46 @@ window.CO_HOFINIT = function (api) {
     pop.append(foot);
     const start = keepScroll != null ? keepScroll : Math.max(0, list.findIndex((m) => m.name === W.start));
     curIdx = start; requestAnimationFrame(() => { track.scrollLeft = start * track.clientWidth; mark(); });
+  }
+
+  /* ---------- who recognised whom: featured by, cheers and songs dedicated, tied to this Hall of Fame entry ---------- */
+  const hl = (email) => { const me = A.user && String(A.user.email).toLowerCase(); return el('b', 'hof2-hl', email === me ? 'You' : nameOf(email)); };
+  const people = (box, emails) => { emails.slice(0, 3).forEach((w, i) => { if (i) box.append(i === emails.length - 1 ? ' and ' : ', '); box.append(hl(w)); }); if (emails.length > 3) box.append(' +' + (emails.length - 3)); };
+  function credits(m, aw, mon) {
+    const S2 = SD(), C = (S2.state && S2.state.cheers) || {}, box = el('div', 'hof2-credit');
+    const line = (ic, label) => { const r = el('div', 'hof2-cr'); r.append(el('span', 'hof2-cr-i', ic), el('span', 'hof2-cr-l', label)); box.append(r); return r; };
+    if (aw && aw.by) { const r = line('★', ''); r.lastChild.append('Featured by '); r.lastChild.append(hl(aw.by)); }
+    // cheers: this week's cheer on the person, and reactions on the featured creatives
+    const cw = []; Object.keys(C).forEach((k) => { if (k.indexOf('pw:' + m.name + ':' + mon) === 0 || (aw && k.indexOf('rx:' + aw.id + ':') === 0)) { const me = A.user && String(A.user.email).toLowerCase(); (C[k].who || []).concat(C[k].mine && me ? [me] : []).forEach((w) => { if (!cw.includes(w)) cw.push(w); }); } });
+    if (cw.length) { const r = line('👏', ''); r.lastChild.append('Cheers from '); people(r.lastChild, cw); }
+    if (!aw) return box;
+    // songs dedicated to this entry: a cheer with the key "dd:<award>:<song>" (who dedicated it is who cheered)
+    const ded = Object.keys(C).filter((k) => k.indexOf('dd:' + aw.id + ':') === 0 && C[k].n).map((k) => ({ id: k.split(':')[2], who: C[k].who || [], mine: !!C[k].mine }));
+    ded.forEach((d) => {
+      const song = (PL.list || []).find((x) => x.id === d.id); if (!song) return;
+      const r = line('♫', ''); r.classList.add('hof2-song');
+      const t = r.lastChild; t.append(el('b', 'hof2-song-n', song.song + (song.artist ? ' · ' + song.artist : '')), el('br'), 'Dedicated by '); people(t, d.who);
+      r.append(previewBtn(song, r));
+    });
+    if (A.user) {
+      // the song picker stays open across live repaints of the Hall of Fame (W.ded remembers which entry it is for)
+      const picker = () => {
+        const L = (PL.list || []).filter((x) => !dirty(x.song + ' ' + x.artist));
+        const sel = el('select', 'co-select hof2-ded-sel'); sel.setAttribute('aria-label', 'Song to dedicate to ' + m.name); sel.append(new Option(L.length ? 'Pick a song from the team playlist…' : 'The team playlist is empty: suggest a song with ♫ below', ''));
+        L.forEach((x) => sel.append(new Option(x.song + (x.artist ? ' · ' + x.artist : ''), x.id)));
+        sel.addEventListener('change', async () => {
+          if (!sel.value) return; const k = 'dd:' + aw.id + ':' + sel.value, cur = C[k] || { n: 0, mine: false, who: [] };
+          if (cur.mine) { toast('You already dedicated this song'); return; }
+          sel.disabled = true;
+          try { await post({ action: 'cheer', key: k }); const me = String(A.user.email).toLowerCase(); C[k] = { n: cur.n + 1, mine: true, who: cur.who.concat(me) }; if (S2.state) S2.state.cheers = C; W.ded = ''; toast('Song dedicated to ' + first(m.name)); popPaint(); }
+          catch (e) { sel.disabled = false; toast(e.message, true); }
+        });
+        return sel;
+      };
+      if (W.ded === aw.id) box.append(picker());
+      else box.append(btn('♫ Dedicate a song', 'co-link hof2-ded', async () => { W.ded = aw.id; if (!PL.list) await plLoad(); popPaint(); const s0 = W.pop && W.pop.querySelector('.hof2-ded-sel'); if (s0) s0.focus(); }));
+    }
+    return box;
   }
 
   /* ---------- choose your character ---------- */
@@ -318,14 +362,14 @@ window.CO_HOFINIT = function (api) {
     const yt = ytId(m.link), sp = spId(m.link);
     const b = btn('', 'pl-prev'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><i class="pl-ring"></i>';
     if (!yt && !sp) { b.disabled = true; b.title = 'Add a YouTube or Spotify link to preview'; b.setAttribute('aria-label', 'No preview for ' + m.song); return b; }
-    b.setAttribute('aria-label', 'Preview ' + m.song); b.title = yt ? 'Play the first 5 seconds' : 'Spotify preview';
+    b.setAttribute('aria-label', 'Preview ' + m.song); b.title = yt ? 'Play the first 15 seconds' : 'Spotify preview';
     b.addEventListener('click', () => {
       const same = playing && playing.m.id === m.id; stopPreview(); if (same) return;
       const box = el('li', 'pl-player'); const f = document.createElement('iframe'); f.title = 'Preview: ' + m.song; f.allow = 'autoplay; encrypted-media'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin';
-      f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&end=5&controls=0&modestbranding=1&rel=0&playsinline=1' : 'https://open.spotify.com/embed/track/' + sp + '?utm_source=generator&theme=0';
+      f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&end=15&controls=0&modestbranding=1&rel=0&playsinline=1' : 'https://open.spotify.com/embed/track/' + sp + '?utm_source=generator&theme=0';
       if (sp) f.height = '80';
       box.append(f); li.after(box); b.classList.add('on'); b.setAttribute('aria-label', 'Stop preview');
-      playing = { m, b, box, t: yt ? setTimeout(stopPreview, 5600) : setTimeout(stopPreview, 30000) };
+      playing = { m, b, box, t: yt ? setTimeout(stopPreview, 15600) : setTimeout(stopPreview, 30000) };
     });
     return b;
   }

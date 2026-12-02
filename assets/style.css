@@ -5314,3 +5314,18 @@ button.is-busy::after, .co-btn.is-busy::after { content: ""; position: absolute;
 .su-item.landed { animation: su-item-landed 1.6s ease-out 1; }
 @keyframes su-item-landed { 0% { background: color-mix(in srgb, var(--primary) 14%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 70%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 0 transparent; } }
 @media (prefers-reduced-motion: reduce) { .su-item.dnd { transition: none; } .su-item.landed { animation: none; } }
+.su-item.saved { animation: su-saved .8s ease-in-out 3; }
+@keyframes su-saved { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 75%, transparent), 0 0 14px -2px color-mix(in srgb, var(--primary) 55%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .su-item.saved { animation: none; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 60%, transparent); } }
+/* ===== Hall of Fame credits (Dec 2026): featured by, cheers and songs dedicated, per entry ===== */
+.hof2-credit { display: grid; gap: 6px; margin-top: 2px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 4%, transparent); font-size: 12.5px; color: var(--muted); }
+.hof2-credit:empty { display: none; }
+.hof2-cr { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; line-height: 1.4; }
+.hof2-cr-i { text-align: center; font-size: 12px; opacity: .85; }
+.hof2-hl { font-weight: 600; color: var(--primary); }
+.hof2-song-n { color: var(--fg); font-weight: 600; }
+.hof2-song .pl-prev { width: 30px; height: 30px; }
+.hof2-credit .pl-player { list-style: none; grid-column: 1 / -1; }
+.hof2-credit .pl-player iframe { width: 100%; height: 80px; border: 0; border-radius: 10px; }
+.hof2-ded { justify-self: start; font-size: 12.5px; }
+.hof2-ded-sel { width: 100%; font-size: 12.5px; }
