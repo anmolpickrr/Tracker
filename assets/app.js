@@ -2071,6 +2071,35 @@
       SU.cards = cards;
       dash.draw('su-summary');
       if (!cards.length) { const n = document.createElement('p'); n.className = 'co-note'; n.textContent = 'No active team members match these filters.'; el.append(n); return; }
+      /* Drag a task onto someone's card to reassign it (Admins and people allowed to reassign). The same save as the
+         task editor's Designer field, so permissions, live sync, the activity log and retries all work as usual. */
+      const canMove = () => A.mode === 'key' || isOwner() || perm('assign');
+      const suDnD = (card, c, cOnly) => {
+        if (!canMove()) return;
+        const target = c.name === 'Unassigned' ? '' : c.name;
+        const okTarget = !cOnly && !/– Inactive User$/.test(c.name);
+        card.querySelectorAll('.su-item[data-uid]').forEach((it) => {
+          it.draggable = true; it.classList.add('dnd');
+          it.addEventListener('dragstart', (e) => { SU.drag = it.dataset.uid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.dataset.uid); } catch (x) { /* ignore */ } it.classList.add('dragging'); document.body.classList.add('su-dragging'); });
+          it.addEventListener('dragend', () => { it.classList.remove('dragging'); document.body.classList.remove('su-dragging'); document.querySelectorAll('.su.drop-on').forEach((x) => x.classList.remove('drop-on')); SU.drag = null; });
+        });
+        if (!okTarget) return;
+        card.classList.add('drop-ok');
+        card.addEventListener('dragover', (e) => { if (!SU.drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; card.classList.add('drop-on'); });
+        card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('drop-on'); });
+        card.addEventListener('drop', async (e) => {
+          e.preventDefault(); card.classList.remove('drop-on');
+          const uid = SU.drag || e.dataTransfer.getData('text/plain'); SU.drag = null;
+          const r = (S.tasks || []).find((x) => x.uid === uid); if (!r || !TASK_SAVE) return;
+          const cur = (r.list && r.list.length ? r.list : String(r.designers || '').split(/\s*\+\s*/)).filter(Boolean), was = cur.join(', ');
+          if ((cur.length === 1 && cur[0] === target) || (!target && !was)) return; // dropped on the same person
+          const label = (r.id || r.brand) + ' · ' + CO.topicText(r);
+          try {
+            await TASK_SAVE(r, { designer: target }, { designer: was });
+            toast(label + (target ? ' moved to ' + target.split(' ')[0] : ' unassigned'), false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === uid); if (now) { try { await TASK_SAVE(now, { designer: was }, { designer: target }); toast('Moved back to ' + (was || 'Unassigned')); } catch (er) { toast(er.message, true); } } } });
+          } catch (er) { toast('Could not move ' + label + ': ' + er.message, true); }
+        });
+      };
       cards.forEach((c) => {
         const cOnly = c.content && CT.contentOnly(c.name) && !c.all.length;
         const card = document.createElement('article'); card.className = 'su ' + (c.overdue.length ? 'late' : c.all.length || (cOnly && c.content.open.length) ? 'busy' : 'free') + (c.content ? ' has-content' : '');
@@ -2097,7 +2126,7 @@
         if (!c.all.length && !onlyContent) { const f = document.createElement('p'); f.className = 'su-free'; const adm0 = A.mode !== 'auth' || isAdmin(); f.textContent = (c.review.length ? 'No open design work, ' + c.review.length + ' with reviewers.' : 'No open design work.') + (adm0 ? ' Free to take new tasks.' : ''); card.append(f); }
         if (c.done.length) { const d = document.createElement('p'); d.className = 'su-done'; const nd = CO.sumQty(c.done); d.textContent = CO.num(nd) + (nd === 1 ? ' creative' : ' creatives') + ' delivered in the last 7 days (by ETA)'; card.append(d); }
         if (c.content) card.append(contentBlock(c.content, c.name));
-        el.append(card); suFade(card);
+        el.append(card); suFade(card); suDnD(card, c, cOnly);
       });
     });
   })();

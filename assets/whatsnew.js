@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-03-drag', date: '2026-12-03', kind: 'new', who: 'perm:assign', go: 'standup', title: 'Drag a task to reassign it',
+    what: 'On Stand-up (Cards), drag any task onto another person\'s card and it is reassigned to them in the sheet.',
+    does: 'The card you hover lights up; drop it and the task moves at once, with Undo in the message. Drop on Unassigned to unassign it. Clicking a task still opens it.',
+    how: 'Stand-up → Cards → drag a task line onto a card.'
+  },
+  {
     id: '2026-12-02-eta', date: '2026-12-02', kind: 'fixed', who: 'all', title: 'No false "late" on new tasks',
     what: 'A task whose Design ETA is earlier than its request date (usually a mistyped month) no longer shows as days late.',
     does: 'It shows "Check ETA" on Stand-up, Overview, Tasks and My work, is counted with tasks that need an ETA, and Data health lists it so the sheet can be corrected. Hover to see the date the sheet has.',
