@@ -1114,8 +1114,13 @@ function appPageWarm_() {
 }
 function appPage_(page) {
   // a stored page older than 10 minutes is fetched again, so a new release reaches everyone even if the timer is late
-  const C0 = CacheService.getScriptCache(); let html = C0.get('apppage-fresh') ? C0.get('apppage') : '';
-  if (!html) { html = appPageWarm_() || C0.get('apppage') || ''; }
+  // The stored page is used only while it matches the published release (version.txt, checked at most once a
+  // minute), so a new release reaches everyone on their next load instead of waiting for the page cache to expire.
+  const C0 = CacheService.getScriptCache(); let html = C0.get('apppage') || '';
+  let ver = C0.get('pagever');
+  if (!ver) { try { const r = UrlFetchApp.fetch(PAGES_URL + 'version.txt?t=' + Date.now(), { muteHttpExceptions: true }); if (r.getResponseCode() === 200) { ver = r.getContentText().trim(); C0.put('pagever', ver, 60); } } catch (e) { ver = ''; } }
+  const built = (html.match(/name="co-build" content="([0-9a-z]+)"/) || [])[1] || '';
+  if (!html || (ver && /^\d{8}[a-z]?$/.test(ver) && built !== ver)) html = appPageWarm_() || html;
   if (!html) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:40px">The dashboard could not be loaded from GitHub Pages. Reload in a minute.</p>');
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
   html = html
