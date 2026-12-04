@@ -5232,7 +5232,7 @@
         const row = document.createElement('div'); row.className = 'np-row k-' + i.kind + (NT.fresh.has(i.id) ? ' fresh' : '');
         const b = document.createElement('button'); b.type = 'button'; b.className = 'np-item' + (i.quiet || seen.includes(i.id) ? '' : ' unread');
         const ic = document.createElement('span'); ic.className = 'np-ico ' + (i.tone || ''); ic.append(svgIcon(ICONS[i.icon] || ICONS.bell));
-        const tx = document.createElement('span'); const a = document.createElement('div'); a.className = 'np-t'; a.textContent = i.t; const z = document.createElement('div'); z.className = 'np-s'; z.textContent = i.s; tx.append(a, z);
+        const tx = document.createElement('span'); const a = document.createElement('div'); a.className = 'np-t'; a.textContent = i.t; const z = document.createElement('div'); z.className = 'np-s'; z.textContent = String(i.s || '').replace(/https?:\/\/(?:www\.)?([a-z0-9.-]+)\S*/gi, (m, h) => (/drive|docs\.google/.test(h) ? 'Drive link' : /figma/.test(h) ? 'Figma link' : /canva/.test(h) ? 'Canva link' : /youtu/.test(h) ? 'YouTube link' : h + ' link')); z.title = i.s || ''; tx.append(a, z);
         b.append(ic, tx); b.addEventListener('click', () => { markRead(i.id); close(); i.go(); });
         const m = document.createElement('button'); m.type = 'button'; m.className = 'np-men'; m.title = 'Mention someone about this'; m.setAttribute('aria-label', 'Mention someone about: ' + i.t); m.append(svgIcon(ICONS.at));
         m.addEventListener('click', (e) => { e.stopPropagation(); close(); msgCompose(i.ref || { tab: P.tab, title: i.t }); });

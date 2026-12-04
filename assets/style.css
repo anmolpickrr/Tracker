@@ -5367,3 +5367,13 @@ a.hof2-song-n { color: var(--fg); text-decoration: none; } a.hof2-song-n:hover {
 .of-chip.up:hover { text-decoration: underline; }
 .of-chip.pending { color: var(--warn, #b26a00); background: color-mix(in srgb, var(--warn, #e09a00) 15%, transparent); }
 .of-chip.later { color: var(--muted); font-weight: 400; padding: 0; }
+/* Notifications panel (Dec 2026): long links never widen the list or push items off the left edge */
+.np-list { overflow-x: hidden; overflow-y: auto; min-height: 9rem; overscroll-behavior: contain; }
+.np-row, .np-item, .np-item > div { min-width: 0; }
+.np-row { grid-template-columns: minmax(0, 1fr) auto; }
+.np-t { overflow-wrap: anywhere; }
+.np-s { overflow-wrap: anywhere; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.np-foot .np-privacy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: help; }
+.np-foot .np-privacy:hover, .np-foot .np-privacy:focus { -webkit-line-clamp: unset; display: block; }
+/* while the notifications panel is open, the "new updates" bubble steps aside */
+body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transform: translateY(-6px); transition: opacity .15s ease, transform .15s ease; }
