@@ -2967,17 +2967,18 @@
     });
     /* Open file (Dec 2026): uploaded = a link in the Open File column; pending = the creative is made (link in, under
        review, shared or delivered) but its open file is not; not yet = work still in progress. */
-    const ofRecent = () => { const t = CO.today(); return CO.addDays(t.slice(0, 8) + '01', -1).slice(0, 8) + '01'; }; // the 1st of last month
+    // Uploaded = a link in Open File. Pending = the creative is made (creative link in, under review, shared or
+    // delivered) and its sheet has an Open File column, but the cell is empty, whatever the date. Otherwise a dash
+    // (work in progress, rejected or dropped, or a sheet tab without an Open File column).
     const ofState = (r) => {
       if (/^https?:/i.test(r.file || '')) return 'up';
-      if (r.stage === 'Rejected' || r.stage === 'Deprioritised') return 'later';
-      if (r.done) return r.ddate && r.ddate >= ofRecent() ? 'pending' : 'later'; // older delivered work predates the Open File column
-      return (r.review || r.shared || /^https?:/i.test(r.link || '')) ? 'pending' : 'later';
+      if (!r.fileCol || r.stage === 'Rejected' || r.stage === 'Deprioritised') return 'later';
+      return (r.done || r.review || r.shared || /^https?:/i.test(r.link || '')) ? 'pending' : 'later';
     };
     const ofChip = (r) => {
       const st = ofState(r);
       if (st === 'up') { const a = document.createElement('a'); a.className = 'of-chip up'; a.href = r.file; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '✓ Uploaded'; a.title = 'Open file uploaded: open it'; a.addEventListener('click', (e) => e.stopPropagation()); return a; }
-      const sp = document.createElement('span'); sp.className = 'of-chip ' + st; sp.textContent = st === 'pending' ? 'Pending' : '—'; sp.title = st === 'pending' ? 'The creative is done but its open file is not uploaded yet' : 'No open file expected yet (work in progress, or delivered before last month)'; return sp;
+      const sp = document.createElement('span'); sp.className = 'of-chip ' + st; sp.textContent = st === 'pending' ? 'Pending' : '—'; sp.title = st === 'pending' ? 'The creative is done but its open file is not uploaded yet' : r.fileCol ? 'No open file expected yet: the creative is still in progress' : 'This sheet tab has no Open File column'; return sp;
     };
     CO.ofState = ofState; CO.ofChip = ofChip;
     // the heading for Open file is ensured here too, so a page cached from before this column never misaligns

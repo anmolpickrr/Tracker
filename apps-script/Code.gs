@@ -2303,7 +2303,7 @@ function testRead() {
         id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
         channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(v(r, 'cstatus')),
         eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: v(r, 'dstatus'), designer: v(r, 'designer'),
-        open_file: v(r, 'file'), live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
+        open_file: v(r, 'file'), has_file_col: ix.file >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
       };
     });
@@ -2566,7 +2566,7 @@ function testRead() {
         sub: sub || '', design_status: clean(r.design_status), content_status: clean(r.content_status), req, eta, eta_bad: etaBad,
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
-        brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file),
+        brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file), fileCol: !!r.has_file_col,
         flags: flags.join('; ')
       };
     });

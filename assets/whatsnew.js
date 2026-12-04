@@ -6,7 +6,7 @@ window.CO_WHATSNEW = [
   {
     id: '2026-12-04-openfile', date: '2026-12-04', kind: 'new', who: 'all', go: 'tasks', title: 'See which open files are uploaded',
     what: 'The Tasks table has a new Open file column: a green "✓ Uploaded" (click to open the file) or an amber "Pending".',
-    does: 'Pending means the creative is done (link in, under review, shared, or delivered this or last month) but its open file is not uploaded yet. A new "Open file pending" chip lists just those. Work still in progress shows a dash.',
+    does: 'Pending means the creative is done (link in, under review, shared or delivered, any date) but its open file is not uploaded yet; tabs without an Open File column (2025) are left out. A new "Open file pending" chip lists just those. Work still in progress shows a dash.',
     how: 'Tasks → Open file column, or the "Open file pending" chip.'
   },
   {
