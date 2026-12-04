@@ -2923,6 +2923,7 @@
   (() => {
     let q = '', sortKey = 'eta', dir = 1, timer = null;
     document.getElementById('t-search').addEventListener('input', (e) => { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim().toLowerCase(); dash.draw('tasks'); dash.draw('task-count'); }, 150); });
+    { const st = document.querySelector('#task-table th[data-sort="stage"]'); if (st && !document.querySelector('#task-table th[data-sort="file"]')) { const th = document.createElement('th'); th.dataset.sort = 'file'; const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open file'; th.append(b); st.after(th); } }
     document.querySelectorAll('#task-table th[data-sort]').forEach((th) => th.addEventListener('click', () => {
       const k = th.dataset.sort; if (sortKey === k) dir = -dir; else { sortKey = k; dir = 1; }
       document.querySelectorAll('#task-table th[data-sort]').forEach((h) => h.setAttribute('aria-sort', h.dataset.sort === sortKey ? (dir > 0 ? 'ascending' : 'descending') : 'none'));
@@ -2979,7 +2980,10 @@
       const sp = document.createElement('span'); sp.className = 'of-chip ' + st; sp.textContent = st === 'pending' ? 'Pending' : '—'; sp.title = st === 'pending' ? 'The creative is done but its open file is not uploaded yet' : 'No open file expected yet (work in progress, or delivered before last month)'; return sp;
     };
     CO.ofState = ofState; CO.ofChip = ofChip;
+    // the heading for Open file is ensured here too, so a page cached from before this column never misaligns
+    const ofHead = () => { const st = document.querySelector('#task-table th[data-sort="stage"]'); if (st && !document.querySelector('#task-table th[data-sort="file"]')) { const th = document.createElement('th'); th.dataset.sort = 'file'; th.setAttribute('aria-sort', 'none'); const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Open file'; th.append(b); st.after(th); } };
     dash.draw('tasks', (tb) => {
+      ofHead();
       if (CO.notReady(tb, 'table')) return;
       tb.replaceChildren();
       const rs = filtered();
