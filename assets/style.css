@@ -5361,3 +5361,9 @@ a.hof2-song-n { color: var(--fg); text-decoration: none; } a.hof2-song-n:hover {
 .hof2-play.paused .ring { opacity: .55; animation: hof2-ring var(--dur, 20s) linear forwards; animation-delay: var(--el, 0ms); animation-play-state: paused; }
 .hof2-play.paused { background: color-mix(in srgb, var(--primary) 80%, var(--panel)); }
 .hof2-play.on .st { display: block; } .hof2-play .st rect { fill: currentColor; }
+/* Open file status (Dec 2026) */
+.of-chip { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+.of-chip.up { color: var(--ok, #2e7d32); background: color-mix(in srgb, var(--ok, #2e7d32) 13%, transparent); }
+.of-chip.up:hover { text-decoration: underline; }
+.of-chip.pending { color: var(--warn, #b26a00); background: color-mix(in srgb, var(--warn, #e09a00) 15%, transparent); }
+.of-chip.later { color: var(--muted); font-weight: 400; padding: 0; }

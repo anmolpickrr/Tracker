@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-04-openfile', date: '2026-12-04', kind: 'new', who: 'all', go: 'tasks', title: 'See which open files are uploaded',
+    what: 'The Tasks table has a new Open file column: a green "✓ Uploaded" (click to open the file) or an amber "Pending".',
+    does: 'Pending means the creative is done (link in, under review, shared, or delivered this or last month) but its open file is not uploaded yet. A new "Open file pending" chip lists just those. Work still in progress shows a dash.',
+    how: 'Tasks → Open file column, or the "Open file pending" chip.'
+  },
+  {
     id: '2026-12-03-drag-fix', date: '2026-12-03', kind: 'fixed', who: 'page:standup', go: 'standup', title: 'Drag to reassign: faster and works everywhere',
     what: 'Everyone who sees the whole team\'s stand-up can now drag tasks to reassign them, and any task can be dropped on anyone\'s card: assigned or unassigned, one designer or two, design or content, onto busy or empty cards.',
     does: 'While it saves, the task shows a small spinner (no blinking); once the sheet confirms, only that task glows briefly. Names are matched to the sheet\'s dropdown spelling, so saves no longer fail on "Yashika" vs "Yashika Agrawal".',

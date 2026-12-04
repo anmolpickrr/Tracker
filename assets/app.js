@@ -508,6 +508,7 @@
         case 'overdue': case 'today': case 'week': case 'noeta': return r.due === s;
         case 'review': return r.shared;
         case 'underreview': return r.review;
+        case 'ofpending': return CO.ofState ? CO.ofState(r) === 'pending' : false;
         case 'awaiting': return r.awaiting;
         case 'hold': return r.stage === 'Hold';
         case 'delivered': return r.done;
@@ -2938,12 +2939,12 @@
     };
     document.getElementById('t-csv').addEventListener('click', () => {
       if (CO.status() !== 'ok') return;
-      CO.csv('creative-tasks-' + CO.today() + '.csv', ['ID', 'Internal / External', 'Brand', 'Creative', 'Type', 'Qty', 'Designer', 'Priority', 'Requested', 'Design ETA', 'Status', 'Delivery date', 'Content owner', 'Channel', 'Live status', 'Brief', 'Creative link'],
-        filtered().map((r) => [r.id, CO.cls(r), r.brand, r.topic, r.type, r.qty, r.designers, r.priority, r.req, r.eta, r.stage, r.ddate, r.owner, r.channel, r.live_status, r.brief, r.link]));
+      CO.csv('creative-tasks-' + CO.today() + '.csv', ['ID', 'Internal / External', 'Brand', 'Creative', 'Type', 'Qty', 'Designer', 'Priority', 'Requested', 'Design ETA', 'Status', 'Delivery date', 'Content owner', 'Channel', 'Live status', 'Brief', 'Creative link', 'Open file'],
+        filtered().map((r) => [r.id, CO.cls(r), r.brand, r.topic, r.type, r.qty, r.designers, r.priority, r.req, r.eta, r.stage, r.ddate, r.owner, r.channel, r.live_status, r.brief, r.link, r.file || (ofState(r) === 'pending' ? 'Pending' : '')]));
     });
     dash.draw('task-count', (el) => { if (CO.notReady(el, 'text')) return; el.textContent = CO.num(filtered().length); });
     // One-click status views with live counts; the full list stays in the status menu.
-    const CHIPS = [['active', 'Not completed'], ['open', 'Open'], ['overdue', 'Overdue'], ['week', 'Due this week'], ['noeta', 'No ETA'], ['underreview', 'Under review'], ['review', 'Shared'], ['awaiting', 'Awaiting brief'], ['delivered-month', 'Completed this month'], ['all', 'All']];
+    const CHIPS = [['active', 'Not completed'], ['open', 'Open'], ['overdue', 'Overdue'], ['week', 'Due this week'], ['noeta', 'No ETA'], ['underreview', 'Under review'], ['review', 'Shared'], ['awaiting', 'Awaiting brief'], ['ofpending', 'Open file pending'], ['delivered-month', 'Completed this month'], ['all', 'All']];
     dash.draw('t-chips', (el) => {
       if (CO.status() !== 'ok') { el.replaceChildren(); return; }
       const rs = CO.rows(), ctx = CO.period(), cur = dash.params().stage || 'active';
@@ -2963,17 +2964,32 @@
       b.append(document.createTextNode('Showing ' + [fo.designer === '__none' ? 'unassigned work' : fo.designer ? fo.designer + '\'s tasks' : '', fo.brand || ''].filter(Boolean).join(' · ')), Object.assign(document.createElement('i'), { textContent: '×' }));
       b.setAttribute('aria-label', 'Show all tasks again'); b.addEventListener('click', () => { P.focus = null; renderAll(); }); el.append(b);
     });
+    /* Open file (Dec 2026): uploaded = a link in the Open File column; pending = the creative is made (link in, under
+       review, shared or delivered) but its open file is not; not yet = work still in progress. */
+    const ofRecent = () => { const t = CO.today(); return CO.addDays(t.slice(0, 8) + '01', -1).slice(0, 8) + '01'; }; // the 1st of last month
+    const ofState = (r) => {
+      if (/^https?:/i.test(r.file || '')) return 'up';
+      if (r.stage === 'Rejected' || r.stage === 'Deprioritised') return 'later';
+      if (r.done) return r.ddate && r.ddate >= ofRecent() ? 'pending' : 'later'; // older delivered work predates the Open File column
+      return (r.review || r.shared || /^https?:/i.test(r.link || '')) ? 'pending' : 'later';
+    };
+    const ofChip = (r) => {
+      const st = ofState(r);
+      if (st === 'up') { const a = document.createElement('a'); a.className = 'of-chip up'; a.href = r.file; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '✓ Uploaded'; a.title = 'Open file uploaded: open it'; a.addEventListener('click', (e) => e.stopPropagation()); return a; }
+      const sp = document.createElement('span'); sp.className = 'of-chip ' + st; sp.textContent = st === 'pending' ? 'Pending' : '—'; sp.title = st === 'pending' ? 'The creative is done but its open file is not uploaded yet' : 'No open file expected yet (work in progress, or delivered before last month)'; return sp;
+    };
+    CO.ofState = ofState; CO.ofChip = ofChip;
     dash.draw('tasks', (tb) => {
       if (CO.notReady(tb, 'table')) return;
       tb.replaceChildren();
       const rs = filtered();
-      if (!rs.length) return CO.emptyRow(tb, 14, 'No tasks match these filters.');
+      if (!rs.length) return CO.emptyRow(tb, 15, 'No tasks match these filters.');
       const LIMIT = 600;
       rs.slice(0, LIMIT).forEach((r) => {
         const tr = tb.insertRow(); tr.dataset.uid = r.uid; tr.className = 'click';
         CO.td(tr, r.id || '—', 'co-id'); CO.td(tr, r.brand, 'co-nowrap'); CO.td(tr, CO.topic(r), 'co-topic'); CO.td(tr, r.type, 'co-nowrap co-hide-md'); CO.td(tr, String(r.qty), 'n co-hide-lg');
         CO.td(tr, CO.who(r)); CO.td(tr, r.priority || '—', /^P[01]$/.test(r.priority || '') ? 'pri' : 'co-muted');
-        CO.td(tr, r.open && r.eta ? whenChip(r) : CO.fmtDate(r.eta), 'co-nowrap'); CO.td(tr, CO.chip(r)); CO.td(tr, CO.srcTag(r), 'co-hide-lg');
+        CO.td(tr, r.open && r.eta ? whenChip(r) : CO.fmtDate(r.eta), 'co-nowrap'); CO.td(tr, CO.chip(r)); CO.td(tr, ofChip(r), 'co-nowrap'); CO.td(tr, CO.srcTag(r), 'co-hide-lg');
         CO.td(tr, CO.fmtDate(r.req), 'co-hide-xl co-nowrap'); CO.td(tr, r.owner, 'co-hide-xl co-nowrap'); CO.td(tr, r.live_status, 'co-hide-xxl co-nowrap'); CO.td(tr, CO.links(r), 'co-hide-xxl');
       });
       if (rs.length > LIMIT) CO.emptyRow(tb, 14, 'Showing the first ' + LIMIT + ' of ' + CO.num(rs.length) + '. Narrow it with search or filters, or download the CSV for all of them.');
