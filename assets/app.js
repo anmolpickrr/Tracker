@@ -51,7 +51,7 @@
       const wasTab = P.tab; const shownTabNow = () => wasTab;
       Object.assign(P, o);
       LS.set('co.view', JSON.stringify({ src: P.src, designer: P.designer, brand: P.brand, type: P.type, stage: P.stage, susort: P.susort, who: P.who, rpreset: P.rpreset, rfrom: P.rfrom, rto: P.rto, rchart: P.rchart }));
-      if (o.tab) { try { history.replaceState(null, '', '#' + o.tab); } catch (e) { /* ignore */ } }
+      if (o.tab) { try { history.replaceState(null, '', '#' + o.tab); } catch (e) { /* ignore */ } try { if (window.CO_GAS && window.google && google.script && google.script.history) google.script.history.replace(null, { page: o.tab }, o.tab); } catch (e) { /* address bar stays as it was */ } } // the browser's address bar shows the section (…/exec?page=notes#notes), so it can be copied or bookmarked
       if (o.tab === 'access') axRefresh(true);
       if (o.tab === 'issues') ISS.load();
       if (o.tab && o.tab !== 'tasks' && P.focus) P.focus = null;
@@ -667,7 +667,8 @@
   // The loading screen stays until the FASTRR reveal has landed (or 2.5 s at most), then fades.
   const bootLanded = new Promise((res) => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return res(); setTimeout(res, Math.max(0, 950 - performance.now())); });
   // What the opening screen is doing, in words (so it never looks stuck); it steps aside as soon as there is a page to show.
-  const bootMsg = (t) => { const m = document.getElementById('boot-msg'); if (m) m.textContent = t; };
+  // each step moves the loading bar on, so people always see progress while the dashboard opens
+  let bootStep = 1; const bootMsg = (t) => { const m = document.getElementById('boot-msg'); if (m) m.textContent = t; const b = document.getElementById('boot-bar'); if (b) { bootStep++; b.style.width = Math.min(92, 12 + bootStep * 22) + '%'; } };
   const hideBoot = () => { const b = document.getElementById('boot'); if (!b || b.dataset.leaving) return; b.dataset.leaving = '1'; bootLanded.then(() => { b.classList.add('done'); setTimeout(() => b.remove(), 500); }); };
   let landed = false;
   function syncControls() {
