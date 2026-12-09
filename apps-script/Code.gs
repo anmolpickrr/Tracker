@@ -673,8 +673,8 @@ function updateTask_(body, mine, pm, contentMine) {
   }
   // Changed in the sheet since the dashboard last loaded it? Refuse, so nothing is overwritten without being seen.
   const was = body.before || {};
-  const asDesign = function (st) { return st === 'Awaiting brief' ? 'To be picked' : st; };
-  if (was.status != null && f.status != null && c.status >= 0) { const cur = asDesign(CODATA.stageOf(disp(c.status), '')[0]); if (cur !== asDesign(was.status) && cur !== f.status) return { ok: false, error: 'changed', field: 'Design status', now: cur }; }
+  const asDesign = function (st) { return st === 'Awaiting brief' || st === 'To be planned' ? 'To be picked' : st; }; // To be planned = the old name
+  if (was.status != null && f.status != null && c.status >= 0 && !(f.link != null && f.status === 'Under review')) { const cur = asDesign(CODATA.stageOf(disp(c.status), '')[0]); if (cur !== asDesign(was.status) && cur !== f.status) return { ok: false, error: 'changed', field: 'Design status', now: cur }; }
   if (was.file != null && f.file != null && c.file >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.file + 1))); if (cur !== clean_(was.file) && cur !== clean_(f.file)) return { ok: false, error: 'changed', field: 'Open File', now: cur }; }
   if (was.brief != null && f.brief != null && c.brief >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.brief + 1))); if (cur !== clean_(was.brief) && cur !== clean_(f.brief)) return { ok: false, error: 'changed', field: 'Creative Brief', now: cur }; }
   if (was.link != null && f.link != null && c.link >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.link + 1))); if (cur !== clean_(was.link) && cur !== clean_(f.link)) return { ok: false, error: 'changed', field: 'Creative link', now: cur }; }

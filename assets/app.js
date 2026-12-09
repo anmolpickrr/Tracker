@@ -3721,7 +3721,8 @@
     const swap = (uid, t) => { if (S.tasks) { const ign = S.tasks.ignored; S.tasks = S.tasks.map((x) => (x.uid === uid ? t : x)); S.tasks.ignored = ign; } };
     async function saveFields(r, fields, was) {
         const key = 'action|save|' + r.src + ':' + (r.id || r.row), payload = { action: 'updateTask', source: r.src, id: r.id, row: r.row, fields };
-        if (was) payload.before = { status: 'status' in fields ? was.status : undefined, link: 'link' in fields ? was.link : undefined, eta: 'eta' in fields ? was.eta : undefined, file: 'file' in fields ? was.file : undefined, brief: 'brief' in fields ? was.brief : undefined };
+        // "To be planned" is the name every web app version knows for TBP (newer ones read it as To be picked)
+        if (was) payload.before = { status: 'status' in fields ? (was.status === 'To be picked' || was.status === 'Awaiting brief' ? 'To be planned' : was.status) : undefined, link: 'link' in fields ? was.link : undefined, eta: 'eta' in fields ? was.eta : undefined, file: 'file' in fields ? was.file : undefined, brief: 'brief' in fields ? was.brief : undefined };
         const orig = r, t = applyLocal(r, fields);
         const mark = { fields, apply: applyLocal, at: Date.now() }; PEND.set(r.uid, mark); swap(r.uid, t); renderAll();
         SAVING.add(r.uid); savingPill();
@@ -3897,7 +3898,9 @@
       if (v === before.link) { $('ed-msg').textContent = 'That is already the link in the sheet.'; return; }
       const fields = { link: v, status: 'Under review' };
       $('ed-msg').textContent = ''; dlgE.close();
-      saveInBackground(r, fields, before, r.stage === 'Under review' ? 'Link saved (already Under review)' : 'Link saved and moved to Under review');
+      // A creative link always moves the task to Under review, whatever its status was, so the previous status is not
+      // sent as a guard (an older web app named TBP differently and refused the save); the link itself is still guarded.
+      saveInBackground(r, fields, Object.assign({}, before, { status: undefined }), r.stage === 'Under review' ? 'Link saved (already Under review)' : 'Link saved and moved to Under review');
     });
     $('ed-link').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ed-link-save').click(); } });
     // One handler for the other two links: the editable file (Open File) and the content (Creative Brief + content status).

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-09-tbp-link', date: '2026-12-09', kind: 'fixed', who: 'all', title: 'Creative links save on To be picked tasks',
+    what: 'Submitting a creative link on a To be picked (TBP) task saves the link and moves it to Under review again, the same as on WIP tasks.',
+    does: 'Status changes from To be picked in the task editor save again too.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-09-cs-done', date: '2026-12-09', kind: 'fixed', who: 'all', title: 'To be picked only when content is Done',
     what: 'Design tasks now become "To be picked" only once their content is marked Done.',
     does: 'Content that is Under review, Shared, WIP or Changes stays with the content team and shows its real content status on stand-up cards, My work and counts.',
