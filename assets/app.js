@@ -558,7 +558,9 @@
     const notReady = (el, mode) => {
       const s = status();
       el.classList.toggle('is-refreshing', !!S.refreshing && s === 'ok');
-      if (s === 'ok') { el.classList.remove('skeleton'); return false; }
+      // data already on screen (from this device or the last load) is shown while a refresh or sign-in is still
+      // going, or after one failed, instead of leaving the section blank
+      if (s === 'ok' || (S.tasks && S.tasks.length && S.team)) { el.classList.remove('skeleton'); return false; }
       if (mode === 'text') el.textContent = '—';
       else el.replaceChildren();
       el.classList.toggle('skeleton', S.status === 'loading');
