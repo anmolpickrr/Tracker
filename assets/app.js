@@ -6252,7 +6252,7 @@
 
   async function start() {
     if (GAS) {
-      A.url = 'gas'; A.mode = 'auth'; A.domains = ['pickrr.com', 'shiprocket.com']; document.body.dataset.mode = 'auth'; document.body.dataset.gas = '1'; S.status = 'loading'; renderAll(); bootMsg('Signing you in with your Google account…');
+      A.url = 'gas'; A.mode = 'auth'; A.domains = ['pickrr.com', 'shiprocket.com']; document.body.dataset.mode = 'auth'; document.body.dataset.gas = '1'; if (S.status !== 'ok') S.status = 'loading'; renderAll(); bootMsg('Signing you in with your Google account…');
       // Signed in before on this device: show the dashboard at once (saved person and data), and check the session meanwhile.
       let me0 = null; try { me0 = JSON.parse(LS.get('co.me', 'null')); } catch (e) { me0 = null; }
       if (A.session && me0 && me0.email) {
