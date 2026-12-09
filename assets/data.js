@@ -54,7 +54,7 @@
     }
     Object.assign(ix, {
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
-      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'script status', 'status'), // some tabs head the content status column just "Status"
+      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
       qty: find(QTY)
     });

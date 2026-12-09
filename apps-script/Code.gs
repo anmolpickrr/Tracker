@@ -924,7 +924,7 @@ function taskColumns_(kind, head) {
   const col = function (n, nth) { let seen = 0; for (let i = 0; i < head.length; i++) if (head[i] === n) { if (seen === (nth || 0)) return i; seen++; } return -1; };
   const any = function () { for (let i = 0; i < arguments.length; i++) { const k = col(arguments[i]); if (k >= 0) return k; } return -1; };
   const find = function (re) { for (let i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
-  const c = { priority: col('priority'), qty: find(QTY_HEADER), link: col('creative link'), brief: col('creative brief'), owner: find(/content owner|^owner$/), file: col('open file'), cstatus: col('content status') };
+  const c = { priority: col('priority'), qty: find(QTY_HEADER), link: col('creative link'), brief: col('creative brief'), owner: find(/content owner|^owner$/), file: col('open file'), cstatus: col('content status') >= 0 ? col('content status') : col('content') >= 0 ? col('content') : col('status') };
   if (kind === 'paid') {
     // Paid sheet: column A holds the ID; the second "Design ETA" column holds the design status.
     c.id = 0; c.eta = col('design eta', 0);
@@ -2290,7 +2290,7 @@ function testRead() {
     }
     Object.assign(ix, {
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
-      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'script status', 'status'), // some tabs head the content status column just "Status"
+      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
       qty: find(QTY)
     });
