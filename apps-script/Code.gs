@@ -2290,7 +2290,7 @@ function testRead() {
     }
     Object.assign(ix, {
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
-      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status'),
+      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'script status', 'status'), // some tabs head the content status column just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
       qty: find(QTY)
     });
@@ -2303,7 +2303,7 @@ function testRead() {
         id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
         channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(v(r, 'cstatus')),
         eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: v(r, 'dstatus'), designer: v(r, 'designer'),
-        open_file: v(r, 'file'), has_file_col: ix.file >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
+        open_file: v(r, 'file'), has_file_col: ix.file >= 0, has_cs_col: ix.cstatus >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
       };
     });
@@ -2357,9 +2357,10 @@ function testRead() {
        HOLD, or not started + content HOLD          = Hold
        DEPRIORITIZED                                = Deprioritised  no longer required */
   const BRIEF = { 'UNDER REVIEW': 'Brief under review', 'IN REVIEW': 'Brief under review', 'INCOMPLETE BRIEF': 'Incomplete brief', 'INCOMPLETE': 'Incomplete brief',
-    'TBP': 'Brief ready for scripting', 'WIP': 'Brief in progress', 'SHARED': 'Brief with client', 'CHANGES': 'Brief changes requested' };
-  function stageOf(ds0, cs0) {
-    const ds = clean(ds0).toUpperCase(), cs = clean(cs0).toUpperCase();
+    'TBP': 'Brief ready for scripting', 'WIP': 'Brief in progress', 'IN PROGRESS': 'Brief in progress', 'SHARED': 'Brief with client', 'CHANGES': 'Brief changes requested', 'CHANGES REQUESTED': 'Brief changes requested' };
+  const CS_DONE = ['DONE', 'COMPLETED', 'COMPLETE', 'APPROVED', 'FINAL', 'READY'];
+  function stageOf(ds0, cs0, noCs) {
+    const ds = clean(ds0).toUpperCase(), cs = clean(csNorm(cs0)).toUpperCase().replace(/\s+/g, ' ');
     if (['DONE', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'APPROVED'].includes(ds)) return ['Delivered', false];
     if (ds === 'REJECTED') return ['Rejected', false];
     if (ds === 'NO UPDATE') return ['No update', false];
@@ -2371,8 +2372,12 @@ function testRead() {
     if (['DEPRIORITIZED', 'DEPRIORITISED', 'CANCELLED', 'CANCELED', 'DROPPED', 'NOT NEEDED'].includes(ds)) return ['Deprioritised', false];
     if (ds === '' || ['TBP', 'TO BE PICKED', 'TO BE PLANNED', 'NOT STARTED', 'PLANNED', 'TODO', 'TO DO'].includes(ds)) {
       if (cs === 'HOLD') return ['Hold', false];
+      // To be picked (a creative pickup status) only once the content is Done (Creative Head, Dec 2026). Any other
+      // content status keeps the task with the content team, shown with its real content status. A tab with no
+      // content status column at all (noCs) has nothing to wait for.
+      if (CS_DONE.includes(cs) || (noCs && !cs)) return ['To be picked', true];
       if (BRIEF[cs]) return ['Awaiting brief', false, BRIEF[cs]];
-      return ['To be picked', true];
+      return ['Awaiting brief', false, cs ? 'Content ' + title(cs.toLowerCase()) : 'Content status not set'];
     }
     return [title(clean(ds0)), true];
   }
@@ -2527,7 +2532,7 @@ function testRead() {
       if (!req && clean(r.req_text) && !flags.includes('Request date unreadable')) flags.push('Request date unreadable');
       if (!eta && clean(r.eta_text) && !flags.includes('ETA unreadable')) flags.push('ETA unreadable');
       if (req && eta && days(req, eta) < 0) flags.push('ETA before request date');
-      const [stage, open0, sub] = stageOf(r.design_status, r.content_status);
+      const [stage, open0, sub] = stageOf(r.design_status, r.content_status, !r.has_cs_col);
       const G = groupOf(stage), open = KNOWN.includes(stage) ? G.open : open0;
       if (!KNOWN.includes(stage)) flags.push('Unrecognised status');
       const des = designersOf(fromEmail(r.designer));

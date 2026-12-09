@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-09-cs-done', date: '2026-12-09', kind: 'fixed', who: 'all', title: 'To be picked only when content is Done',
+    what: 'Design tasks now become "To be picked" only once their content is marked Done.',
+    does: 'Content that is Under review, Shared, WIP or Changes stays with the content team and shows its real content status on stand-up cards, My work and counts.',
+    how: 'Nothing to do: mark the content Done and the task moves to To be picked.'
+  },
+  {
     id: '2026-12-09-tbp', date: '2026-12-09', kind: 'improved', who: 'all', title: 'TBP now reads "To be picked"',
     what: 'TBP means the script is done and the task is ready for a designer to pick up at stand-up, so it now shows as "To be picked" everywhere.',
     does: 'Same tasks, counts and filters as before; the sheets still say TBP.',
