@@ -2,19 +2,19 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<meta name="co-build" content="20261209b">
+<meta name="co-build" content="20261209c">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Creative Ops Tracker</title>
 <meta name="description" content="Creative Ops: daily stand-up, workload, deliveries and monthly reports from the creative requirement sheets.">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/ https://docs.google.com https://www.youtube-nocookie.com https://open.spotify.com blob:; media-src data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
-<link rel="icon" href="assets/favicon.svg?v=20261209b" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg?v=20261209c" type="image/svg+xml">
 <meta name="theme-color" content="#0f0f0f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=20261209b">
-<script src="assets/theme.js?v=20261209b"></script>
+<link rel="stylesheet" href="assets/style.css?v=20261209c">
+<script src="assets/theme.js?v=20261209c"></script>
 <style>/* shown before the stylesheet arrives, so opening never shows a blank page */
 #boot{position:fixed;inset:0;z-index:90;display:grid;place-items:center;align-content:center;gap:14px;background:#f4f3f0;color:#1e1e1e;font:500 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){#boot{background:#121212;color:#f0eee9}}
@@ -204,7 +204,7 @@
         <select class="co-select" id="t-stage" aria-label="Status">
           <option value="active">Not delivered yet</option>
           <option value="open">Open with designers</option>
-          <option value="tbp">To be planned (TBP)</option>
+          <option value="tbp">To be picked (TBP)</option>
           <option value="wip">WIP</option>
           <option value="changes">Changes requested</option>
           <option value="overdue">Overdue</option>
@@ -402,7 +402,7 @@
     <details class="co-defs">
       <summary>How design statuses are read</summary>
       <dl>
-        <dt>To be planned</dt><dd>Design status TBP (or blank) and the brief approved (content DONE or blank): ready to be picked up. Open work.</dd>
+        <dt>To be picked</dt><dd>Design status TBP (or blank) and the brief approved (content DONE or blank): ready to be picked up. Open work.</dd>
         <dt>WIP</dt><dd>Design status WIP: in progress. Open work.</dd>
         <dt>Changes requested</dt><dd>Design status CHANGES: shared, revisions requested. Open work.</dd>
         <dt>Under review</dt><dd>Design status UNDER REVIEW: the team finished it; the Creative Head has not reviewed it yet. Not workload, never overdue.</dd>
@@ -414,7 +414,7 @@
         <dt>Hold</dt><dd>Design status HOLD, or design not started and content HOLD.</dd>
         <dt>Deprioritised</dt><dd>Design status DEPRIORITIZED: no longer required.</dd>
         <dt>Any other status</dt><dd>Shown as typed in the sheet, counted as open work, and listed here under "Unrecognised status".</dd>
-        <dt>Overdue</dt><dd>Open work (To be planned, WIP, Changes requested) whose Design ETA is before today.</dd>
+        <dt>Overdue</dt><dd>Open work (To be picked, WIP, Changes requested) whose Design ETA is before today.</dd>
         <dt>Completed</dt><dd>Delivered + Rejected, dated by Delivered On, else the Design ETA. Shared and No update are not completed.</dd>
         <dt>Creative_ID</dt><dd>SRAP = External (Paid) sheet, SRA = Internal (Marketing) sheet. IDs that do not match their sheet, are missing or repeated are listed above.</dd>
         <dt>Unassigned</dt><dd>Tasks with no designer/editor. Counted only under Unassigned, never for a person.</dd>
@@ -719,7 +719,7 @@
     <div class="co-ed-grid ed-mgrid">
       <label class="co-field ed-f-status">Design status
         <select class="co-select" id="ed-status">
-          <option value="To be planned" data-hint="Ready to be picked up">TBP</option>
+          <option value="To be picked" data-hint="Ready to be picked up">TBP</option>
           <option value="WIP" data-hint="In progress">WIP</option>
           <option value="Under review" data-hint="Done, awaiting the Creative Head&#39;s review">Under review</option>
           <option value="Shared" data-hint="With the client for approval">Shared</option>
@@ -759,13 +759,13 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js" defer></script>
-<script src="assets/config.js?v=20261209b"></script>
-<script src="assets/data.js?v=20261209b"></script>
-<script src="assets/whatsnew.js?v=20261209b"></script>
-<script src="assets/sound.js?v=20261209b"></script>
-<script src="assets/chars.js?v=20261209b"></script>
-<script src="assets/studio.js?v=20261209b"></script>
-<script src="assets/hof.js?v=20261209b"></script>
-<script src="assets/app.js?v=20261209b"></script>
+<script src="assets/config.js?v=20261209c"></script>
+<script src="assets/data.js?v=20261209c"></script>
+<script src="assets/whatsnew.js?v=20261209c"></script>
+<script src="assets/sound.js?v=20261209c"></script>
+<script src="assets/chars.js?v=20261209c"></script>
+<script src="assets/studio.js?v=20261209c"></script>
+<script src="assets/hof.js?v=20261209c"></script>
+<script src="assets/app.js?v=20261209c"></script>
 </body>
 </html>

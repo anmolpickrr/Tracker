@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-09-tbp', date: '2026-12-09', kind: 'improved', who: 'all', title: 'TBP now reads "To be picked"',
+    what: 'TBP means the script is done and the task is ready for a designer to pick up at stand-up, so it now shows as "To be picked" everywhere.',
+    does: 'Same tasks, counts and filters as before; the sheets still say TBP.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-08-address', date: '2026-12-08', kind: 'improved', who: 'all', title: 'The address shows the page you are on',
     what: 'The browser\'s address now changes with the section you open (for example …?page=notes), and the loading screen shows progress right away.',
     does: 'Copy or bookmark the address to come back to the same section; reloading keeps you there.',

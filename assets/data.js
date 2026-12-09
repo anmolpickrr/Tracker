@@ -107,7 +107,7 @@
   const title = (s) => s.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
   /* Status definitions from the Creative Head (Nov 2026). Design Status is the primary field; Content Status only decides
      whether a task that design has not started is ready to be picked up. Every task gets exactly one stage:
-       TBP (or blank) + content DONE (or blank) = To be planned  ready for a designer/editor          OPEN design work
+       TBP (or blank) + content DONE (or blank) = To be picked  ready for a designer/editor          OPEN design work
        WIP                                          = WIP                                               OPEN design work
        CHANGES                                      = Changes requested  shared, revisions asked       OPEN design work
        UNDER REVIEW                                 = Under review  team finished, Creative Head reviewing (not workload, never overdue)
@@ -133,15 +133,15 @@
     if (['CHANGES', 'CHANGES REQUESTED', 'REVISION', 'REWORK', 'FEEDBACK'].includes(ds)) return ['Changes requested', true];
     if (['HOLD', 'ON HOLD', 'PAUSED'].includes(ds)) return ['Hold', false];
     if (['DEPRIORITIZED', 'DEPRIORITISED', 'CANCELLED', 'CANCELED', 'DROPPED', 'NOT NEEDED'].includes(ds)) return ['Deprioritised', false];
-    if (ds === '' || ['TBP', 'TO BE PLANNED', 'NOT STARTED', 'PLANNED', 'TODO', 'TO DO'].includes(ds)) {
+    if (ds === '' || ['TBP', 'TO BE PICKED', 'TO BE PLANNED', 'NOT STARTED', 'PLANNED', 'TODO', 'TO DO'].includes(ds)) {
       if (cs === 'HOLD') return ['Hold', false];
       if (BRIEF[cs]) return ['Awaiting brief', false, BRIEF[cs]];
-      return ['To be planned', true];
+      return ['To be picked', true];
     }
     return [title(clean(ds0)), true];
   }
   /* What each stage counts towards (one place, used by every page, report, briefing and the assistant). */
-  const GROUPS = { 'To be planned': 'open', 'WIP': 'open', 'Changes requested': 'open', 'Under review': 'review', 'Shared': 'shared', 'No update': 'shared',
+  const GROUPS = { 'To be picked': 'open', 'WIP': 'open', 'Changes requested': 'open', 'Under review': 'review', 'Shared': 'shared', 'No update': 'shared',
     'Delivered': 'done', 'Rejected': 'rejected', 'Awaiting brief': 'brief', 'Hold': 'hold', 'Deprioritised': 'dropped' };
   function groupOf(stage) { const g = GROUPS[stage] || 'open'; return { group: g, open: g === 'open', done: g === 'done', shared: g === 'shared', review: g === 'review', brief: g === 'brief' }; }
   const KNOWN = Object.keys(GROUPS);
@@ -343,7 +343,7 @@
     const head = ((src && src.headers) || []).map((h) => clean(h).toLowerCase());
     return { qty: head.some((h) => QTY.test(h)), priority: head.includes('priority') };
   }
-  const OPEN_STAGES = ['To be planned', 'WIP', 'Changes requested'];
+  const OPEN_STAGES = ['To be picked', 'WIP', 'Changes requested'];
 
   const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CODATA = api;

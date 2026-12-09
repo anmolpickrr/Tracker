@@ -502,7 +502,7 @@
       switch (s) {
         case 'active': return !CLOSED.has(r.stage);
         case 'open': return r.open;
-        case 'tbp': return r.stage === 'To be planned';
+        case 'tbp': return r.stage === 'To be picked';
         case 'wip': return r.stage === 'WIP';
         case 'changes': return r.stage === 'Changes requested';
         case 'overdue': case 'today': case 'week': case 'noeta': return r.due === s;
@@ -520,7 +520,7 @@
         default: return true;
       }
     };
-    const stageColor = (s) => ({ 'WIP': 'var(--st-wip)', 'Shared': 'var(--st-review)', 'No update': 'var(--st-review)', 'Under review': 'var(--st-ureview)', 'To be planned': 'var(--st-plan)', 'Awaiting brief': 'var(--st-await)', 'Rejected': 'var(--worse-fill)', 'Hold': 'var(--st-hold)', 'Changes requested': 'var(--warn)', 'Delivered': 'var(--ok)' })[s];
+    const stageColor = (s) => ({ 'WIP': 'var(--st-wip)', 'Shared': 'var(--st-review)', 'No update': 'var(--st-review)', 'Under review': 'var(--st-ureview)', 'To be picked': 'var(--st-plan)', 'Awaiting brief': 'var(--st-await)', 'Rejected': 'var(--worse-fill)', 'Hold': 'var(--st-hold)', 'Changes requested': 'var(--warn)', 'Delivered': 'var(--ok)' })[s];
     // plain: the row already shows how late it is (a "when" badge), so the chip shows only the status.
     const chip = (r, plain) => {
       const el = document.createElement('span');
@@ -1061,7 +1061,7 @@
     };
     const cmp = (now, key, better) => { const h = hist(key); if (!h) return; const line = document.createElement('span'); line.className = 'kpi-cmp'; line.append(CO.delta(now, h[key], better), ' vs ' + CO.fmtDate(h.date)); el.append(document.createElement('br'), line); };
     if (k === 'open') { const n = rs.filter((r) => r.due === 'noeta').length; el.textContent = CO.num(CO.sumQty(list)) + ' creatives' + (n ? ' · ' + n + ' without ETA' : ''); cmp(list.length, 'open', 'down'); }
-    else if (k === 'wip') { el.textContent = rs.filter((r) => r.stage === 'To be planned').length + ' to be planned (TBP)'; }
+    else if (k === 'wip') { el.textContent = rs.filter((r) => r.stage === 'To be picked').length + ' to be picked (TBP)'; }
     else if (k === 'overdue') { if (!list.length) el.textContent = 'Nothing late'; else { const worst = Math.max(...list.map((r) => CO.diffDays(r.eta, CO.today()))); el.textContent = 'Oldest ' + worst + (worst === 1 ? ' day' : ' days') + ' late'; } cmp(list.length, 'overdue', 'down'); }
     else if (k === 'today') { el.textContent = rs.filter((r) => r.due === 'week').length + ' more in the next 7 days'; }
     else if (k === 'review') { const t0 = CO.today(), ds = list.map((r) => r.eta && r.eta < t0 ? CO.diffDays(r.eta, t0) : 0).sort((a, b) => a - b); el.textContent = ds.length ? 'Typical wait ' + ds[Math.floor((ds.length - 1) / 2)] + 'd · ' + ds.filter((d) => d > 14).length + ' over 14 days' : 'Nothing with clients'; cmp(list.length, 'review', 'none'); }
@@ -1262,7 +1262,7 @@
   dash.draw('pipeline', (el) => {
     if (CO.notReady(el, 'box')) return;
     const rs = CO.rows().filter((r) => !CO.CLOSED.has(r.stage));
-    const base = [['To be planned', 'tbp'], ['WIP', 'wip'], ['Changes requested', 'changes'], ['Under review', 'underreview'], ['Shared', 'review'], ['No update', 'review'], ['Awaiting brief', 'awaiting'], ['Hold', 'hold']];
+    const base = [['To be picked', 'tbp'], ['WIP', 'wip'], ['Changes requested', 'changes'], ['Under review', 'underreview'], ['Shared', 'review'], ['No update', 'review'], ['Awaiting brief', 'awaiting'], ['Hold', 'hold']];
     const known = new Set(base.map((b) => b[0]));
     const other = [...new Set(rs.map((r) => r.stage).filter((s) => !known.has(s)))];
     const st = base.concat(other.map((s) => [s, 'active'])).map(([s, go]) => ({ s, go, c: CO.stageColor(s) || 'var(--chart-muted)', n: rs.filter((r) => r.stage === s).length })).filter((d) => d.n || known.has(d.s));
@@ -1487,7 +1487,7 @@
     const lastTo = new Map(); DY.moves.slice().reverse().forEach((m) => lastTo.set(m.id, m));
     const deliveredLog = new Set(DY.moves.filter((m) => m.to === 'Delivered' || m.to === 'Rejected').map((m) => m.id));
     const startedLog = new Set(DY.moves.filter((m) => m.to === 'WIP').map((m) => m.id));
-    const pick = all.filter((r) => (r.stage === 'To be planned' || r.stage === 'Changes requested') && r.eta && r.eta >= t && r.eta <= next);
+    const pick = all.filter((r) => (r.stage === 'To be picked' || r.stage === 'Changes requested') && r.eta && r.eta >= t && r.eta <= next);
     const wip = all.filter((r) => r.stage === 'WIP');
     const done = all.filter((r) => r.done && ((r.id && deliveredLog.has(r.id)) || r.ddate === t));
     const carried = all.filter((r) => r.due === 'overdue');
@@ -1496,7 +1496,7 @@
   /* Today widget (sidebar on desktop, top of the Overview on phones): a progress ring for the day, four tiles
      (pick up, in progress, delivered, carried forward) and the tasks behind the chosen tile. */
   const TW = { sel: LS.get('co.twsel', ''), open: LS.get('co.twopen', '0') === '1', pop: false };
-  const TW_KINDS = [['pick', 'Pick up', 'To be planned or changes requested, due today or the next working day'], ['wip', 'In progress', 'WIP'], ['done', 'Completed', 'Completed today: status changed to DONE or REJECTED today (or Delivered On / ETA today)'], ['carried', 'Carried over', 'Open and past its ETA: the same tasks as the Overdue number']];
+  const TW_KINDS = [['pick', 'Pick up', 'To be picked or changes requested, due today or the next working day'], ['wip', 'In progress', 'WIP'], ['done', 'Completed', 'Completed today: status changed to DONE or REJECTED today (or Delivered On / ETA today)'], ['carried', 'Carried over', 'Open and past its ETA: the same tasks as the Overdue number']];
   const countUp = (node, to, from) => {
     if (from == null || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) { node.textContent = CO.num(to); return; }
     const t0 = performance.now(), d = 450; const step = (t) => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); node.textContent = CO.num(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
@@ -1596,7 +1596,7 @@
   /* ================= Overview: this month at a glance =================
      Extra numbers for the month and the team's workload, each defined in "How we count" (the same rules every page uses). */
   const OV_DEFS = [
-    ['Open with designers', 'Tasks assigned to someone whose design status is To be planned (TBP), WIP, Changes requested or Under review. Counted once per task; the creatives figure adds the "No. of Creatives" column (1 when blank).'],
+    ['Open with designers', 'Tasks assigned to someone whose design status is To be picked (TBP), WIP, Changes requested or Under review. Counted once per task; the creatives figure adds the "No. of Creatives" column (1 when blank).'],
     ['Overdue', 'Open tasks whose Design ETA is before today (IST). Shared / with the client, Hold, Delivered, Rejected and Deprioritised are never overdue.'],
     ['Due today', 'Open tasks whose Design ETA is today (IST).'],
     ['WIP', 'Design status WIP. Changes requested is counted separately.'],
@@ -1604,7 +1604,7 @@
     ['Completed this month', 'Tasks whose design status is DONE (Delivered) with a delivery date in the current month (IST). The delivery date is the Delivered On column, else the Design ETA. Counted by creatives (No. of Creatives). Rejected and Deprioritised are not completed.'],
     ['Delivered this week', 'Same rule as Completed, with a delivery date from Monday of this week to today.'],
     ['Requested this month', 'Tasks whose request date (Req. Date) is in the current month, whatever their status.'],
-    ['Waiting to be picked up', 'Assigned tasks not started yet: To be planned (TBP), plus Awaiting brief (content still being written). Unassigned work is shown separately.'],
+    ['Waiting to be picked up', 'Assigned tasks not started yet: To be picked (TBP), plus Awaiting brief (content still being written). Unassigned work is shown separately.'],
     ['Unassigned', 'Open tasks with no designer / editor in the sheet.'],
     ['Creative link missing', 'Tasks Under review, Shared or Delivered this month with an empty Creative Link.'],
     ['Open File missing', 'Tasks delivered this month with an empty Open File (the editable source file).'],
@@ -1628,7 +1628,7 @@
     const M = [
       ['Requested this month', rs.filter((r) => inM(r.req)), 'tasks'],
       ['Delivered this week', delivered(wk), 'done', 'delivered-week'],
-      ['Waiting to be picked up', rs.filter((r) => r.list.length && (r.stage === 'To be planned' || r.awaiting)), 'pick'],
+      ['Waiting to be picked up', rs.filter((r) => r.list.length && (r.stage === 'To be picked' || r.awaiting)), 'pick'],
       ['Unassigned', rs.filter((r) => (r.open || r.awaiting) && !r.list.length), 'warn'],
       ['Creative link missing', rs.filter((r) => !r.link && (r.review || r.shared || (r.done && inM(r.ddate)))), 'warn'],
       ['Open File missing', rs.filter((r) => r.done && inM(r.ddate) && !r.file), 'warn'],
@@ -1686,7 +1686,7 @@
     const inPer = all.filter((r) => (r.eta && r.eta >= p0 && r.eta <= p1) || (live(r) && r.eta && r.eta < p0) || (per !== 'today' && ((live(r) && !r.eta) || (r.shared && r.eta && r.eta < p0))));
     const ST = [
       ['all', 'Assigned', () => true, 'everything assigned to you'],
-      ['tbp', 'TBP', (r) => r.stage === 'To be planned' || r.stage === 'Awaiting brief', 'not started (incl. content pending)'],
+      ['tbp', 'TBP', (r) => r.stage === 'To be picked' || r.stage === 'Awaiting brief', 'not started (incl. content pending)'],
       ['wip', 'WIP', (r) => r.stage === 'WIP' || r.stage === 'Changes requested', 'in progress, incl. changes'],
       ['review', 'Under review', (r) => r.stage === 'Under review', 'with the Creative Head'],
       ['shared', 'Shared', (r) => r.stage === 'Shared' || r.stage === 'No update', 'with the client'],
@@ -2147,8 +2147,8 @@
         const st = (n, lab, cls, color) => { if (!n) return; const s = document.createElement('span'); s.className = 'chip ' + cls; if (color) s.style.color = color; s.textContent = n + ' ' + lab; stats.append(s); };
         // when: overdue and due today; then every open task by status (they add up to the number on the right)
         st(c.overdue.length, 'overdue', 's-bad'); st(c.today.length, 'due today', 's-warn');
-        st(c.open.filter((r) => r.stage === 'To be planned').length, 'TBP', 's-mute'); st(c.open.filter((r) => r.stage === 'WIP').length, 'WIP', '', CO.stageColor('WIP'));
-        st(c.open.filter((r) => r.stage === 'Changes requested').length, 'Changes', 's-lav'); st(c.open.filter((r) => !['To be planned', 'WIP', 'Changes requested'].includes(r.stage)).length, 'other', 's-mute');
+        st(c.open.filter((r) => r.stage === 'To be picked').length, 'TBP', 's-mute'); st(c.open.filter((r) => r.stage === 'WIP').length, 'WIP', '', CO.stageColor('WIP'));
+        st(c.open.filter((r) => r.stage === 'Changes requested').length, 'Changes', 's-lav'); st(c.open.filter((r) => !['To be picked', 'WIP', 'Changes requested'].includes(r.stage)).length, 'other', 's-mute');
         st(c.await.length, 'content pending', 's-content'); st(c.review.length, 'pending approval', 's-lav');
         if (stats.childNodes.length) card.append(stats);
         // tasks still with the content team join the day they are due (overdue, today) or wait in their own list
@@ -2168,8 +2168,8 @@
      progress), plus tasks that come into scope during the day. Today's statuses are live; past days show their
      end-of-day status. Before 10:00 a preview from the live data is shown. */
   const DP = { view: LS.get('co.suview', 'cards'), date: '', data: null, busy: false, at: 0, open: new Set(), phase: '' };
-  const DPG = [['done', 'Done', 'Delivered'], ['review', 'Under review', 'Under review'], ['client', 'With client', 'Shared'], ['wip', 'WIP', 'WIP'], ['changes', 'Changes', 'Changes requested'], ['tbp', 'To be planned', 'To be planned'], ['other', 'Other', '']];
-  const dpGroup = (st) => st === 'Delivered' ? 'done' : st === 'Under review' ? 'review' : st === 'Shared' || st === 'No update' ? 'client' : st === 'WIP' ? 'wip' : st === 'Changes requested' ? 'changes' : st === 'To be planned' ? 'tbp' : 'other';
+  const DPG = [['done', 'Done', 'Delivered'], ['review', 'Under review', 'Under review'], ['client', 'With client', 'Shared'], ['wip', 'WIP', 'WIP'], ['changes', 'Changes', 'Changes requested'], ['tbp', 'To be picked', 'To be picked'], ['other', 'Other', '']];
+  const dpGroup = (st) => st === 'Delivered' ? 'done' : st === 'Under review' ? 'review' : st === 'Shared' || st === 'No update' ? 'client' : st === 'WIP' ? 'wip' : st === 'Changes requested' ? 'changes' : st === 'To be picked' ? 'tbp' : 'other';
   function dpSetView(v) {
     DP.view = v; LS.set('co.suview', v);
     document.querySelectorAll('[data-suview]').forEach((b) => { const on = b.dataset.suview === v; b.setAttribute('aria-selected', String(on)); b.classList.toggle('on', on); });
@@ -2183,7 +2183,7 @@
   async function dpLoad(force) {
     if (A.mode !== 'auth' || !A.user || DP.busy || (!force && DP.data && DP.data.date === (DP.date || DP.data.today) && Date.now() - DP.at < 60000)) return;
     DP.busy = true;
-    try { const b = await callApi({ action: 'dayplan', date: DP.date || undefined }, true); if (b.ok) { DP.data = b; DP.at = Date.now(); } else DP.err = b.error; } catch (e) { DP.err = e.message; }
+    try { const b = await callApi({ action: 'dayplan', date: DP.date || undefined }, true); if (b.ok) { DP.data = JSON.parse(JSON.stringify(b).replace(/"To be planned"/g, '"To be picked"')); DP.at = Date.now(); /* day plans saved before the rename say To be planned */ } else DP.err = b.error; } catch (e) { DP.err = e.message; }
     DP.busy = false; dash.draw('dayplan');
   }
   setInterval(() => { if (DP.view === 'plan' && curTab() === 'standup' && document.visibilityState === 'visible') dpLoad(true); }, 60 * 1000);
@@ -2305,7 +2305,7 @@
     });
     el.append(board);
   });
-  const DP_FINE = { 'Changes requested': 'Changes', 'Shared': 'With client', 'No update': 'Client: no update', 'To be planned': 'To be planned', 'WIP': 'WIP', 'Under review': 'Under review', 'Delivered': 'Delivered', 'Rejected': 'Rejected' };
+  const DP_FINE = { 'Changes requested': 'Changes', 'Shared': 'With client', 'No update': 'Client: no update', 'To be picked': 'To be picked', 'WIP': 'WIP', 'Under review': 'Under review', 'Delivered': 'Delivered', 'Rejected': 'Rejected' };
   function dpTask(x, live) {
     const r = live.get(x.uid), chg = x.now === 'Changes requested';
     const t = dpEl('article', 'dp-card dp-tk ph-' + x.ph + (chg ? ' chg' : '') + (x.late ? ' is-late' : ''));
@@ -3562,7 +3562,7 @@
       const list = r.designers ? [...new Set(r.designers.split(' + ').map(CO.canon))] : [];
       // the status the window shows (Design Status): a task still waiting on its brief is TBP there, so assigning it
       // never sends a status change nobody made
-      before = { status: r.awaiting ? 'To be planned' : r.stage, eta: r.eta || '', designer: list.join(', '), priority: r.priority || '', qty: String(r.qty || 1), link: r.link || '', file: r.file || '', brief: r.brief || '' };
+      before = { status: r.awaiting ? 'To be picked' : r.stage, eta: r.eta || '', designer: list.join(', '), priority: r.priority || '', qty: String(r.qty || 1), link: r.link || '', file: r.file || '', brief: r.brief || '' };
       $('ed-where').textContent = CO.cls(r) + ' · ' + (SHEET[r.src] || r.source) + (r.row ? ' · row ' + r.row : '') + (r.id ? ' · ' + r.id : '');
       $('ed-title').textContent = r.brand + ' · ' + r.type;
       $('ed-topic').textContent = CO.topicText(r);
@@ -3570,7 +3570,7 @@
       if (!st.dataset.hinted) { st.dataset.hinted = '1'; st.addEventListener('change', stHint); }
       [...st.querySelectorAll('option[data-extra]')].forEach((o) => o.remove());
       // The dropdown edits Design Status only, so a task awaiting its brief shows its design status (TBP or blank).
-      const dStage = r.awaiting ? 'To be planned' : r.stage;
+      const dStage = r.awaiting ? 'To be picked' : r.stage;
       if (![...st.options].some((o) => o.value === dStage)) { const o = new Option(dStage + ' (as in the sheet)', dStage); o.dataset.extra = '1'; o.disabled = true; st.append(o); }
       st.value = dStage; stHint();
       $('ed-eta').value = r.eta || ''; $('ed-quick').querySelectorAll('[data-d]').forEach((b) => b.classList.remove('on'));
@@ -4124,7 +4124,7 @@
   function issAlreadySaved(r) {
     const t = r && (S.tasks || []).find((y) => y.src === r.source && y.id === r.id); if (!t) return false;
     const f = r.fields, n = (v) => String(v == null ? '' : v).trim().toLowerCase();
-    return Object.keys(f).every((k) => k === 'status' ? n(t.stage) === n(f.status) || (f.status === 'To be planned' && t.awaiting)
+    return Object.keys(f).every((k) => k === 'status' ? n(t.stage) === n(f.status) || (f.status === 'To be picked' && t.awaiting)
       : k === 'eta' ? n(t.eta) === n(f.eta) : k === 'designer' ? n((t.list || []).join(',')) === n(String(f.designer || '').split(/\s*,\s*/).join(','))
       : k === 'cstatus' ? n(t.content_status) === n(f.cstatus) : k === 'qty' ? Number(t.qty) === Number(f.qty) : n(t[k]) === n(f[k]));
   }
@@ -6570,7 +6570,7 @@
         const t = CO.today(), open = rs.filter((r) => r.open), m = CO.thisMonth(), pm = CO.prevMonth(m), pto = CO.sameWorkdaysEnd(m + '-01', t, pm + '-01', CO.monthEnd(pm));
         const del = rs.filter((r) => r.done && r.ddate);
         return { for: lab.join(', ') || 'everyone', open_tasks: open.length, open_creatives: CO.sumQty(open), overdue: open.filter((r) => r.due === 'overdue').length, due_today: open.filter((r) => r.eta === t).length, due_tomorrow: open.filter((r) => r.eta === CO.addDays(t, 1)).length, no_eta: open.filter((r) => !r.eta).length,
-          in_progress: rs.filter((r) => r.stage === 'WIP').length, to_be_planned: rs.filter((r) => r.stage === 'To be planned').length, changes_requested: rs.filter((r) => r.stage === 'Changes requested').length, under_review_by_creative_head: rs.filter((r) => r.review).length, shared_with_client: rs.filter((r) => r.shared).length, of_which_no_update: rs.filter((r) => r.stage === 'No update').length, awaiting_brief: rs.filter((r) => r.awaiting).length, on_hold: rs.filter((r) => r.stage === 'Hold').length,
+          in_progress: rs.filter((r) => r.stage === 'WIP').length, to_be_planned: rs.filter((r) => r.stage === 'To be picked').length, changes_requested: rs.filter((r) => r.stage === 'Changes requested').length, under_review_by_creative_head: rs.filter((r) => r.review).length, shared_with_client: rs.filter((r) => r.shared).length, of_which_no_update: rs.filter((r) => r.stage === 'No update').length, awaiting_brief: rs.filter((r) => r.awaiting).length, on_hold: rs.filter((r) => r.stage === 'Hold').length,
           unassigned_open: open.filter((r) => !r.list.length).length, delivered_this_month_creatives: CO.sumQty(del.filter((r) => r.month === m)), delivered_same_working_days_last_month: CO.sumQty(del.filter((r) => r.ddate >= pm + '-01' && r.ddate <= pto)), working_days_so_far_this_month: CO.workdays(m + '-01', t), working_days_in_month: CO.workdays(m + '-01', CO.monthEnd(m)), oldest_overdue_days: open.filter((r) => r.due === 'overdue').reduce((x, r) => Math.max(x, CO.diffDays(r.eta, t)), 0) };
       },
       team_progress(a) {

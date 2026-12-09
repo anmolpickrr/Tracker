@@ -580,7 +580,7 @@ function setMember_(body) {
 
 /* Status names used on the dashboard → spellings the sheets may use, preferred first. */
 const STATUS_WORDS = {
-  'To be planned': ['TBP', 'To be planned', 'Not started'],
+  'To be picked': ['TBP', 'To be picked', 'To be planned', 'Not started'],
   'WIP': ['WIP', 'In Progress', 'Work in progress'],
   'Under review': ['UNDER REVIEW', 'Under Review', 'In Review', 'Review'],
   'Shared': ['SHARED', 'Shared'],
@@ -673,7 +673,7 @@ function updateTask_(body, mine, pm, contentMine) {
   }
   // Changed in the sheet since the dashboard last loaded it? Refuse, so nothing is overwritten without being seen.
   const was = body.before || {};
-  const asDesign = function (st) { return st === 'Awaiting brief' ? 'To be planned' : st; };
+  const asDesign = function (st) { return st === 'Awaiting brief' ? 'To be picked' : st; };
   if (was.status != null && f.status != null && c.status >= 0) { const cur = asDesign(CODATA.stageOf(disp(c.status), '')[0]); if (cur !== asDesign(was.status) && cur !== f.status) return { ok: false, error: 'changed', field: 'Design status', now: cur }; }
   if (was.file != null && f.file != null && c.file >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.file + 1))); if (cur !== clean_(was.file) && cur !== clean_(f.file)) return { ok: false, error: 'changed', field: 'Open File', now: cur }; }
   if (was.brief != null && f.brief != null && c.brief >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.brief + 1))); if (cur !== clean_(was.brief) && cur !== clean_(f.brief)) return { ok: false, error: 'changed', field: 'Creative Brief', now: cur }; }
@@ -2343,7 +2343,7 @@ function testRead() {
   const title = (s) => s.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
   /* Status definitions from the Creative Head (Nov 2026). Design Status is the primary field; Content Status only decides
      whether a task that design has not started is ready to be picked up. Every task gets exactly one stage:
-       TBP (or blank) + content DONE (or blank) = To be planned  ready for a designer/editor          OPEN design work
+       TBP (or blank) + content DONE (or blank) = To be picked  ready for a designer/editor          OPEN design work
        WIP                                          = WIP                                               OPEN design work
        CHANGES                                      = Changes requested  shared, revisions asked       OPEN design work
        UNDER REVIEW                                 = Under review  team finished, Creative Head reviewing (not workload, never overdue)
@@ -2369,15 +2369,15 @@ function testRead() {
     if (['CHANGES', 'CHANGES REQUESTED', 'REVISION', 'REWORK', 'FEEDBACK'].includes(ds)) return ['Changes requested', true];
     if (['HOLD', 'ON HOLD', 'PAUSED'].includes(ds)) return ['Hold', false];
     if (['DEPRIORITIZED', 'DEPRIORITISED', 'CANCELLED', 'CANCELED', 'DROPPED', 'NOT NEEDED'].includes(ds)) return ['Deprioritised', false];
-    if (ds === '' || ['TBP', 'TO BE PLANNED', 'NOT STARTED', 'PLANNED', 'TODO', 'TO DO'].includes(ds)) {
+    if (ds === '' || ['TBP', 'TO BE PICKED', 'TO BE PLANNED', 'NOT STARTED', 'PLANNED', 'TODO', 'TO DO'].includes(ds)) {
       if (cs === 'HOLD') return ['Hold', false];
       if (BRIEF[cs]) return ['Awaiting brief', false, BRIEF[cs]];
-      return ['To be planned', true];
+      return ['To be picked', true];
     }
     return [title(clean(ds0)), true];
   }
   /* What each stage counts towards (one place, used by every page, report, briefing and the assistant). */
-  const GROUPS = { 'To be planned': 'open', 'WIP': 'open', 'Changes requested': 'open', 'Under review': 'review', 'Shared': 'shared', 'No update': 'shared',
+  const GROUPS = { 'To be picked': 'open', 'WIP': 'open', 'Changes requested': 'open', 'Under review': 'review', 'Shared': 'shared', 'No update': 'shared',
     'Delivered': 'done', 'Rejected': 'rejected', 'Awaiting brief': 'brief', 'Hold': 'hold', 'Deprioritised': 'dropped' };
   function groupOf(stage) { const g = GROUPS[stage] || 'open'; return { group: g, open: g === 'open', done: g === 'done', shared: g === 'shared', review: g === 'review', brief: g === 'brief' }; }
   const KNOWN = Object.keys(GROUPS);
@@ -2579,7 +2579,7 @@ function testRead() {
     const head = ((src && src.headers) || []).map((h) => clean(h).toLowerCase());
     return { qty: head.some((h) => QTY.test(h)), priority: head.includes('priority') };
   }
-  const OPEN_STAGES = ['To be planned', 'WIP', 'Changes requested'];
+  const OPEN_STAGES = ['To be picked', 'WIP', 'Changes requested'];
 
   const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CODATA = api;
@@ -2638,9 +2638,9 @@ const ASSIST_SYSTEM = [
   'Actions: you can open sections, apply filters, open a task and, for Editors and Admins, change a task\'s status, ETA, designer or priority. Before any change, say exactly what you will change and ask "Shall I go ahead?". Only call update_task after the person clearly says yes in their latest message. The dashboard also shows a confirm button; if they cancel, accept it. Navigation and filters need no confirmation.',
   '',
   'Dashboard guide (use this to explain features and processes):',
-  '- Status meanings (Creative Head, Nov 2026). Design Status is the primary field. TBP = ready to be picked up (To be planned). WIP = in progress. CHANGES = shared and revisions requested (Changes requested). These three are OPEN work: workload, and overdue when the Design ETA has passed. UNDER REVIEW = the team finished it, the Creative Head has not reviewed it yet (Under review; not workload, never overdue). SHARED = with the client or another team for approval (shown as Shared). NO UPDATE = shared, no reply despite follow-ups; counted as SHARED work. DONE = delivered and approved (Delivered). REJECTED = delivered, then rejected by the client; counts as COMPLETED work for bandwidth but is NOT an approved delivery; a redo is a new task. Completed work = DONE + REJECTED. HOLD = on hold. DEPRIORITIZED = no longer required. When design has not started (TBP or blank), Content Status decides readiness: DONE (brief approved) = ready to pick up; UNDER REVIEW (brief under review; was PENDING), INCOMPLETE BRIEF, TBP (ready for final scripting; Internal TBD is now TBP), WIP (brief in progress), SHARED (brief with the client) and CHANGES (brief changes) = Awaiting brief, not design workload and never overdue; content HOLD = Hold. Content Owner prepares the brief. Creative_ID: SRAP = External (Paid) sheet, SRA = Internal (Marketing) sheet. A task with no designer is Unassigned and is never counted for any person.',
+  '- Status meanings (Creative Head, Nov 2026). Design Status is the primary field. TBP = ready to be picked up (To be picked). WIP = in progress. CHANGES = shared and revisions requested (Changes requested). These three are OPEN work: workload, and overdue when the Design ETA has passed. UNDER REVIEW = the team finished it, the Creative Head has not reviewed it yet (Under review; not workload, never overdue). SHARED = with the client or another team for approval (shown as Shared). NO UPDATE = shared, no reply despite follow-ups; counted as SHARED work. DONE = delivered and approved (Delivered). REJECTED = delivered, then rejected by the client; counts as COMPLETED work for bandwidth but is NOT an approved delivery; a redo is a new task. Completed work = DONE + REJECTED. HOLD = on hold. DEPRIORITIZED = no longer required. When design has not started (TBP or blank), Content Status decides readiness: DONE (brief approved) = ready to pick up; UNDER REVIEW (brief under review; was PENDING), INCOMPLETE BRIEF, TBP (ready for final scripting; Internal TBD is now TBP), WIP (brief in progress), SHARED (brief with the client) and CHANGES (brief changes) = Awaiting brief, not design workload and never overdue; content HOLD = Hold. Content Owner prepares the brief. Creative_ID: SRAP = External (Paid) sheet, SRA = Internal (Marketing) sheet. A task with no designer is Unassigned and is never counted for any person.',
   '- Data comes live from two Google Sheets: the Paid (client) sheet, shown everywhere as External, and the Marketing team sheet, shown as Internal. Edits in the sheets appear within about 30 seconds.',
-  '- Statuses on the dashboard: To be planned, WIP, Changes requested, Under review, Shared, No update, Awaiting brief, Hold, Delivered, Rejected, Deprioritised. Open = to be planned + WIP + changes requested. Overdue = open with a Design ETA before today. Creatives = the "No. of Creatives" quantity (1 per task if blank). Completed work (Delivered + Rejected) is dated by Delivered On, else the Design ETA.',
+  '- Statuses on the dashboard: To be picked, WIP, Changes requested, Under review, Shared, No update, Awaiting brief, Hold, Delivered, Rejected, Deprioritised. Open = to be picked + WIP + changes requested. Overdue = open with a Design ETA before today. Creatives = the "No. of Creatives" quantity (1 per task if blank). Completed work (Delivered + Rejected) is dated by Delivered On, else the Design ETA.',
   '- Overview: headline numbers (open, overdue, due today, in progress, under review, delivered this month with change vs the same days of last month), Needs attention list, Meetings (their Google Calendar), Unassigned queue, Pipeline, Delivery trend and Top brands (each graph has Day, Week, Month, Quarter, Year and Custom buttons), Workload by designer, Coming up.',
   '- Stand-up: one card per designer with overdue, due today and open work; sort options; good for the daily stand-up.',
   '- Tasks: the full searchable list; click a task to edit status, ETA, designer, priority and quantity (Editors and Admins). Changes are written to the sheet and logged.',
@@ -2656,7 +2656,7 @@ const ASSIST_TOOLS = [
     text: { type: 'string', description: 'Free text matched against ID, brand, creative title, type and designer.' },
     designer: { type: 'string', description: 'Designer name or part of it (fuzzy). Use "unassigned" for tasks without a designer.' },
     brand: { type: 'string' }, type: { type: 'string', description: 'Creative type, e.g. Static, Video, AI Video, GIF.' },
-    status: { type: 'string', enum: ['open', 'to be planned', 'wip', 'changes requested', 'under review', 'shared', 'no update', 'awaiting brief', 'hold', 'completed', 'delivered', 'rejected', 'deprioritised', 'any'] },
+    status: { type: 'string', enum: ['open', 'to be picked', 'wip', 'changes requested', 'under review', 'shared', 'no update', 'awaiting brief', 'hold', 'completed', 'delivered', 'rejected', 'deprioritised', 'any'] },
     due: { type: 'string', enum: ['overdue', 'today', 'tomorrow', 'this week', 'next 7 days', 'no eta', 'any'] },
     classification: { type: 'string', enum: ['internal', 'external', 'any'] },
     delivered_from: { type: 'string', description: 'YYYY-MM-DD, for delivered tasks.' }, delivered_to: { type: 'string', description: 'YYYY-MM-DD' },
@@ -2667,7 +2667,7 @@ const ASSIST_TOOLS = [
   { name: 'my_notes', description: 'Search the notes this person can see, and list open action items (theirs by default).', input_schema: { type: 'object', properties: { text: { type: 'string' }, open_actions_only: { type: 'boolean' } } } },
   { name: 'navigate', description: 'Open a dashboard section and optionally set the filters (designer, brand, creative type, Internal/External), or the Reports period. Use when the person asks to see, show, open or go to something.', input_schema: { type: 'object', properties: { section: { type: 'string', enum: ['overview', 'standup', 'tasks', 'notes', 'team', 'reports', 'health', 'access'] }, designer: { type: 'string' }, brand: { type: 'string' }, type: { type: 'string' }, classification: { type: 'string', enum: ['internal', 'external', 'any'] }, clear_filters: { type: 'boolean' }, report_period: { type: 'string', enum: ['this-month', 'last-month', 'this-quarter', 'last-quarter', 'ytd', 'last-12', 'all'] } }, required: ['section'] } },
   { name: 'open_task', description: 'Open one task\'s detail window on screen.', input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Task ID such as SRAP372.' } }, required: ['id'] } },
-  { name: 'update_task', description: 'Change a task in the sheet. Only after the person explicitly confirmed this exact change. Editors and Admins only; the screen asks them to confirm too.', input_schema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['To be planned', 'WIP', 'Under review', 'Shared', 'Changes requested', 'Delivered', 'Rejected', 'No update', 'Hold', 'Deprioritised'] }, eta: { type: 'string', description: 'YYYY-MM-DD' }, designer: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'] } }, required: ['id'] } }
+  { name: 'update_task', description: 'Change a task in the sheet. Only after the person explicitly confirmed this exact change. Editors and Admins only; the screen asks them to confirm too.', input_schema: { type: 'object', properties: { id: { type: 'string' }, status: { type: 'string', enum: ['To be picked', 'WIP', 'Under review', 'Shared', 'Changes requested', 'Delivered', 'Rejected', 'No update', 'Hold', 'Deprioritised'] }, eta: { type: 'string', description: 'YYYY-MM-DD' }, designer: { type: 'string' }, priority: { type: 'string', enum: ['P0', 'P1', 'P2', 'P3'] } }, required: ['id'] } }
 ];
 ASSIST_TOOLS[ASSIST_TOOLS.length - 1].cache_control = { type: 'ephemeral' };
 // Only text, tool calls, tool results and the model's own thinking blocks are relayed; anything else is dropped.
