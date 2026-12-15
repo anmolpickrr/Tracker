@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-15-content', date: '2026-12-15', kind: 'fixed', who: 'all', title: 'Content tasks no longer disappear',
+    what: 'A writer\'s content tasks stay in My work and Stand-up whatever their content status: content with the client or on hold is listed under its own heading instead of vanishing.',
+    does: 'Every spelling of a content status (In progress, Changes requested, Pending…) is recognised, and your own list is not narrowed by the filters at the top.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-09-tbp-link', date: '2026-12-09', kind: 'fixed', who: 'all', title: 'Creative links save on To be picked tasks',
     what: 'Submitting a creative link on a To be picked (TBP) task saves the link and moves it to Under review again, the same as on WIP tasks.',
     does: 'Status changes from To be picked in the task editor save again too.',

@@ -1725,9 +1725,12 @@
       rs.forEach((r) => { const li = workRow(r, { who: false, done: r.done, waiting: r.shared, kind: (r.due === 'overdue' || (r.awaiting && r.eta && r.eta < t)) ? 'late' : r.done ? 'done' : r.awaiting ? 'changes' : '' }); li.classList.add('in'); li.style.setProperty('--i', Math.min(i++, 10)); ul.append(li); });
       g.append(h, ul); c.append(g);
     });
-    const cto = CT.of(who), isWriter = CT.writers().some((w) => w === who) || CT.contentOnly(who);
+    const cto = CT.of(who, CO.rows(true) || []), isWriter = CT.writers().some((w) => w === who) || CT.contentOnly(who);
     grid.append(c);
-    if (isWriter || cto.open.length) { const cc = card('Content tasks', 'Briefs, scripts and content in your bucket.', cto.open.length); const ul = document.createElement('ul'); ul.className = 'na-list mw-list'; cto.open.forEach((r) => ul.append(workRow(r, { who: false, kind: 'changes' }))); cc.append(cto.open.length ? ul : emptyLine('No open content tasks.')); grid.append(cc); }
+    if (isWriter || cto.open.length || cto.client.length) { const cc = card('Content tasks', 'Briefs, scripts and content in your bucket, including content with the client.', cto.open.length); const ul = document.createElement('ul'); ul.className = 'na-list mw-list'; cto.open.forEach((r) => ul.append(workRow(r, { who: false, kind: 'changes' }))); cc.append(cto.open.length ? ul : emptyLine('No open content tasks.'));
+      // content shared with the client (or on hold) is still the writer's: listed below instead of disappearing
+      [['With client', cto.client], ['On hold', cto.hold]].forEach(([lab, list]) => { if (!list.length) return; const h = document.createElement('h3'); h.className = 'mw-grp-h'; h.textContent = lab; const n = document.createElement('span'); n.textContent = list.length; h.append(n); const u2 = document.createElement('ul'); u2.className = 'na-list mw-list'; list.forEach((r) => u2.append(workRow(r, { who: false, waiting: true }))); cc.append(h, u2); });
+      grid.append(cc); }
     el.append(grid);
   });
 
@@ -3061,19 +3064,25 @@
     const owners = (r) => String(r.owner || '').toLowerCase().split(/\s*(?:,|;|&|\/|\+|\n|\r|\|| and )\s*/).map((x) => x.trim()).filter(Boolean);
     // A writer is counted when their full name, or their first name as a whole word, appears in any entry ("Client Gul" from a cell with a line break; never "Gulshan").
     const owns = (r, name) => { const f = first(name), full = String(name).toLowerCase().trim(); return owners(r).some((o) => o === full || o.split(/\s+/).includes(f)); };
+    // Every spelling the sheets use maps to one content status; anything else that is not finished still counts as
+    // open, so a task never silently drops out of a writer's list because of an unexpected word.
+    const CS_ALIAS = { 'PENDING': 'UNDER REVIEW', 'IN REVIEW': 'UNDER REVIEW', 'REVIEW': 'UNDER REVIEW', 'IN PROGRESS': 'WIP', 'WORK IN PROGRESS': 'WIP', 'ONGOING': 'WIP',
+      'CHANGES REQUESTED': 'CHANGES', 'CHANGE': 'CHANGES', 'REVISION': 'CHANGES', 'INCOMPLETE': 'INCOMPLETE BRIEF', 'TBD': 'TBP', 'TO BE PICKED': 'TBP', 'TO BE PLANNED': 'TBP',
+      'COMPLETED': 'DONE', 'COMPLETE': 'DONE', 'APPROVED': 'DONE', 'SENT': 'SHARED', 'ON HOLD': 'HOLD', 'PAUSED': 'HOLD' };
+    const csOf = (r) => { const c = String(r.content_status || '').trim().toUpperCase().replace(/\s+/g, ' '); return CS_ALIAS[c] || c; };
     const state = (r) => {
-      const cs = String(r.content_status || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      const cs = csOf(r);
       if (!cs) return '';
       if (cs === 'DONE') return 'done';
       if (r.group === 'dropped') return '';
       if (cs === 'SHARED') return 'client';
       if (cs === 'HOLD') return 'hold';
-      return OPEN.includes(cs) ? 'open' : '';
+      return 'open';
     };
     const cdate = (r) => { const d = r.eta || r.req || ''; const t = CO.today(); return d && d > t ? t : d; };
     const of = (name, rows) => {
       const rs = (rows || CO.rows() || []).filter((r) => owns(r, name)), o = { open: [], client: [], hold: [], done: [], by: {} };
-      rs.forEach((r) => { const st = state(r); if (!st) return; o[st].push(r); if (st === 'open') { const k = String(r.content_status).trim().toUpperCase().replace(/\s+/g, ' '); (o.by[k] = o.by[k] || []).push(r); } });
+      rs.forEach((r) => { const st = state(r); if (!st) return; o[st].push(r); if (st === 'open') { const k = csOf(r); (o.by[k] = o.by[k] || []).push(r); } });
       const byEta = (a, b) => (a.eta || '9999').localeCompare(b.eta || '9999');
       o.open.sort(byEta); o.client.sort(byEta);
       o.doneIn = (from, to) => o.done.filter((r) => { const d = cdate(r); return d && d >= from && d <= to; });
