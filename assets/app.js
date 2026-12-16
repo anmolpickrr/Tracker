@@ -1953,11 +1953,12 @@
     el.append(tbl);
   });
 
-  /* ================= Creatives (Dec 2026) =================
-     Every task's creative link in one gallery: a preview (Google Drive files and folders, Docs/Slides, YouTube), the
-     task's brand, creative, type, designer and status, filters and search, and a large preview with previous / next to
-     review and compare without opening each task. Follows the filters at the top, like every page. */
-  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1 };
+  /* ================= Creatives (Dec 2026, redesigned) =================
+     Every task's creative in one place, showing the creatives themselves. Most creative links are Drive folders, so the
+     web app lists the files inside (folderFiles) and each card shows them as a small fanned stack. One click opens the
+     viewer straight on the first creative: large preview, a strip of every file, ← → through the files and on to the
+     next task, task details beside it. Follows the filters at the top, like every page. */
+  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false };
   const cgLink = (u) => {
     u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) return null;
     let m;
@@ -1971,79 +1972,118 @@
   const cgEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const CG_ST = [['', 'All'], ['review', 'Under review'], ['shared', 'With client'], ['done', 'Delivered'], ['open', 'In progress']];
   const cgStOk = (r, st) => !st || (st === 'review' ? r.review : st === 'shared' ? r.shared : st === 'done' ? r.done : st === 'open' ? r.open : true);
-  const cgThumb = (r, L, big) => {
-    const box = cgEl('div', 'cg-th k-' + L.kind + (CO.VIDEO.test(r.type || '') ? ' is-video' : ''));
-    const ic = cgEl('span', 'cg-th-ic'); ic.innerHTML = L.kind === 'folder' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' : CO.VIDEO.test(r.type || '') ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
-    box.append(ic, cgEl('span', 'cg-th-t', L.kind === 'folder' ? 'Drive folder' : L.kind === 'link' ? L.host : r.type || 'Creative'));
-    if (L.thumb) { const im = new Image(); im.alt = ''; im.loading = big ? 'eager' : 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; im.onload = () => box.classList.add('has-img'); im.onerror = () => im.remove(); im.src = L.thumb; box.append(im); }
-    return box;
+  const cgThumbUrl = (id, w) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (w || 480);
+  // the files of one creative: a folder's files (once known), else the single linked item
+  const cgFiles = (r) => {
+    const L = cgLink(r.link); if (!L) return [];
+    if (L.kind === 'folder') { const f = CG.ff[L.id]; return Array.isArray(f) ? f.map((x) => ({ id: x.id, name: x.name, video: /^video\//.test(x.mime), img: /^image\//.test(x.mime), thumb: cgThumbUrl(x.id), prev: 'https://drive.google.com/file/d/' + x.id + '/preview', url: 'https://drive.google.com/file/d/' + x.id + '/view' })) : []; }
+    if (L.kind === 'file') return [{ id: L.id, name: '', video: CO.VIDEO.test(r.type || ''), img: !CO.VIDEO.test(r.type || ''), thumb: L.thumb, prev: L.prev, url: L.url }];
+    if (L.kind === 'video') return [{ id: L.id, name: '', video: true, thumb: L.thumb, prev: L.prev, url: L.url }];
+    if (L.kind === 'doc' || L.kind === 'slides') return [{ id: L.id, name: '', doc: true, thumb: L.thumb, prev: L.prev, url: L.url }];
+    return [];
   };
+  // ask the web app for the files inside the folders on screen (40 at a time), then fill the cards in place
+  async function cgFetch(ids) {
+    ids = ids.filter((id) => !CG.asked.has(id)).slice(0, 40); if (!ids.length || CG.off) return;
+    ids.forEach((id) => CG.asked.add(id));
+    try { const b = await post({ action: 'folderFiles', ids }); Object.assign(CG.ff, b.folders || {}); }
+    catch (e) { if (/unknown/i.test(e.message)) CG.off = true; ids.forEach((id) => CG.asked.delete(id)); return; }
+    document.querySelectorAll('.cg-it[data-uid]').forEach((c) => { const r = CG.list.find((x) => x.uid === c.dataset.uid); if (r && ids.includes((cgLink(r.link) || {}).id)) c.querySelector('.cg-th').replaceWith(cgThumb(r)); });
+    if (cgDlg && cgDlg.open) cgShow(CG.i, CG.f, true);
+  }
+  const cgImg = (src, cls) => { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; if (cls) im.className = cls; im.onload = () => im.classList.add('ok'); im.onerror = () => im.remove(); im.src = src; return im; };
+  function cgThumb(r) {
+    const L = cgLink(r.link), files = cgFiles(r), box = cgEl('div', 'cg-th k-' + L.kind);
+    const ph = cgEl('span', 'cg-ph'); ph.innerHTML = L.kind === 'folder' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
+    ph.append(cgEl('small', '', L.kind === 'folder' ? (CG.ff[L.id] === null ? 'Folder (no access)' : CG.ff[L.id] ? 'Empty folder' : 'Loading…') : L.kind === 'link' ? L.host : 'Preview'));
+    box.append(ph);
+    const show = files.filter((f) => f.thumb).slice(0, 3);
+    if (show.length) {
+      const st = cgEl('div', 'cg-stack n' + show.length);
+      show.slice().reverse().forEach((f, k) => { const card = cgEl('div', 'cg-sc s' + (show.length - 1 - k)); card.append(cgImg(f.thumb)); if (f.video) card.append(cgEl('i', 'cg-play', '▶')); st.append(card); });
+      box.append(st); box.classList.add('has-stack');
+    }
+    if (files.length > 1) box.append(cgEl('span', 'cg-n', files.length + ' files'));
+    return box;
+  }
   dash.draw('creatives', (el) => {
     if (CO.notReady(el, 'box')) return;
     el.replaceChildren();
     const all = (CO.rows() || []).filter((r) => !r.private && cgLink(r.link)).sort((a, b) => (b.eta || b.req || '').localeCompare(a.eta || a.req || '') || String(b.id).localeCompare(String(a.id)));
     const hd = cgEl('div', 'na-head'), l = cgEl('div'), h2 = cgEl('h2', 'co-h2', 'Creatives'); h2.append(cgEl('span', 'na-count', CO.num(all.length)));
-    l.append(h2, cgEl('p', 'co-note', 'Every submitted creative with its task. Click one to preview it large, then use ← → to compare.')); hd.append(l); el.append(hd);
-    // toolbar: status, type, search, sort
+    l.append(h2, cgEl('p', 'co-note', 'Click any creative to view it large. ← → moves through its files and on to the next task.')); hd.append(l); el.append(hd);
     const tb = cgEl('div', 'cg-tb'), seg = cgEl('div', 'wc-segs'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Status');
-    CG_ST.forEach(([k, lab]) => { const n = all.filter((r) => cgStOk(r, k)).length; if (k && !n) return; const b = cgEl('button', 'wc-sg' + (CG.st === k ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(CG.st === k)); b.append(cgEl('span', '', lab), cgEl('small', '', CO.num(n))); b.addEventListener('click', () => { CG.st = k; CG.show = 48; dash.draw('creatives'); }); seg.append(b); });
+    CG_ST.forEach(([k, lab]) => { const n = all.filter((r) => cgStOk(r, k)).length; if (k && !n) return; const bt = cgEl('button', 'wc-sg' + (CG.st === k ? ' on' : '')); bt.type = 'button'; bt.setAttribute('aria-pressed', String(CG.st === k)); bt.append(cgEl('span', '', lab), cgEl('small', '', CO.num(n))); bt.addEventListener('click', () => { CG.st = k; CG.show = 48; dash.draw('creatives'); }); seg.append(bt); });
     const types = [...new Set(all.map((r) => r.type).filter(Boolean))].sort();
     const ty = cgEl('select', 'co-select cg-type'); ty.setAttribute('aria-label', 'Creative type'); ty.append(new Option('All types', '')); types.forEach((t) => ty.append(new Option(t, t))); ty.value = CG.type; ty.addEventListener('change', () => { CG.type = ty.value; CG.show = 48; dash.draw('creatives'); });
     const q = cgEl('input', 'co-input co-search cg-q'); q.type = 'search'; q.placeholder = 'Search brand, creative, ID or designer'; q.setAttribute('aria-label', 'Search creatives'); q.value = CG.q;
-    q.addEventListener('input', () => { CG.q = q.value; CG.show = 48; clearTimeout(CG.qt); CG.qt = setTimeout(() => { dash.draw('creatives'); const a = document.querySelector('.cg-q'); if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } }, 200); });
+    q.addEventListener('input', () => { CG.q = q.value; CG.show = 48; clearTimeout(CG.qt); CG.qt = setTimeout(() => { dash.draw('creatives'); const x = document.querySelector('.cg-q'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 200); });
     const so = cgEl('select', 'co-select cg-sort'); so.setAttribute('aria-label', 'Sort'); [['new', 'Newest first'], ['old', 'Oldest first'], ['brand', 'Brand A–Z']].forEach(([v, x]) => so.append(new Option(x, v))); so.value = CG.sort; so.addEventListener('change', () => { CG.sort = so.value; dash.draw('creatives'); });
     tb.append(seg, ty, q, so); el.append(tb);
     const fq = CG.q.trim().toLowerCase();
     let list = all.filter((r) => cgStOk(r, CG.st) && (!CG.type || r.type === CG.type) && (!fq || [r.brand, r.id, CO.topicText(r), r.type, r.designers].join(' ').toLowerCase().includes(fq)));
-    if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((a, b) => a.brand.localeCompare(b.brand) || (b.eta || '').localeCompare(a.eta || ''));
+    if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((x, y) => x.brand.localeCompare(y.brand) || (y.eta || '').localeCompare(x.eta || ''));
     CG.list = list;
     if (!list.length) { el.append(cgEl('p', 'wc-empty', all.length ? 'No creative matches. Try another filter or clear the search.' : 'No creative links in the sheets yet for these filters.')); return; }
-    const grid = cgEl('div', 'cg-grid');
-    list.slice(0, CG.show).forEach((r, i) => {
-      const L = cgLink(r.link), c = cgEl('button', 'cg-it'); c.type = 'button'; c.dataset.uid = r.uid; c.setAttribute('aria-label', 'Preview ' + r.brand + ' · ' + CO.topicText(r));
+    const grid = cgEl('div', 'cg-grid'), shown = list.slice(0, CG.show);
+    shown.forEach((r, i) => {
+      const c = cgEl('button', 'cg-it'); c.type = 'button'; c.dataset.uid = r.uid; c.setAttribute('aria-label', 'View ' + r.brand + ' · ' + CO.topicText(r));
       const meta = cgEl('div', 'cg-m'); const t1 = cgEl('div', 'cg-t'); t1.append(cgEl('b', '', r.brand), ' · ' + (CO.topicText(r) || '—'));
-      const t2 = cgEl('div', 'cg-s', [r.id, r.type, r.designers || 'Unassigned'].filter(Boolean).join(' · '));
-      const t3 = cgEl('div', 'cg-f'); t3.append(CO.chip(r), cgEl('span', 'cg-d', r.eta ? CO.fmtDate(r.eta) : ''));
-      meta.append(t1, t2, t3); c.append(cgThumb(r, L), meta);
-      c.addEventListener('click', () => cgOpen(i)); grid.append(c);
+      const t3 = cgEl('div', 'cg-f'); t3.append(CO.chip(r), cgEl('span', 'cg-d', [r.type, r.eta ? CO.fmtDate(r.eta) : ''].filter(Boolean).join(' · ')));
+      meta.append(t1, cgEl('div', 'cg-s', [r.id, r.designers || 'Unassigned'].join(' · ')), t3); c.append(cgThumb(r), meta);
+      c.addEventListener('click', () => cgShow(i, 0)); grid.append(c);
     });
     el.append(grid);
     if (list.length > CG.show) { const more = cgEl('button', 'co-btn cg-more', 'Show ' + Math.min(48, list.length - CG.show) + ' more (' + CO.num(list.length - CG.show) + ' left)'); more.type = 'button'; more.addEventListener('click', () => { CG.show += 48; dash.draw('creatives'); }); el.append(more); }
+    cgFetch(shown.map((r) => cgLink(r.link)).filter((L) => L.kind === 'folder' && !(L.id in CG.ff)).map((L) => L.id));
   });
-  // the large preview: the creative, its task, and previous / next through the filtered list
+  // the viewer: the creative large, a strip of its files, the task beside it; ← → through files, then the next task
   let cgDlg = null;
-  function cgOpen(i) {
+  function cgStep(d) {
+    const files = cgFiles(CG.list[CG.i] || {}), n = Math.max(1, files.length);
+    if (CG.f + d >= 0 && CG.f + d < n) return cgShow(CG.i, CG.f + d);
+    const j = CG.i + d; if (j < 0 || j >= CG.list.length) return;
+    cgShow(j, d > 0 ? 0 : Math.max(0, cgFiles(CG.list[j]).length - 1));
+  }
+  function cgShow(i, f, keepFocus) {
     if (!cgDlg) {
-      cgDlg = document.createElement('dialog'); cgDlg.className = 'cg-dlg'; cgDlg.setAttribute('aria-label', 'Creative preview'); document.body.append(cgDlg);
+      cgDlg = document.createElement('dialog'); cgDlg.className = 'cg-dlg'; cgDlg.setAttribute('aria-label', 'Creative viewer'); document.body.append(cgDlg);
       cgDlg.addEventListener('click', (e) => { if (e.target === cgDlg) cgDlg.close(); });
-      cgDlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); cgOpen(Math.min(CG.list.length - 1, CG.i + 1)); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cgOpen(Math.max(0, CG.i - 1)); } });
-      cgDlg.addEventListener('close', () => { cgDlg.replaceChildren(); });
+      cgDlg.addEventListener('keydown', (e) => { if (e.target.closest('input, select, textarea')) return; if (e.key === 'ArrowRight') { e.preventDefault(); cgStep(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cgStep(-1); } else if (e.key === 'ArrowDown') { e.preventDefault(); cgShow(Math.min(CG.list.length - 1, CG.i + 1), 0); } else if (e.key === 'ArrowUp') { e.preventDefault(); cgShow(Math.max(0, CG.i - 1), 0); } });
+      cgDlg.addEventListener('close', () => cgDlg.replaceChildren());
     }
     const r = CG.list[i]; if (!r) return; CG.i = i;
-    const L = cgLink(r.link); cgDlg.replaceChildren();
-    const stage = cgEl('div', 'cg-stage');
-    if (L.prev) { const f = document.createElement('iframe'); f.src = L.prev; f.title = 'Preview: ' + r.brand + ' ' + CO.topicText(r); f.allow = 'autoplay; fullscreen'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin'; stage.append(f); }
-    else { const t = cgThumb(r, L, true); const go = cgEl('a', 'co-btn primary cg-stage-go', 'Open on ' + (L.host || 'the site') + ' ↗'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; t.append(cgEl('small', 'cg-stage-n', 'This link cannot be previewed inside the dashboard.'), go); stage.append(t); }
+    const L = cgLink(r.link), files = cgFiles(r); CG.f = Math.max(0, Math.min(f || 0, Math.max(0, files.length - 1)));
+    if (L.kind === 'folder' && !(L.id in CG.ff)) cgFetch([L.id]);
+    [i + 1, i + 2].forEach((k) => { const n = CG.list[k] && cgLink(CG.list[k].link); if (n && n.kind === 'folder' && !(n.id in CG.ff)) cgFetch([n.id]); }); // ready before you get there
+    cgDlg.replaceChildren();
+    const main = cgEl('div', 'cg-main'), stage = cgEl('div', 'cg-stage'), cur = files[CG.f];
+    if (cur && (cur.video || cur.doc)) { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; fr.allow = 'autoplay; fullscreen'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; stage.append(fr); }
+    else if (cur) { const big = cgImg(cur.thumb.replace(/sz=w\d+/, 'sz=w1800'), 'cg-big'); big.loading = 'eager'; big.addEventListener('error', () => { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; stage.replaceChildren(fr); }); stage.append(cgImg(cur.thumb, 'cg-blur'), big); }
+    else { const em = cgEl('div', 'cg-empty'); em.append(cgEl('b', '', L.kind === 'folder' ? (L.id in CG.ff ? (CG.ff[L.id] ? 'This folder is empty' : 'The dashboard cannot open this folder') : 'Loading the folder…') : 'This link opens on ' + (L.host || 'its site'))); const go = cgEl('a', 'co-btn primary', (L.kind === 'folder' ? 'Open folder' : 'Open') + ' ↗'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; em.append(go); stage.append(em); }
+    const prev = cgEl('button', 'cg-arr l'); prev.type = 'button'; prev.setAttribute('aria-label', 'Previous'); prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>'; prev.disabled = i === 0 && CG.f === 0; prev.addEventListener('click', () => cgStep(-1));
+    const next = cgEl('button', 'cg-arr r'); next.type = 'button'; next.setAttribute('aria-label', 'Next'); next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'; next.disabled = i === CG.list.length - 1 && CG.f >= files.length - 1; next.addEventListener('click', () => cgStep(1));
+    stage.append(prev, next);
+    main.append(stage);
+    if (files.length > 1) { const strip = cgEl('div', 'cg-strip'); files.forEach((x, k) => { const t = cgEl('button', 'cg-st' + (k === CG.f ? ' on' : '')); t.type = 'button'; t.setAttribute('aria-label', 'File ' + (k + 1) + (x.name ? ': ' + x.name : '')); t.title = x.name || ''; t.append(cgImg(x.thumb)); if (x.video) t.append(cgEl('i', 'cg-play', '▶')); t.addEventListener('click', () => cgShow(i, k)); strip.append(t); }); main.append(strip); requestAnimationFrame(() => { const on = strip.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); }); }
     const side = cgEl('aside', 'cg-side');
-    const top = cgEl('div', 'cg-side-h'); top.append(cgEl('small', '', (i + 1) + ' of ' + CG.list.length));
-    const x = cgEl('button', 'co-btn sm cg-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => cgDlg.close()); top.append(x);
-    const ttl = cgEl('h2', 'cg-h'); ttl.append(cgEl('b', '', r.brand)); ttl.append(cgEl('span', '', CO.topicText(r) || '—'));
+    const top = cgEl('div', 'cg-side-h'); top.append(cgEl('small', '', 'Creative ' + (i + 1) + ' of ' + CG.list.length + (files.length > 1 ? ' · file ' + (CG.f + 1) + ' of ' + files.length : '')));
+    const x = cgEl('button', 'cg-x'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; x.addEventListener('click', () => cgDlg.close()); top.append(x);
+    const ttl = cgEl('h2', 'cg-h'); ttl.append(cgEl('b', '', r.brand), cgEl('span', '', CO.topicText(r) || '—'));
+    const tags = cgEl('div', 'cg-tags'); tags.append(CO.chip(r), cgEl('span', 'cg-tag', r.type || 'Creative'), cgEl('span', 'cg-tag', CO.cls(r)));
     const dl = cgEl('dl', 'cg-dl');
-    [['Task', r.id], ['Type', r.type + ((r.qty || 1) > 1 ? ' ×' + r.qty : '')], ['Designer', r.designers || 'Unassigned'], ['Status', null], ['Design ETA', r.eta ? CO.fmtDate(r.eta, true) : '—'], ['Requested', r.req ? CO.fmtDate(r.req, true) : '—'], ['Sheet', CO.cls(r)], ['Content owner', r.owner || '—']].forEach(([k, v]) => { dl.append(cgEl('dt', '', k)); const dd = cgEl('dd'); if (k === 'Status') dd.append(CO.chip(r)); else dd.textContent = v || '—'; dl.append(dd); });
+    [['Task', r.id], ['Designer', r.designers || 'Unassigned'], ['Design ETA', r.eta ? CO.fmtDate(r.eta, true) : '—'], ['Requested', r.req ? CO.fmtDate(r.req, true) : '—'], ['Content owner', r.owner || '—']].concat(cur && cur.name ? [['File', cur.name]] : []).forEach(([k, v]) => { dl.append(cgEl('dt', '', k), cgEl('dd', '', v || '—')); });
     const acts = cgEl('div', 'cg-acts');
-    const op = cgEl('a', 'co-btn primary', L.kind === 'folder' ? 'Open folder ↗' : 'Open creative ↗'); op.href = L.url; op.target = '_blank'; op.rel = 'noopener noreferrer';
-    const tk = cgEl('button', 'co-btn', 'Open task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
+    const op = cgEl('a', 'co-btn primary', cur && cur.url !== L.url ? 'Open file ↗' : 'Open ↗'); op.href = cur ? cur.url : L.url; op.target = '_blank'; op.rel = 'noopener noreferrer';
+    acts.append(op);
+    if (L.kind === 'folder') { const fo = cgEl('a', 'co-btn', 'Folder ↗'); fo.href = L.url; fo.target = '_blank'; fo.rel = 'noopener noreferrer'; acts.append(fo); }
+    const tk = cgEl('button', 'co-btn', 'Task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
     const cp = cgEl('button', 'co-btn', 'Copy link'); cp.type = 'button'; cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(L.url); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', L.url); } });
-    acts.append(op, tk, cp);
-    if (r.file && /^https?:/i.test(r.file)) { const of = cgEl('a', 'co-btn', 'Open file ↗'); of.href = r.file; of.target = '_blank'; of.rel = 'noopener noreferrer'; acts.append(of); }
-    const nav = cgEl('div', 'cg-nav');
-    const pv = cgEl('button', 'co-btn', '← Previous'); pv.type = 'button'; pv.disabled = i <= 0; pv.addEventListener('click', () => cgOpen(i - 1));
-    const nx = cgEl('button', 'co-btn', 'Next →'); nx.type = 'button'; nx.disabled = i >= CG.list.length - 1; nx.addEventListener('click', () => cgOpen(i + 1));
-    nav.append(pv, nx);
-    side.append(top, ttl, dl, acts, nav, cgEl('p', 'co-note cg-hint', L.kind === 'folder' ? 'A Drive folder: its files show on the left; open one to see it full size.' : 'Use ← and → on your keyboard to move through the creatives.'));
-    cgDlg.append(stage, side);
+    acts.append(tk, cp);
+    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → files and next task · ↑ ↓ previous / next task · Esc closes'));
+    cgDlg.append(main, side);
     if (!cgDlg.open) cgDlg.showModal();
-    (nx.disabled ? pv : nx).focus({ preventScroll: true });
+    if (!keepFocus) next.focus({ preventScroll: true });
   }
 
   /* Reports: turnaround, from the request date to the Design ETA (the delivery date) of work completed in the period. */

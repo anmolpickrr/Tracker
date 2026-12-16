@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', followups: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -450,6 +450,7 @@ function doPost(e) {
     if (body.action === 'speak') return json_(speak_(user, body));
     if (body.action === 'history') return json_({ ok: true, days: history_() });
     if (body.action === 'dayplan') return json_(dayPlanGet_(user, body));
+    if (body.action === 'folderFiles') return json_(folderFiles_(body));
     if (body.action === 'packages') return json_(pkgList_());
     if (body.action === 'pricing') return json_(pricingGet_());
     if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '' }) }); }
@@ -3433,6 +3434,28 @@ function followupUndo_(b, u) {
   return { ok: true, changes: [{ action: 'Client follow-up removed', sheet: 'Follow-ups', record: brand, details: ordinal_(best) + ' follow-up' }] };
 }
 function ordinal_(n) { return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th'); }
+/* Creatives gallery (Dec 2026): the files inside creative-link folders, so the gallery can show the creatives
+   themselves. Up to 40 folders a call, 24 files each (images and videos first), read with the web app's Drive access
+   and kept 6 hours. Only names, ids and types are returned; the pictures load from Drive with the viewer's own
+   Google sign-in, so nobody sees a file they cannot open in Drive. */
+function folderFiles_(b) {
+  const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).filter(function (x) { return /^[\w-]{10,80}$/.test(x); }).slice(0, 40);
+  const cache = CacheService.getScriptCache(), out = {}, hit = cache.getAll(ids.map(function (i) { return 'ff:' + i; }));
+  ids.forEach(function (id) {
+    const c = hit['ff:' + id]; if (c) { try { out[id] = JSON.parse(c); return; } catch (e) { /* read again */ } }
+    let files = [];
+    try {
+      const it = DriveApp.getFolderById(id).getFiles(); let n = 0;
+      while (it.hasNext() && n < 60) { const f = it.next(); n++; const m = f.getMimeType(); if (/folder/.test(m)) continue; files.push({ id: f.getId(), name: f.getName().slice(0, 120), mime: m }); }
+      const rank = function (m) { return /^image\//.test(m) ? 0 : /^video\//.test(m) ? 1 : 2; };
+      files.sort(function (x, y) { return rank(x.mime) - rank(y.mime) || x.name.localeCompare(y.name); });
+      files = files.slice(0, 24);
+    } catch (e) { files = null; } // no access, or not a folder
+    out[id] = files;
+    try { cache.put('ff:' + id, JSON.stringify(files), files ? 21600 : 1800); } catch (e) { /* only a speed-up */ }
+  });
+  return { ok: true, folders: out };
+}
 /* Team playlist: anyone signed in suggests a trending song (any language or genre); likes use the Cheers tab ("mu:<id>"). */
 const MUSIC_HEAD = ['ID', 'At', 'Email', 'Name', 'Song', 'Artist', 'Language', 'Link'];
 const MUSIC_LANGS = ['Hindi', 'Punjabi', 'English', 'Tamil', 'Telugu', 'Bengali', 'Marathi', 'Haryanvi', 'Bhojpuri', 'Gujarati', 'Malayalam', 'Kannada', 'K-pop', 'Lo-fi', 'Instrumental', 'Other'];

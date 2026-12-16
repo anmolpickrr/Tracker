@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-16-creatives2', date: '2026-12-16', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives shows the creatives themselves',
+    what: 'Each card now shows the actual creatives inside its Drive folder as a small stack, with how many files there are.',
+    does: 'One click opens the creative large with every file in a strip below; ← → moves through the files and on to the next task, ↑ ↓ jumps task to task. Task details and Open file / Folder / Task / Copy link sit beside it.',
+    how: 'Sidebar → Creatives.'
+  },
+  {
     id: '2026-12-16-creatives', date: '2026-12-16', kind: 'new', who: 'page:tasks', go: 'creatives', title: 'Creatives: every creative in one place',
     what: 'A new Creatives page shows every submitted creative as a preview card with its brand, creative, type, designer and status.',
     does: 'Filter by status or type, search, then click a creative to see it large with its task details; use ← → to compare one after another, open the task, or copy the link to share.',
