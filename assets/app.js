@@ -2066,8 +2066,13 @@
     const main = cgEl('div', 'cg-main'), stage = cgEl('div', 'cg-stage'), cur = files[CG.f];
     if (cur && (cur.video || cur.doc)) { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; fr.allow = 'autoplay; fullscreen'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; stage.append(fr); }
     else if (cur) { const big = cgImg(cur.thumb.replace(/sz=w\d+/, 'sz=w1800'), 'cg-big'); big.loading = 'eager'; big.addEventListener('error', () => { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; stage.replaceChildren(fr); }); stage.append(cgImg(cur.thumb, 'cg-blur'), big); }
-    else if (L.kind === 'folder' && (CG.ff[L.id] === null || CG.off)) { const fr = document.createElement('iframe'); fr.src = L.prev; fr.title = 'Folder'; fr.className = 'cg-fold'; stage.append(fr); }
-    else { const em = cgEl('div', 'cg-empty'); em.append(cgEl('b', '', L.kind === 'folder' ? (L.id in CG.ff ? (CG.ff[L.id] ? 'This folder is empty' : 'The dashboard cannot open this folder') : 'Loading the folder…') : 'This link opens on ' + (L.host || 'its site'))); const go = cgEl('a', 'co-btn primary', (L.kind === 'folder' ? 'Open folder' : 'Open') + ' ↗'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; em.append(go); stage.append(em); }
+    else if (L.kind === 'folder' && !(Array.isArray(CG.ff[L.id]) && CG.ff[L.id].length === 0)) {
+      // the folder's creatives as Drive shows them, with your own Google access: no dead ends while the list loads or
+      // when the web app cannot read the folder
+      const sheet = cgEl('div', 'cg-sheet'), fr = document.createElement('iframe'); fr.src = L.prev; fr.title = 'Creatives in this folder'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; sheet.append(fr); stage.append(sheet);
+    }
+    else if (L.kind === 'link') { const card = cgEl('div', 'cg-ext'); card.append(cgEl('b', '', L.host), cgEl('small', '', 'Previews from ' + L.host + ' open on its own site.')); const go = cgEl('a', 'co-btn primary', 'Open on ' + L.host); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; card.append(go); stage.append(card); }
+    else { const em = cgEl('div', 'cg-empty'); em.append(cgEl('b', '', 'No creatives in this folder yet'), cgEl('small', '', 'Upload the creative to the folder, or paste a new creative link on the task.')); const go = cgEl('a', 'co-btn primary', 'Open folder in Drive'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; em.append(go); stage.append(em); }
     const prev = cgEl('button', 'cg-arr l'); prev.type = 'button'; prev.setAttribute('aria-label', 'Previous'); prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>'; prev.disabled = i === 0 && CG.f === 0; prev.addEventListener('click', () => cgStep(-1));
     const next = cgEl('button', 'cg-arr r'); next.type = 'button'; next.setAttribute('aria-label', 'Next'); next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'; next.disabled = i === CG.list.length - 1 && CG.f >= files.length - 1; next.addEventListener('click', () => cgStep(1));
     stage.append(prev, next);
@@ -2081,13 +2086,13 @@
     const dl = cgEl('dl', 'cg-dl');
     [['Task', r.id], ['Designer', r.designers || 'Unassigned'], ['Design ETA', r.eta ? CO.fmtDate(r.eta, true) : '—'], ['Requested', r.req ? CO.fmtDate(r.req, true) : '—'], ['Content owner', r.owner || '—']].concat(cur && cur.name ? [['File', cur.name]] : []).forEach(([k, v]) => { dl.append(cgEl('dt', '', k), cgEl('dd', '', v || '—')); });
     const acts = cgEl('div', 'cg-acts');
-    const op = cgEl('a', 'co-btn primary', cur && cur.url !== L.url ? 'Open file ↗' : 'Open ↗'); op.href = cur ? cur.url : L.url; op.target = '_blank'; op.rel = 'noopener noreferrer';
+    const op = cgEl('a', 'co-btn primary', cur && cur.url !== L.url ? 'Open this file in Drive' : L.kind === 'folder' ? 'Open folder in Drive' : 'Open creative'); op.href = cur ? cur.url : L.url; op.target = '_blank'; op.rel = 'noopener noreferrer';
     acts.append(op);
-    if (L.kind === 'folder') { const fo = cgEl('a', 'co-btn', 'Folder ↗'); fo.href = L.url; fo.target = '_blank'; fo.rel = 'noopener noreferrer'; acts.append(fo); }
-    const tk = cgEl('button', 'co-btn', 'Task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
+    if (L.kind === 'folder' && cur) { const fo = cgEl('a', 'co-btn', 'Open folder'); fo.href = L.url; fo.target = '_blank'; fo.rel = 'noopener noreferrer'; acts.append(fo); }
+    const tk = cgEl('button', 'co-btn', 'Open task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
     const cp = cgEl('button', 'co-btn', 'Copy link'); cp.type = 'button'; cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(L.url); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', L.url); } });
     acts.append(tk, cp);
-    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → files and next task · ↑ ↓ previous / next task · Esc closes'));
+    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → next creative · ↑ ↓ next task · Esc to close'));
     cgDlg.append(main, side);
     if (!cgDlg.open) cgDlg.showModal();
     if (!keepFocus) next.focus({ preventScroll: true });

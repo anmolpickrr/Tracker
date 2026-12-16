@@ -5442,3 +5442,12 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-th.has-fv .cg-ph { display: none; }
 .cg-fv { position: absolute; top: 0; left: 0; width: 250%; height: 250%; border: 0; transform: scale(.4); transform-origin: 0 0; pointer-events: none; background: #fff; }
 .cg-stage iframe.cg-fold { background: #fff; }
+/* the viewer's folder sheet: Drive's own file grid as a light sheet in the dark stage */
+.cg-sheet { position: absolute; inset: 20px 78px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .9); animation: cg-sheet-in .25s cubic-bezier(.2, .8, .2, 1); }
+.cg-sheet iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+@keyframes cg-sheet-in { from { opacity: 0; transform: translateY(8px) scale(.99); } to { opacity: 1; transform: none; } }
+.cg-ext, .cg-empty { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 34px 40px; border-radius: 18px; background: rgba(255, 255, 255, .05); color: #d6d3dc; max-width: 360px; }
+.cg-ext b, .cg-empty b { font-size: 17px; color: #fff; } .cg-ext small, .cg-empty small { color: #9a97a3; line-height: 1.45; }
+.cg-ext a.co-btn, .cg-empty a.co-btn { text-decoration: none; margin-top: 6px; }
+@media (max-width: 860px) { .cg-sheet { inset: 10px 50px; } }
+@media (prefers-reduced-motion: reduce) { .cg-sheet { animation: none; } }
