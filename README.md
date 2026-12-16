@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Creatives polish (17 Dec 2026):** cards without a file list show a brand-coloured tile with the brand's initials and what the creative is (Drive's folder page squeezed into a card looked blank), a tighter grid with even card heights, and a viewer that follows the light/dark theme instead of solid black.
+
 **Creatives viewer, no dead ends (16 Dec 2026, d):** a folder in the viewer always shows its creatives: the file list when the web app could read it, otherwise Drive's own grid of the folder (the viewer's own access) on a light sheet; only a folder known to be empty says so, with what to do. Other sites get an "Open on <site>" card. Plainer action labels.
 
 **Creatives fallback (16 Dec 2026, c):** when the web app's account cannot open a creative folder (`folderFiles` returns null, logged once as an Issue with Drive's message), the card and the viewer show Drive's own folder preview (`embeddedfolderview`), which loads with the viewer's sign-in, so thumbnails still show for anyone who can open the folder.

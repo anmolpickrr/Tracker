@@ -1997,11 +1997,15 @@
     const ph = cgEl('span', 'cg-ph'); ph.innerHTML = L.kind === 'folder' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
     ph.append(cgEl('small', '', L.kind === 'folder' ? (CG.ff[L.id] === null ? 'Folder (no access)' : CG.ff[L.id] ? 'Empty folder' : 'Loading…') : L.kind === 'link' ? L.host : 'Preview'));
     box.append(ph);
-    // the web app cannot read this folder (or is not updated yet): show Drive's own preview of the folder, which loads
-    // with the viewer's Google sign-in, so the creatives are still visible right here
-    if (L.kind === 'folder' && (CG.ff[L.id] === null || CG.off)) {
-      const fr = document.createElement('iframe'); fr.className = 'cg-fv'; fr.src = 'https://drive.google.com/embeddedfolderview?id=' + L.id + '#grid'; fr.loading = 'lazy'; fr.tabIndex = -1; fr.title = ''; fr.setAttribute('aria-hidden', 'true'); fr.referrerPolicy = 'strict-origin-when-cross-origin';
-      box.append(fr); box.classList.add('has-fv'); return box;
+    // no file list (the web app cannot read this folder, or it is still loading): a brand-coloured tile with the
+    // brand's initials and what the creative is, never an empty page
+    if (!files.length) {
+      const hue = [...String(r.brand)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+      box.style.setProperty('--cg-h', hue); box.classList.add('is-tile');
+      const ini = String(r.brand || '?').replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+      ph.replaceChildren(cgEl('b', 'cg-mono', ini), cgEl('small', '', (r.type || 'Creative') + (L.kind === 'folder' ? ' · Drive folder' : L.kind === 'link' ? ' · ' + L.host : '')));
+      if (CO.VIDEO.test(r.type || '')) box.append(cgEl('i', 'cg-play', '▶'));
+      return box;
     }
     const show = files.filter((f) => f.thumb).slice(0, 3);
     if (show.length) {

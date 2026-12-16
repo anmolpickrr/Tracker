@@ -5439,8 +5439,6 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 @media (max-width: 860px) { .cg-dlg[open] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } .cg-side { max-height: 40dvh; } .cg-big { max-width: calc(100% - 24px); } .cg-arr { width: 38px; height: 38px; } .cg-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .cg-it, .cg-sc, .cg-big { transition: none; } .cg-it:hover { transform: none; } .cg-it:hover .cg-stack .s0, .cg-it:hover .cg-stack .s1, .cg-it:hover .cg-stack .s2 { transform: none; } }
 /* a folder previewed by Drive itself (the viewer's own access): its file grid, scaled into the card */
-.cg-th.has-fv .cg-ph { display: none; }
-.cg-fv { position: absolute; top: 0; left: 0; width: 250%; height: 250%; border: 0; transform: scale(.4); transform-origin: 0 0; pointer-events: none; background: #fff; }
 .cg-stage iframe.cg-fold { background: #fff; }
 /* the viewer's folder sheet: Drive's own file grid as a light sheet in the dark stage */
 .cg-sheet { position: absolute; inset: 20px 78px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 30px 70px -30px rgba(0, 0, 0, .9); animation: cg-sheet-in .25s cubic-bezier(.2, .8, .2, 1); }
@@ -5451,3 +5449,35 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-ext a.co-btn, .cg-empty a.co-btn { text-decoration: none; margin-top: 6px; }
 @media (max-width: 860px) { .cg-sheet { inset: 10px 50px; } }
 @media (prefers-reduced-motion: reduce) { .cg-sheet { animation: none; } }
+/* ===== Creatives polish (Dec 2026): tighter grid, even cards, theme-aware viewer ===== */
+.cg-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.cg-it { border-radius: 16px; background: var(--panel); }
+.cg-th { aspect-ratio: 4 / 3.4; margin: 8px 8px 0; border-radius: 11px; }
+.cg-m { padding: 10px 12px 12px; gap: 3px; }
+.cg-t { min-height: 2.7em; font-size: 13px; }
+.cg-f { margin-top: 4px; }
+.cg-f .co-chip, .cg-f .chip { font-size: 11.5px; }
+/* the tile shown when there is no file list: brand colour, monogram, what it is */
+.cg-th.is-tile { background: linear-gradient(150deg, hsl(var(--cg-h) 70% 72% / .55), hsl(calc(var(--cg-h) + 40) 70% 60% / .25)), var(--sunken, #eee); }
+.cg-th.is-tile .cg-ph { color: var(--fg); gap: 6px; }
+.cg-mono { font: 700 34px/1 var(--font-display, inherit); letter-spacing: .02em; opacity: .85; }
+.cg-th.is-tile small { font-size: 12px; color: var(--fg-2, var(--muted)); }
+.cg-th.is-tile .cg-play { right: 10px; bottom: 10px; }
+/* the viewer follows the theme instead of solid black */
+.cg-dlg { background: var(--panel); color: var(--fg); border: 1px solid var(--line); }
+.cg-stage { background: color-mix(in srgb, var(--fg) 5%, var(--bg)); }
+.cg-side { background: var(--panel); border-left: 1px solid var(--line); }
+.cg-side-h { color: var(--muted); }
+.cg-x { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg); } .cg-x:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.cg-h span { color: var(--fg-2, var(--fg)); }
+.cg-tag { background: color-mix(in srgb, var(--fg) 8%, transparent); color: var(--fg-2, var(--fg)); }
+.cg-dl dt { color: var(--muted); }
+.cg-side .co-btn:not(.primary) { background: color-mix(in srgb, var(--fg) 7%, transparent); color: var(--fg); }
+.cg-hint { color: var(--muted) !important; }
+.cg-arr { background: var(--panel); color: var(--fg); box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .4); border: 1px solid var(--line); } .cg-arr:hover { background: var(--panel); transform: scale(1.06); }
+.cg-strip { border-top: 1px solid var(--line); background: var(--panel); }
+.cg-st { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.cg-sheet { inset: 24px 84px; max-width: 920px; margin: 0 auto; box-shadow: 0 20px 50px -28px rgba(0, 0, 0, .45); border: 1px solid var(--line); }
+.cg-ext, .cg-empty { background: var(--panel); color: var(--fg-2, var(--fg)); border: 1px solid var(--line); }
+.cg-ext b, .cg-empty b { color: var(--fg); } .cg-ext small, .cg-empty small { color: var(--muted); }
+.cg-dlg::backdrop { background: rgba(10, 10, 14, .5); }
