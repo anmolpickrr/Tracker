@@ -1997,6 +1997,12 @@
     const ph = cgEl('span', 'cg-ph'); ph.innerHTML = L.kind === 'folder' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
     ph.append(cgEl('small', '', L.kind === 'folder' ? (CG.ff[L.id] === null ? 'Folder (no access)' : CG.ff[L.id] ? 'Empty folder' : 'Loading…') : L.kind === 'link' ? L.host : 'Preview'));
     box.append(ph);
+    // the web app cannot read this folder (or is not updated yet): show Drive's own preview of the folder, which loads
+    // with the viewer's Google sign-in, so the creatives are still visible right here
+    if (L.kind === 'folder' && (CG.ff[L.id] === null || CG.off)) {
+      const fr = document.createElement('iframe'); fr.className = 'cg-fv'; fr.src = 'https://drive.google.com/embeddedfolderview?id=' + L.id + '#grid'; fr.loading = 'lazy'; fr.tabIndex = -1; fr.title = ''; fr.setAttribute('aria-hidden', 'true'); fr.referrerPolicy = 'strict-origin-when-cross-origin';
+      box.append(fr); box.classList.add('has-fv'); return box;
+    }
     const show = files.filter((f) => f.thumb).slice(0, 3);
     if (show.length) {
       const st = cgEl('div', 'cg-stack n' + show.length);
@@ -2060,6 +2066,7 @@
     const main = cgEl('div', 'cg-main'), stage = cgEl('div', 'cg-stage'), cur = files[CG.f];
     if (cur && (cur.video || cur.doc)) { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; fr.allow = 'autoplay; fullscreen'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; stage.append(fr); }
     else if (cur) { const big = cgImg(cur.thumb.replace(/sz=w\d+/, 'sz=w1800'), 'cg-big'); big.loading = 'eager'; big.addEventListener('error', () => { const fr = document.createElement('iframe'); fr.src = cur.prev; fr.title = 'Preview'; stage.replaceChildren(fr); }); stage.append(cgImg(cur.thumb, 'cg-blur'), big); }
+    else if (L.kind === 'folder' && (CG.ff[L.id] === null || CG.off)) { const fr = document.createElement('iframe'); fr.src = L.prev; fr.title = 'Folder'; fr.className = 'cg-fold'; stage.append(fr); }
     else { const em = cgEl('div', 'cg-empty'); em.append(cgEl('b', '', L.kind === 'folder' ? (L.id in CG.ff ? (CG.ff[L.id] ? 'This folder is empty' : 'The dashboard cannot open this folder') : 'Loading the folder…') : 'This link opens on ' + (L.host || 'its site'))); const go = cgEl('a', 'co-btn primary', (L.kind === 'folder' ? 'Open folder' : 'Open') + ' ↗'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; em.append(go); stage.append(em); }
     const prev = cgEl('button', 'cg-arr l'); prev.type = 'button'; prev.setAttribute('aria-label', 'Previous'); prev.innerHTML = '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>'; prev.disabled = i === 0 && CG.f === 0; prev.addEventListener('click', () => cgStep(-1));
     const next = cgEl('button', 'cg-arr r'); next.type = 'button'; next.setAttribute('aria-label', 'Next'); next.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>'; next.disabled = i === CG.list.length - 1 && CG.f >= files.length - 1; next.addEventListener('click', () => cgStep(1));

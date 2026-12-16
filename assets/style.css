@@ -5438,3 +5438,7 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-hint { margin-top: auto; color: #8a8794 !important; font-size: 12px; }
 @media (max-width: 860px) { .cg-dlg[open] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } .cg-side { max-height: 40dvh; } .cg-big { max-width: calc(100% - 24px); } .cg-arr { width: 38px; height: 38px; } .cg-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .cg-it, .cg-sc, .cg-big { transition: none; } .cg-it:hover { transform: none; } .cg-it:hover .cg-stack .s0, .cg-it:hover .cg-stack .s1, .cg-it:hover .cg-stack .s2 { transform: none; } }
+/* a folder previewed by Drive itself (the viewer's own access): its file grid, scaled into the card */
+.cg-th.has-fv .cg-ph { display: none; }
+.cg-fv { position: absolute; top: 0; left: 0; width: 250%; height: 250%; border: 0; transform: scale(.4); transform-origin: 0 0; pointer-events: none; background: #fff; }
+.cg-stage iframe.cg-fold { background: #fff; }

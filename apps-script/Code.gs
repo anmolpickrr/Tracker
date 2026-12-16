@@ -3450,7 +3450,7 @@ function folderFiles_(b) {
       const rank = function (m) { return /^image\//.test(m) ? 0 : /^video\//.test(m) ? 1 : 2; };
       files.sort(function (x, y) { return rank(x.mime) - rank(y.mime) || x.name.localeCompare(y.name); });
       files = files.slice(0, 24);
-    } catch (e) { files = null; } // no access, or not a folder
+    } catch (e) { files = null; try { console.log('folderFiles ' + id + ': ' + e); if (!CacheService.getScriptCache().get('ff-err')) { CacheService.getScriptCache().put('ff-err', '1', 21600); issueLog_('Creatives', 'Creative folders cannot be read by the web app', 'The web app\'s Google account cannot open creative-link folders (Drive says: ' + String(e && e.message || e).slice(0, 200) + '). The Creatives page then shows each folder\'s preview with the viewer\'s own Google sign-in instead. To let the web app read them, share the creatives Drive folder with the account the web app runs as (Viewer is enough).', 'web app', { key: 'creatives|folder-access' }); } } catch (e2) { /* only a note */ } } // no access, or not a folder
     out[id] = files;
     try { cache.put('ff:' + id, JSON.stringify(files), files ? 21600 : 1800); } catch (e) { /* only a speed-up */ }
   });
