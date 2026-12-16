@@ -11,7 +11,7 @@
   const P = Object.assign({}, DEFAULTS);
   try { Object.assign(P, JSON.parse(LS.get('co.view', '{}'))); } catch (e) { /* ignore */ }
   let TASK_SAVE = null; // set by the task editor; also used by the assistant
-  const TABS = ['mine', 'today', 'studio', 'standup', 'tasks', 'notes', 'whatsnew', 'team', 'reports', 'brands', 'health', 'issues', 'access'];
+  const TABS = ['mine', 'today', 'studio', 'standup', 'tasks', 'creatives', 'notes', 'whatsnew', 'team', 'reports', 'brands', 'health', 'issues', 'access'];
   /* The page filters (Sheet, Designer, Brand, Type) each section uses. A filter a section does not use is hidden there and
      never applied (My work is always the signed-in person's own work, so a Designer filter left on elsewhere cannot empty it). */
   const FKEYS = ['src', 'designer', 'brand', 'type'];
@@ -31,7 +31,7 @@
   // Access management, the activity log and live team activity: the owner and everyone with the Admin role.
   const isAdmin = () => isOwner() || !!(A.user && A.user.role === 'Admin');
   const perm = (k) => A.mode === 'key' || !!(A.user && (A.user.owner || (A.user.perms ? !!A.user.perms[k] : (k === 'edit' ? RANK[A.user.role] >= 2 : k === 'export' || k === 'fasty' ? true : RANK[A.user.role] >= 3))));
-  const pageOk = (t) => { if (t === 'whatsnew') return true; /* What's new is for everyone, whatever their role */ if (t === 'studio') return false; /* the Studio page is retired (Nov 2026): the Hall of Fame lives beside the clock */ if (A.mode !== 'auth' || !A.user) return t !== 'notes' && t !== 'mine' && t !== 'access' && t !== 'issues'; if (t === 'access') return isAdmin(); if (t === 'issues' && isAdmin()) return true; if (A.user.owner) return true; const pg = A.user.perms && A.user.perms.pages; return pg ? pg.includes(t) : (t !== 'health' || RANK[A.user.role] >= 3); };
+  const pageOk = (t) => { if (t === 'whatsnew') return true; if (t === 'creatives') t = 'tasks'; /* Creatives shows the same tasks as Tasks: same access */ /* What's new is for everyone, whatever their role */ if (t === 'studio') return false; /* the Studio page is retired (Nov 2026): the Hall of Fame lives beside the clock */ if (A.mode !== 'auth' || !A.user) return t !== 'notes' && t !== 'mine' && t !== 'access' && t !== 'issues'; if (t === 'access') return isAdmin(); if (t === 'issues' && isAdmin()) return true; if (A.user.owner) return true; const pg = A.user.perms && A.user.perms.pages; return pg ? pg.includes(t) : (t !== 'health' || RANK[A.user.role] >= 3); };
   if (TABS.includes(location.hash.slice(1))) P.tab = location.hash.slice(1);
   else if (window.CO_PAGE && TABS.includes(window.CO_PAGE)) P.tab = window.CO_PAGE; // opened in a new tab from the Apps Script address (?page=notes)
 
@@ -911,6 +911,7 @@
     studio: ['Studio', 'The team\'s Hall of Fame: awards, last week\'s stars, everyone\'s characters and fresh work.'],
     whatsnew: ['What\'s new', 'Every update to the dashboard: what changed, what it does and how to use it.'],
     notes: ['Notes', 'Quick notes for the team: tag people with @ to share, assign them and set reminders.'],
+    creatives: ['Creatives', 'Every creative in one place: preview, compare and share, with its task details.'],
     standup: ['Daily stand-up', 'One card per active designer: what is late, due today, in progress and up next.'],
     tasks: ['Tasks', 'Every task from both sheets. Click a row to open or edit it.'],
     team: ['Team', 'Workload, output and who is on the team.'],
@@ -1951,6 +1952,99 @@
     });
     el.append(tbl);
   });
+
+  /* ================= Creatives (Dec 2026) =================
+     Every task's creative link in one gallery: a preview (Google Drive files and folders, Docs/Slides, YouTube), the
+     task's brand, creative, type, designer and status, filters and search, and a large preview with previous / next to
+     review and compare without opening each task. Follows the filters at the top, like every page. */
+  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1 };
+  const cgLink = (u) => {
+    u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) return null;
+    let m;
+    if ((m = u.match(/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]{10,})/))) return { kind: 'folder', id: m[1], url: u, prev: 'https://drive.google.com/embeddedfolderview?id=' + m[1] + '#grid' };
+    if ((m = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{10,})/))) return { kind: 'file', id: m[1], url: u, thumb: 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w640', prev: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
+    if ((m = u.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([\w-]{10,})/))) return { kind: m[1] === 'presentation' ? 'slides' : 'doc', id: m[2], url: u, thumb: 'https://drive.google.com/thumbnail?id=' + m[2] + '&sz=w640', prev: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview' };
+    if ((m = u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/))) return { kind: 'video', id: m[1], url: u, thumb: 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg', prev: 'https://www.youtube-nocookie.com/embed/' + m[1] };
+    const host = (() => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'link'; } })();
+    return { kind: 'link', url: u, host };
+  };
+  const cgEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  const CG_ST = [['', 'All'], ['review', 'Under review'], ['shared', 'With client'], ['done', 'Delivered'], ['open', 'In progress']];
+  const cgStOk = (r, st) => !st || (st === 'review' ? r.review : st === 'shared' ? r.shared : st === 'done' ? r.done : st === 'open' ? r.open : true);
+  const cgThumb = (r, L, big) => {
+    const box = cgEl('div', 'cg-th k-' + L.kind + (CO.VIDEO.test(r.type || '') ? ' is-video' : ''));
+    const ic = cgEl('span', 'cg-th-ic'); ic.innerHTML = L.kind === 'folder' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' : CO.VIDEO.test(r.type || '') ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>';
+    box.append(ic, cgEl('span', 'cg-th-t', L.kind === 'folder' ? 'Drive folder' : L.kind === 'link' ? L.host : r.type || 'Creative'));
+    if (L.thumb) { const im = new Image(); im.alt = ''; im.loading = big ? 'eager' : 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer'; im.onload = () => box.classList.add('has-img'); im.onerror = () => im.remove(); im.src = L.thumb; box.append(im); }
+    return box;
+  };
+  dash.draw('creatives', (el) => {
+    if (CO.notReady(el, 'box')) return;
+    el.replaceChildren();
+    const all = (CO.rows() || []).filter((r) => !r.private && cgLink(r.link)).sort((a, b) => (b.eta || b.req || '').localeCompare(a.eta || a.req || '') || String(b.id).localeCompare(String(a.id)));
+    const hd = cgEl('div', 'na-head'), l = cgEl('div'), h2 = cgEl('h2', 'co-h2', 'Creatives'); h2.append(cgEl('span', 'na-count', CO.num(all.length)));
+    l.append(h2, cgEl('p', 'co-note', 'Every submitted creative with its task. Click one to preview it large, then use ← → to compare.')); hd.append(l); el.append(hd);
+    // toolbar: status, type, search, sort
+    const tb = cgEl('div', 'cg-tb'), seg = cgEl('div', 'wc-segs'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Status');
+    CG_ST.forEach(([k, lab]) => { const n = all.filter((r) => cgStOk(r, k)).length; if (k && !n) return; const b = cgEl('button', 'wc-sg' + (CG.st === k ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(CG.st === k)); b.append(cgEl('span', '', lab), cgEl('small', '', CO.num(n))); b.addEventListener('click', () => { CG.st = k; CG.show = 48; dash.draw('creatives'); }); seg.append(b); });
+    const types = [...new Set(all.map((r) => r.type).filter(Boolean))].sort();
+    const ty = cgEl('select', 'co-select cg-type'); ty.setAttribute('aria-label', 'Creative type'); ty.append(new Option('All types', '')); types.forEach((t) => ty.append(new Option(t, t))); ty.value = CG.type; ty.addEventListener('change', () => { CG.type = ty.value; CG.show = 48; dash.draw('creatives'); });
+    const q = cgEl('input', 'co-input co-search cg-q'); q.type = 'search'; q.placeholder = 'Search brand, creative, ID or designer'; q.setAttribute('aria-label', 'Search creatives'); q.value = CG.q;
+    q.addEventListener('input', () => { CG.q = q.value; CG.show = 48; clearTimeout(CG.qt); CG.qt = setTimeout(() => { dash.draw('creatives'); const a = document.querySelector('.cg-q'); if (a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); } }, 200); });
+    const so = cgEl('select', 'co-select cg-sort'); so.setAttribute('aria-label', 'Sort'); [['new', 'Newest first'], ['old', 'Oldest first'], ['brand', 'Brand A–Z']].forEach(([v, x]) => so.append(new Option(x, v))); so.value = CG.sort; so.addEventListener('change', () => { CG.sort = so.value; dash.draw('creatives'); });
+    tb.append(seg, ty, q, so); el.append(tb);
+    const fq = CG.q.trim().toLowerCase();
+    let list = all.filter((r) => cgStOk(r, CG.st) && (!CG.type || r.type === CG.type) && (!fq || [r.brand, r.id, CO.topicText(r), r.type, r.designers].join(' ').toLowerCase().includes(fq)));
+    if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((a, b) => a.brand.localeCompare(b.brand) || (b.eta || '').localeCompare(a.eta || ''));
+    CG.list = list;
+    if (!list.length) { el.append(cgEl('p', 'wc-empty', all.length ? 'No creative matches. Try another filter or clear the search.' : 'No creative links in the sheets yet for these filters.')); return; }
+    const grid = cgEl('div', 'cg-grid');
+    list.slice(0, CG.show).forEach((r, i) => {
+      const L = cgLink(r.link), c = cgEl('button', 'cg-it'); c.type = 'button'; c.dataset.uid = r.uid; c.setAttribute('aria-label', 'Preview ' + r.brand + ' · ' + CO.topicText(r));
+      const meta = cgEl('div', 'cg-m'); const t1 = cgEl('div', 'cg-t'); t1.append(cgEl('b', '', r.brand), ' · ' + (CO.topicText(r) || '—'));
+      const t2 = cgEl('div', 'cg-s', [r.id, r.type, r.designers || 'Unassigned'].filter(Boolean).join(' · '));
+      const t3 = cgEl('div', 'cg-f'); t3.append(CO.chip(r), cgEl('span', 'cg-d', r.eta ? CO.fmtDate(r.eta) : ''));
+      meta.append(t1, t2, t3); c.append(cgThumb(r, L), meta);
+      c.addEventListener('click', () => cgOpen(i)); grid.append(c);
+    });
+    el.append(grid);
+    if (list.length > CG.show) { const more = cgEl('button', 'co-btn cg-more', 'Show ' + Math.min(48, list.length - CG.show) + ' more (' + CO.num(list.length - CG.show) + ' left)'); more.type = 'button'; more.addEventListener('click', () => { CG.show += 48; dash.draw('creatives'); }); el.append(more); }
+  });
+  // the large preview: the creative, its task, and previous / next through the filtered list
+  let cgDlg = null;
+  function cgOpen(i) {
+    if (!cgDlg) {
+      cgDlg = document.createElement('dialog'); cgDlg.className = 'cg-dlg'; cgDlg.setAttribute('aria-label', 'Creative preview'); document.body.append(cgDlg);
+      cgDlg.addEventListener('click', (e) => { if (e.target === cgDlg) cgDlg.close(); });
+      cgDlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); cgOpen(Math.min(CG.list.length - 1, CG.i + 1)); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cgOpen(Math.max(0, CG.i - 1)); } });
+      cgDlg.addEventListener('close', () => { cgDlg.replaceChildren(); });
+    }
+    const r = CG.list[i]; if (!r) return; CG.i = i;
+    const L = cgLink(r.link); cgDlg.replaceChildren();
+    const stage = cgEl('div', 'cg-stage');
+    if (L.prev) { const f = document.createElement('iframe'); f.src = L.prev; f.title = 'Preview: ' + r.brand + ' ' + CO.topicText(r); f.allow = 'autoplay; fullscreen'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin'; stage.append(f); }
+    else { const t = cgThumb(r, L, true); const go = cgEl('a', 'co-btn primary cg-stage-go', 'Open on ' + (L.host || 'the site') + ' ↗'); go.href = L.url; go.target = '_blank'; go.rel = 'noopener noreferrer'; t.append(cgEl('small', 'cg-stage-n', 'This link cannot be previewed inside the dashboard.'), go); stage.append(t); }
+    const side = cgEl('aside', 'cg-side');
+    const top = cgEl('div', 'cg-side-h'); top.append(cgEl('small', '', (i + 1) + ' of ' + CG.list.length));
+    const x = cgEl('button', 'co-btn sm cg-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.addEventListener('click', () => cgDlg.close()); top.append(x);
+    const ttl = cgEl('h2', 'cg-h'); ttl.append(cgEl('b', '', r.brand)); ttl.append(cgEl('span', '', CO.topicText(r) || '—'));
+    const dl = cgEl('dl', 'cg-dl');
+    [['Task', r.id], ['Type', r.type + ((r.qty || 1) > 1 ? ' ×' + r.qty : '')], ['Designer', r.designers || 'Unassigned'], ['Status', null], ['Design ETA', r.eta ? CO.fmtDate(r.eta, true) : '—'], ['Requested', r.req ? CO.fmtDate(r.req, true) : '—'], ['Sheet', CO.cls(r)], ['Content owner', r.owner || '—']].forEach(([k, v]) => { dl.append(cgEl('dt', '', k)); const dd = cgEl('dd'); if (k === 'Status') dd.append(CO.chip(r)); else dd.textContent = v || '—'; dl.append(dd); });
+    const acts = cgEl('div', 'cg-acts');
+    const op = cgEl('a', 'co-btn primary', L.kind === 'folder' ? 'Open folder ↗' : 'Open creative ↗'); op.href = L.url; op.target = '_blank'; op.rel = 'noopener noreferrer';
+    const tk = cgEl('button', 'co-btn', 'Open task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
+    const cp = cgEl('button', 'co-btn', 'Copy link'); cp.type = 'button'; cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(L.url); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', L.url); } });
+    acts.append(op, tk, cp);
+    if (r.file && /^https?:/i.test(r.file)) { const of = cgEl('a', 'co-btn', 'Open file ↗'); of.href = r.file; of.target = '_blank'; of.rel = 'noopener noreferrer'; acts.append(of); }
+    const nav = cgEl('div', 'cg-nav');
+    const pv = cgEl('button', 'co-btn', '← Previous'); pv.type = 'button'; pv.disabled = i <= 0; pv.addEventListener('click', () => cgOpen(i - 1));
+    const nx = cgEl('button', 'co-btn', 'Next →'); nx.type = 'button'; nx.disabled = i >= CG.list.length - 1; nx.addEventListener('click', () => cgOpen(i + 1));
+    nav.append(pv, nx);
+    side.append(top, ttl, dl, acts, nav, cgEl('p', 'co-note cg-hint', L.kind === 'folder' ? 'A Drive folder: its files show on the left; open one to see it full size.' : 'Use ← and → on your keyboard to move through the creatives.'));
+    cgDlg.append(stage, side);
+    if (!cgDlg.open) cgDlg.showModal();
+    (nx.disabled ? pv : nx).focus({ preventScroll: true });
+  }
 
   /* Reports: turnaround, from the request date to the Design ETA (the delivery date) of work completed in the period. */
   dash.draw('r-ontime', (el) => {
@@ -4657,7 +4751,7 @@
   const REMIND_AT = { morning: 600, evening: 1080, label: { morning: '10:00', evening: '18:00' } };
   /* Presence: who is online (admins only see the list; everyone is told it is visible). */
   const PRS = { on: true, list: [] };
-  const PAGE_NAME = { mine: 'My work', today: 'Overview', standup: 'Stand-up', tasks: 'Tasks', notes: 'Notes', team: 'Team', reports: 'Reports', brands: 'Brands', studio: 'Studio', health: 'Data health', access: 'Access' };
+  const PAGE_NAME = { mine: 'My work', today: 'Overview', standup: 'Stand-up', tasks: 'Tasks', creatives: 'Creatives', notes: 'Notes', team: 'Team', reports: 'Reports', brands: 'Brands', studio: 'Studio', health: 'Data health', access: 'Access' };
   const agoText = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : CO.istDateTime(iso); };
   dash.draw('presence-mini', (el) => {
     el.replaceChildren(); if (!isAdmin() || A.mode !== 'auth' || !PRS.on) return;

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-16-creatives', date: '2026-12-16', kind: 'new', who: 'page:tasks', go: 'creatives', title: 'Creatives: every creative in one place',
+    what: 'A new Creatives page shows every submitted creative as a preview card with its brand, creative, type, designer and status.',
+    does: 'Filter by status or type, search, then click a creative to see it large with its task details; use ← → to compare one after another, open the task, or copy the link to share.',
+    how: 'Sidebar → Creatives.'
+  },
+  {
     id: '2026-12-15-content', date: '2026-12-15', kind: 'fixed', who: 'all', title: 'Content tasks no longer disappear',
     what: 'A writer\'s content tasks stay in My work and Stand-up whatever their content status: content with the client or on hold is listed under its own heading instead of vanishing.',
     does: 'Every spelling of a content status (In progress, Changes requested, Pending…) is recognised, and your own list is not narrowed by the filters at the top.',
