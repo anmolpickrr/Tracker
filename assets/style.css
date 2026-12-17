@@ -5831,3 +5831,4 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .hof2-now { border-radius: var(--radius-md); }
 @media (max-width: 520px) { .hof2-hero { grid-template-columns: 96px minmax(0, 1fr); } }
 .hof2 .hof2-wrap, .hof2 .hof2-track, .hof2 .hof2-card { margin-top: 0; padding-top: 0; } .hof2-faces { margin-bottom: -4px; }
+.pm-mini.slim { cursor: default; }

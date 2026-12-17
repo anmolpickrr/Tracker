@@ -31,7 +31,7 @@ const ROLES = { Viewer: 1, Editor: 2, Admin: 3 };
 const PAGE_KEYS = ['mine', 'today', 'standup', 'tasks', 'notes', 'team', 'reports', 'brands', 'studio', 'health', 'issues'];
 const OWNER_ONLY = { settings: 1, saveSettings: 1, domainRuleSave: 1 };
 // The owner and everyone with the Admin role manage access and see the activity log and live team activity.
-const ADMIN_ONLY = { users: 1, setAccess: 1, audit: 1, presence: 1 };
+const ADMIN_ONLY = { users: 1, setAccess: 1, audit: 1 };
 function isAdminUser_(u) { return !!u && (u.owner || isOwner_(u.email) || u.role === 'Admin'); }
 function defaultPerms_(role) {
   // View only sees only their own work by default; Can edit and Admin see everyone's work (Creative Head, Nov 2026:
@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -430,7 +430,11 @@ function doPost(e) {
     // Reads
     if (body.action === 'me') return json_({ ok: true, user: publicUser_(user) });
     if (body.action === 'beat') { if (settings_().presence) presenceBeat_(user, body.at); return json_({ ok: true }); }
-    if (body.action === 'presence') return json_({ ok: true, now: Date.now(), presence: settings_().presence ? presenceList_() : [], on: !!settings_().presence });
+    if (body.action === 'presence') { // Admins see the full live activity; everyone else only who is online (name and photo), nothing they are doing
+      const on = !!settings_().presence, all = on ? presenceList_() : [];
+      const list = isAdminUser_(user) ? all : all.filter(function (p) { return p.online && !p.away; }).map(function (p) { return { name: p.name, photo: p.photo, online: true, me: p.email === user.email }; });
+      return json_({ ok: true, now: Date.now(), presence: list, on: on, slim: !isAdminUser_(user) });
+    }
     if (body.action === 'ver') {
       const set = settings_();
       const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, presenceOn: set.presence, assist: assistStatus_() };

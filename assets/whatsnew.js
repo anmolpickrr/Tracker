@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-online', date: '2026-12-18', kind: 'new', who: 'all', title: 'See who\'s online',
+    what: 'Everyone now sees the "online" pill with the teammates who are on the dashboard right now.',
+    does: 'It shows only names and faces. What people are doing stays visible to Admins only.',
+    how: 'Look at the top bar. Hover the pill to see the names.'
+  },
+  {
     id: '2026-12-18-hofcompact', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A compact Hall of Fame',
     what: 'The Hall of Fame pop-up is about a third smaller and uses the dashboard\'s own style: outlined cards, pill-shaped tabs and round outlined icons.',
     does: 'It looks like the rest of the dashboard and takes up less of the screen.',

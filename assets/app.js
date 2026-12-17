@@ -4978,13 +4978,14 @@
   const PAGE_NAME = { mine: 'My work', today: 'Overview', standup: 'Stand-up', tasks: 'Tasks', creatives: 'Creatives', notes: 'Notes', team: 'Team', reports: 'Reports', brands: 'Brands', studio: 'Studio', health: 'Data health', access: 'Access' };
   const agoText = (iso) => { if (!iso) return 'never'; const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : CO.istDateTime(iso); };
   dash.draw('presence-mini', (el) => {
-    el.replaceChildren(); if (!isAdmin() || A.mode !== 'auth' || !PRS.on) return;
-    const on = PRS.list.filter((p) => p.online && (!A.user || p.email !== A.user.email));
+    el.replaceChildren(); if (A.mode !== 'auth' || !PRS.on) return;
+    const on = PRS.list.filter((p) => p.online && !p.me && (!A.user || p.email !== A.user.email));
     if (!on.length) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pm-mini'; b.title = on.map((p) => p.name + ' · ' + (p.doing || PAGE_NAME[p.page] || 'dashboard')).join('\n');
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pm-mini'; b.title = isAdmin() ? on.map((p) => p.name + ' · ' + (p.doing || PAGE_NAME[p.page] || 'dashboard')).join('\n') : 'Online now:\n' + on.map((p) => p.name).join('\n');
     on.slice(0, 4).forEach((p) => { const a = CO.av(p.name); a.classList.add('live'); b.append(a); });
     const n = document.createElement('span'); n.textContent = on.length + ' online'; b.append(n);
-    b.addEventListener('click', () => { dash.setParams({ tab: 'today' }); setTimeout(() => { const c = document.querySelector('.la-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }); el.append(b);
+    if (!isAdmin()) b.classList.add('slim'); // everyone else: who is online, never what they are doing
+    if (isAdmin()) b.addEventListener('click', () => { dash.setParams({ tab: 'today' }); setTimeout(() => { const c = document.querySelector('.la-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }); el.append(b);
   });
   dash.draw('presence', (el) => {
     el.replaceChildren();
@@ -5050,12 +5051,12 @@
   setInterval(sendBeat, 15 * 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { LIVE.since = LIVE.since || Date.now(); sendBeat(); } });
   async function pollPresence() {
-    if (A.mode !== 'auth' || !isAdmin() || document.visibilityState !== 'visible') return;
+    if (A.mode !== 'auth' || document.visibilityState !== 'visible') return;
     try { const b = await callApi({ action: 'presence' }, true); if (b.ok) { PRS.on = b.on !== false; PRS.list = b.presence || []; PRS.at = Date.now(); PRS.skew = b.now ? Date.now() - b.now : 0; dash.draw('presence'); dash.draw('presence-mini'); dash.draw('live-activity'); } } catch (e) { /* next time */ }
   }
   // Faster while the live card is on screen (Overview or Access), slower otherwise (just the "online" pill).
   let presTick = 0;
-  setInterval(() => { presTick++; const fast = ['today', 'access'].includes(curTab()); if (fast || presTick % 3 === 0) pollPresence(); }, 5 * 1000);
+  setInterval(() => { presTick++; const fast = isAdmin() && ['today', 'access'].includes(curTab()); if (fast || presTick % (isAdmin() ? 3 : 6) === 0) pollPresence(); }, 5 * 1000);
   // A colour per person, from the brand palette, so they are recognisable at a glance.
   const HUES = ['#6037d7', '#b83d12', '#24707e', '#5c6a00', '#c2410c', '#5a4abd', '#0b7566', '#b8357a']; // deep enough for white initials (4.5:1)
   const hueOf = (email) => { let h = 0; for (const c of String(email)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return HUES[h % HUES.length]; };
