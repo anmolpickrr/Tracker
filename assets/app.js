@@ -2204,10 +2204,10 @@
     if (CG.brief && B) {
       pane = cgEl('section', 'cg-brief'); pane.setAttribute('aria-label', 'Creative brief');
       const ph = cgEl('div', 'cg-brief-h'); ph.append(cgEl('b', '', 'Brief'));
-      if (B.url) { const o = cgEl('a', 'cg-brief-o', 'Open in new tab ↗'); o.href = B.url; o.target = '_blank'; o.rel = 'noopener noreferrer'; ph.append(o); }
+      if (B.url) { const o = cgEl('a', 'cg-brief-o', 'Open in new tab ↗'); o.href = B.url + (B.embed && A.user && A.user.email ? (B.url.includes('?') ? '&' : '?') + 'authuser=' + encodeURIComponent(A.user.email) : ''); o.target = '_blank'; o.rel = 'noopener noreferrer'; ph.append(o); }
       const bx = cgEl('button', 'cg-x'); bx.type = 'button'; bx.setAttribute('aria-label', 'Close brief'); bx.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; bx.addEventListener('click', () => { CG.brief = false; cgShow(i, CG.f, true); const n = cgDlg.querySelector('.cg-bb'); if (n) n.focus({ preventScroll: true }); }); ph.append(bx);
       pane.append(ph);
-      if (B.embed) { const fr = document.createElement('iframe'); fr.src = B.embed; fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; const ld = cgEl('div', 'cg-brief-ld', 'Loading brief…'); fr.addEventListener('load', () => ld.remove()); pane.append(ld, fr); }
+      if (B.embed) { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); /* the dashboard's own Google account, not the browser's first one */ fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; const ld = cgEl('div', 'cg-brief-ld', 'Loading brief…'); fr.addEventListener('load', () => ld.remove()); pane.append(ld, fr); }
       else if (B.text) pane.append(cgEl('div', 'cg-brief-tx', B.text));
       else { const ex = cgEl('div', 'cg-brief-tx'); ex.append(cgEl('p', '', 'This brief is on a site that cannot be shown here.')); const o = cgEl('a', 'co-btn primary', 'Open brief'); o.href = B.url; o.target = '_blank'; o.rel = 'noopener noreferrer'; ex.append(o); pane.append(ex); }
     }

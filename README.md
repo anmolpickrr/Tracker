@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Brief account (18 Dec 2026, i):** the brief embed and its Open in new tab link add `authuser=<signed-in dashboard email>`, so Google uses that account instead of the browser's first signed-in one (which showed "request access").
+
 **Brief beside the creative (18 Dec 2026, h):** the Creatives viewer has Open brief doc (key B), reading the task's Creative Brief column (`cgBrief`). Google Docs / Sheets / Slides and Drive file links embed as `/preview` in a panel between the creative and the details; plain text shows as text; other sites get an Open brief button. The panel stays open while moving between tasks (`CG.brief`); tasks without a brief show "No brief linked". Below 1100px the details column steps aside for the brief.
 
 **Faster bulk status (18 Dec 2026, g):** Update N closes Select at once (each `TASK_SAVE` is optimistic, so cards change immediately) and sends the saves 4 at a time in the background instead of one by one; one toast reports the result, failures go to Issues as before.

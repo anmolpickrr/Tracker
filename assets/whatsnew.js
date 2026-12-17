@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-briefacct', date: '2026-12-18', kind: 'fixed', who: 'page:tasks', go: 'creatives', title: 'Briefs open with your work account',
+    what: 'The brief beside a creative now opens with the Google account you use for the dashboard, even when other Google accounts are signed in on the browser.',
+    does: 'Before, it could open with the browser\'s first account and ask for access.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-18-brief', date: '2026-12-18', kind: 'new', who: 'page:tasks', go: 'creatives', title: 'See the brief right beside the creative',
     what: 'In the Creatives viewer, click Open brief doc (or press B) to open the task\'s brief next to the creative.',
     does: 'The brief stays open as you move to the next creative or task, so you can check each one against its brief. Google Docs and Drive briefs show inside the viewer; Open in new tab opens the full doc.',
