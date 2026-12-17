@@ -2031,17 +2031,22 @@
     const ty = cgEl('select', 'co-select cg-type'); ty.setAttribute('aria-label', 'Creative type'); ty.append(new Option('All types', '')); types.forEach((t) => ty.append(new Option(t, t))); ty.value = CG.type; ty.addEventListener('change', () => { CG.type = ty.value; CG.show = 48; dash.draw('creatives'); });
     const q = cgEl('input', 'co-input co-search cg-q'); q.type = 'search'; q.placeholder = 'Search brand, creative, ID or designer'; q.setAttribute('aria-label', 'Search creatives'); q.value = CG.q;
     q.addEventListener('input', () => { CG.q = q.value; CG.show = 48; clearTimeout(CG.qt); CG.qt = setTimeout(() => { dash.draw('creatives'); const x = document.querySelector('.cg-q'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 200); });
-    const so = cgEl('select', 'co-select cg-sort'); so.setAttribute('aria-label', 'Sort'); [['new', 'Newest first'], ['old', 'Oldest first'], ['brand', 'Brand A–Z']].forEach(([v, x]) => so.append(new Option(x, v))); so.value = CG.sort; so.addEventListener('change', () => { CG.sort = so.value; dash.draw('creatives'); });
+    const so = cgEl('select', 'co-select cg-sort'); so.setAttribute('aria-label', 'Sort'); [['new', 'Newest first'], ['old', 'Oldest first'], ['brand', 'Group by brand'], ['owner', 'Group by content owner']].forEach(([v, x]) => so.append(new Option(x, v))); so.value = CG.sort; so.addEventListener('change', () => { CG.sort = so.value; dash.draw('creatives'); });
     tb.append(seg, ty, q, so);
     if (cgBulkOk()) { const pk = cgEl('button', 'co-btn cg-pick' + (CG.pick ? ' on' : ''), CG.pick ? 'Done selecting' : 'Select'); pk.type = 'button'; pk.setAttribute('aria-pressed', String(CG.pick)); pk.addEventListener('click', () => { CG.pick = !CG.pick; if (!CG.pick) CG.sel.clear(); dash.draw('creatives'); cgBar(); }); tb.append(pk); }
     el.append(tb);
     const fq = CG.q.trim().toLowerCase();
     let list = all.filter((r) => cgStOk(r, CG.st) && (!CG.type || r.type === CG.type) && (!fq || [r.brand, r.id, CO.topicText(r), r.type, r.designers].join(' ').toLowerCase().includes(fq)));
-    if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((x, y) => x.brand.localeCompare(y.brand) || (y.eta || '').localeCompare(x.eta || ''));
+    const ownerKey = (r) => cgOwners(r).join(', ') || '~';
+    if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((x, y) => x.brand.localeCompare(y.brand) || (y.eta || '').localeCompare(x.eta || '')); else if (CG.sort === 'owner') list = list.slice().sort((x, y) => ownerKey(x).localeCompare(ownerKey(y)) || x.brand.localeCompare(y.brand) || (y.eta || '').localeCompare(x.eta || ''));
     CG.list = list;
     if (!list.length) { el.append(cgEl('p', 'wc-empty', all.length ? 'No creative matches. Try another filter or clear the search.' : 'No creative links in the sheets yet for these filters.')); return; }
     const grid = cgEl('div', 'cg-grid'), shown = list.slice(0, CG.show);
+    const grpOf = (r) => (CG.sort === 'brand' ? r.brand : CG.sort === 'owner' ? (cgOwners(r).length ? cgOwners(r).map((o) => '@' + o).join(' ') : 'No content owner') : '');
+    let lastGrp = null;
     shown.forEach((r, i) => {
+      const gk = grpOf(r);
+      if (gk && gk !== lastGrp) { lastGrp = gk; const n = list.filter((x) => grpOf(x) === gk).length; const h = cgEl('div', 'cg-grp'); h.append(cgEl('b', '', gk), cgEl('small', '', n + (n === 1 ? ' creative' : ' creatives'))); grid.append(h); }
       const c = cgEl('button', 'cg-it'); c.type = 'button'; c.dataset.uid = r.uid; c.setAttribute('aria-label', 'View ' + r.brand + ' · ' + CO.topicText(r));
       const meta = cgEl('div', 'cg-m');
       const hue = [...String(r.brand)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
@@ -2070,14 +2075,15 @@
     const blocks = [...groups.values()].sort((x, y) => (x.os.length ? 0 : 1) - (y.os.length ? 0 : 1) || (x.os[0] || '').localeCompare(y.os[0] || '')).map((g) => {
       const byBrand = new Map(); g.rows.forEach((r) => { const k = r.brand || 'Other'; if (!byBrand.has(k)) byBrand.set(k, []); byBrand.get(k).push(r); });
       const lines = [g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)'];
-      [...byBrand].sort((x, y) => x[0].localeCompare(y[0])).forEach(([brand, rs]) => {
+      [...byBrand].sort((x, y) => x[0].localeCompare(y[0])).forEach(([brand, rs], bi) => {
+        if (bi) lines.push('');
         lines.push('*' + brand + '*');
         rs.sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).forEach((r) => { const name = CO.topicText(r); lines.push((r.id || '—') + (name && name !== 'Untitled' ? ' · ' + name : '') + ' – *' + word + '*'); });
       });
       return lines.join('\n');
     });
     const n = rows.length, head = '✅ *Review update* · ' + new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + '\n' + n + (n === 1 ? ' creative' : ' creatives') + ' · ' + word.toLowerCase();
-    return head + '\n\n' + blocks.join('\n\n');
+    return head + '\n\n' + blocks.join('\n\n───────────\n\n');
   }
   function cgBar() {
     let bar = document.getElementById('cg-bar');

@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Creatives grouping (18 Dec 2026, d):** the sort menu adds Group by brand and Group by content owner; a full-width heading (name + count) with a thin top line marks each change of group. The WhatsApp message keeps one block per @owner, brands in bold with a blank line between them, and `───────────` between people.
+
 **Creatives compact (18 Dec 2026, c):** cards without a preview use a slim 64px strip (format icon + what it is) instead of a big empty square; real creatives are shown whole (`object-fit: contain`) in the stack, the strip and the viewer; cards no longer stretch to their row; the viewer stage is padded so the creative sits centred and fully visible, with a tighter details column.
 
 **WhatsApp update format (18 Dec 2026, b):** a header (✅ *Review update* · date, count · status), then per Content Owner: @Name, the brand in bold, and one line per task "ID · creative – *DONE*" (IDs in order; owners A–Z, no-owner last).

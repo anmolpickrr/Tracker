@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-group', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives grouped by brand or content owner',
+    what: 'Creatives can now be grouped by brand or by content owner, with a heading and a thin line wherever the group changes.',
+    does: 'The WhatsApp update follows the same structure: each @owner block lists its brands in bold with the IDs under them, and a divider line separates one person from the next.',
+    how: 'Creatives → sort menu → Group by brand / Group by content owner.'
+  },
+  {
     id: '2026-12-17-bulk', date: '2026-12-17', kind: 'new', who: 'perm:status', go: 'creatives', title: 'Select creatives, update them together, share on WhatsApp',
     what: 'On Creatives, click Select, tick the creatives you reviewed, then set their status in one go or create a WhatsApp update.',
     does: 'The message groups the task IDs under each Content Owner (@Name, then "SRA1234 – DONE" per line), ready to copy and paste into WhatsApp.',

@@ -5558,3 +5558,7 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 @media (max-width: 640px) { .cg-grid { grid-template-columns: 1fr 1fr; gap: 8px; } .cg-th.is-tile { height: 52px; padding: 0 10px; } .cg-th.is-tile small { display: none; } }
 .cg-grid { align-items: start; }
 .cg-it { grid-template-rows: auto auto; align-content: start; }
+/* grouped by brand or content owner: a heading with a thin divider where the group changes */
+.cg-grp { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; padding: 14px 2px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+.cg-grp:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.cg-grp b { font-size: 14px; } .cg-grp small { font-size: 12px; color: var(--muted); }
