@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-bulkfast', date: '2026-12-18', kind: 'improved', who: 'perm:status', go: 'creatives', title: 'Bulk status updates are much faster',
+    what: 'After Update, the selected creatives change status on screen at once and the page is free to use straight away.',
+    does: 'The sheet is updated in the background, several tasks at a time, and one message confirms when everything is saved.',
+    how: 'Creatives → Select → Set status → Update.'
+  },
+  {
     id: '2026-12-18-cards3', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives cards redesigned',
     what: 'Each card now opens with the creative itself as a full-width cover, with a small +N when the folder has more files.',
     does: 'Below it: brand and task ID, the title, designer with type and date, then the status. Cards without a preview show a calm placeholder that says where the creative opens.',

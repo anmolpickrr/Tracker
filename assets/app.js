@@ -2100,10 +2100,15 @@
     ap.addEventListener('click', async () => {
       if (!st.value) { st.focus(); toast('Pick the new status first', true); return; }
       if (!confirm('Set ' + n + (n === 1 ? ' task' : ' tasks') + ' to ' + st.value + '?')) return;
-      ap.disabled = true; let ok = 0, bad = 0;
-      for (const r of rows) { const cur = (S.tasks || []).find((x) => x.uid === r.uid) || r; if (cur.stage === st.value) { ok++; continue; } try { ap.textContent = 'Updating ' + (ok + bad + 1) + ' of ' + n + '…'; await TASK_SAVE(cur, { status: st.value }, { status: cur.stage }); ok++; } catch (e) { bad++; } }
-      toast(ok + (ok === 1 ? ' task' : ' tasks') + ' set to ' + st.value + (bad ? ' · ' + bad + ' not saved (see Issues to retry)' : ''), !!bad);
-      CG.sel.clear(); dash.draw('creatives'); cgBar();
+      // every card changes on screen at once (the save is optimistic); the sheet writes go 4 at a time in the
+      // background, so the page is free straight away and one summary appears when they are all in
+      const to = st.value, todo = rows.map((r) => (S.tasks || []).find((x) => x.uid === r.uid) || r).filter((r) => r.stage !== to);
+      let ok = rows.length - todo.length, bad = 0, i = 0;
+      CG.sel.clear(); CG.pick = false; dash.draw('creatives'); cgBar();
+      toast('Setting ' + n + (n === 1 ? ' task' : ' tasks') + ' to ' + to + '…');
+      const worker = async () => { while (i < todo.length) { const r = todo[i++]; try { await TASK_SAVE(r, { status: to }, { status: r.stage }); ok++; } catch (e) { bad++; } } };
+      await Promise.all(Array.from({ length: Math.min(4, todo.length) }, worker));
+      toast(ok + (ok === 1 ? ' task' : ' tasks') + ' set to ' + to + (bad ? ' · ' + bad + ' not saved (see Issues to retry)' : ''), !!bad);
     });
     const wa = cgEl('button', 'co-btn primary', 'WhatsApp message'); wa.type = 'button'; wa.disabled = !n; wa.addEventListener('click', () => cgMsg(rows));
     bar.append(cnt, all, none, cgEl('span', 'cg-bar-sp'), st, ap, wa);
