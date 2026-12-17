@@ -2078,12 +2078,11 @@
       [...byBrand].sort((x, y) => x[0].localeCompare(y[0])).forEach(([brand, rs], bi) => {
         if (bi) lines.push('');
         lines.push('*' + brand + '*');
-        rs.sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).forEach((r) => { const name = CO.topicText(r); lines.push((r.id || '—') + (name && name !== 'Untitled' ? ' · ' + name : '') + ' – *' + word + '*'); });
+        rs.sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).forEach((r) => { lines.push((r.id || '—') + ' – *' + word + '*'); });
       });
       return lines.join('\n');
     });
-    const n = rows.length, head = '✅ *Review update* · ' + new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + '\n' + n + (n === 1 ? ' creative' : ' creatives') + ' · ' + word.toLowerCase();
-    return head + '\n\n' + blocks.join('\n\n───────────\n\n');
+    return blocks.join('\n\n───────────\n\n');
   }
   function cgBar() {
     let bar = document.getElementById('cg-bar');

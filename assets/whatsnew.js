@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-cards', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Tidier creative cards and a shorter WhatsApp update',
+    what: 'Every creative card is now the same size: one preview height, a two-line title, and the status row lined up along the bottom.',
+    does: 'The WhatsApp update now has only what matters: @owner, the brand in bold, then each ID with its status. The header, date, count and creative names are gone.',
+    how: 'Creatives → Select → WhatsApp message.'
+  },
+  {
     id: '2026-12-18-group', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives grouped by brand or content owner',
     what: 'Creatives can now be grouped by brand or by content owner, with a heading and a thin line wherever the group changes.',
     does: 'The WhatsApp update follows the same structure: each @owner block lists its brands in bold with the IDs under them, and a divider line separates one person from the next.',

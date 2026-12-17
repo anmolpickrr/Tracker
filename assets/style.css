@@ -5562,3 +5562,24 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-grp { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; padding: 14px 2px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
 .cg-grp:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .cg-grp b { font-size: 14px; } .cg-grp small { font-size: 12px; color: var(--muted); }
+/* Creatives cards, uniform (18 Dec 2026, e): every card the same shape. One preview height for all, a two-line title
+   slot, the status row pinned to the bottom, so rows line up whatever the content. */
+.cg-grid { grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; align-items: stretch; }
+.cg-it { display: flex; flex-direction: column; height: 100%; border-radius: 16px; }
+.cg-th, .cg-th.is-tile, .cg-th.has-stack { aspect-ratio: auto; height: 132px; flex: none; margin: 6px 6px 0; border-radius: 11px; padding: 0; display: grid; place-items: center; }
+.cg-th.is-tile .cg-ph { flex-direction: column; justify-content: center; gap: 8px; }
+.cg-th.is-tile .cg-glyph { width: 40px; height: 40px; }
+.cg-m { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 12px 14px 12px; }
+.cg-t { font-size: 14px; line-height: 1.35; min-height: 2.7em; -webkit-line-clamp: 2; }
+.cg-f { margin-top: auto; padding-top: 10px; flex-wrap: nowrap; min-width: 0; }
+.cg-m .cg-who { margin-bottom: 10px; }
+.cg-f > :first-child { flex: none; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cg-f .cg-d { min-width: 0; text-align: right; }
+.cg-tick { top: 12px; right: 12px; width: 24px; height: 24px; }
+@media (max-width: 640px) { .cg-th, .cg-th.is-tile, .cg-th.has-stack { height: 96px; } .cg-th.is-tile small { display: none; } .cg-f { flex-wrap: wrap; } .cg-f > :first-child { max-width: 100%; } }
+.cg-th.is-tile .cg-ph { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.cg-th .cg-n { top: auto; right: auto; left: 8px; bottom: 8px; }
+.cg-th.has-stack .cg-stack { height: 112px; width: 100%; }
+.cg-th.has-stack .cg-stack { inset: 8px 0 0; height: auto; }
+.cg-th.has-stack .cg-sc, .cg-th.has-stack .cg-stack.n1 .s0 { width: auto; height: 108px; aspect-ratio: 4 / 5; }
+.cg-th.is-tile { justify-content: center; align-content: center; }
