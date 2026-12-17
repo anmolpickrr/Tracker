@@ -1959,14 +1959,30 @@
      web app lists the files inside (folderFiles) and each card shows them as a small fanned stack. One click opens the
      viewer straight on the first creative: large preview, a strip of every file, ← → through the files and on to the
      next task, task details beside it. Follows the filters at the top, like every page. */
-  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false, pick: false, sel: new Set(), brief: false };
+  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false, pick: false, sel: new Set(), brief: false, bd: {} };
+  // a Google Doc's exported HTML, reduced to plain formatting (no scripts, styles, images or attributes but links)
+  function cgCleanDoc(html) {
+    const src = new DOMParser().parseFromString(html, 'text/html').body, out = document.createElement('div');
+    const OK = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, BR: 1, TABLE: 1, TBODY: 1, THEAD: 1, TR: 1, TD: 1, TH: 1, A: 1, HR: 1 };
+    const walk = (from, to) => from.childNodes.forEach((n) => {
+      if (n.nodeType === 3) { to.append(n.textContent); return; } if (n.nodeType !== 1) return;
+      const t = n.tagName; if (/^(SCRIPT|STYLE|IMG|IFRAME|OBJECT|SVG|LINK|META)$/.test(t)) return;
+      const st = n.getAttribute('style') || ''; let el = to;
+      if (OK[t]) { el = document.createElement(t === 'STRONG' ? 'b' : t === 'EM' ? 'i' : t.toLowerCase()); if (t === 'A') { let h = n.getAttribute('href') || ''; try { const u = new URL(h, location.href); h = u.searchParams.get('q') && /google\.com\/url/.test(u.href) ? u.searchParams.get('q') : u.href; } catch (e) { h = ''; } if (/^https?:/i.test(h)) { el.href = h; el.target = '_blank'; el.rel = 'noopener noreferrer'; } } to.append(el); }
+      else if (t === 'SPAN' && /font-weight:\s*(700|bold)/.test(st)) { el = document.createElement('b'); to.append(el); }
+      else if (t === 'SPAN' && /font-style:\s*italic/.test(st)) { el = document.createElement('i'); to.append(el); }
+      walk(n, el);
+    });
+    walk(src, out); out.querySelectorAll('p').forEach((p) => { if (!p.textContent.trim() && !p.querySelector('br')) p.remove(); });
+    return out;
+  }
   // the task's brief link, as something the viewer can show beside the creative (Google Docs / Drive files embed)
   function cgBrief(b) {
     b = String(b || '').trim(); if (!b) return null;
     const url = (b.match(/https?:\/\/\S+/) || [])[0];
     if (!url) return { text: b };
     let m = url.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{20,})/);
-    if (m) return { url, embed: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview' };
+    if (m) return { url, embed: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview', doc: m[1] === 'document' ? m[2] : '' };
     m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,})/);
     if (m) return { url, embed: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
     return { url };
@@ -2207,7 +2223,15 @@
       if (B.url) { const o = cgEl('a', 'cg-brief-o', 'Open in new tab ↗'); o.href = B.url + (B.embed && A.user && A.user.email ? (B.url.includes('?') ? '&' : '?') + 'authuser=' + encodeURIComponent(A.user.email) : ''); o.target = '_blank'; o.rel = 'noopener noreferrer'; ph.append(o); }
       const bx = cgEl('button', 'cg-x'); bx.type = 'button'; bx.setAttribute('aria-label', 'Close brief'); bx.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; bx.addEventListener('click', () => { CG.brief = false; cgShow(i, CG.f, true); const n = cgDlg.querySelector('.cg-bb'); if (n) n.focus({ preventScroll: true }); }); ph.append(bx);
       pane.append(ph);
-      if (B.embed) { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); /* the dashboard's own Google account, not the browser's first one */ fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; const ld = cgEl('div', 'cg-brief-ld', 'Loading brief…'); fr.addEventListener('load', () => ld.remove()); pane.append(ld, fr); }
+      if (B.doc) {
+        // read by the web app and shown as clean text; the embedded doc only if the web app cannot read it
+        const box = cgEl('div', 'cg-brief-tx cg-brief-doc'); box.append(cgEl('p', 'co-note', 'Loading brief…')); pane.append(box);
+        const embed = (why) => { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; box.replaceWith(fr); if (why) { const n = cgEl('p', 'cg-brief-why', why); fr.before(n); } };
+        const show = (html) => { if (!box.isConnected) return; box.replaceChildren(cgCleanDoc(html)); };
+        if (CG.bd[B.doc]) show(CG.bd[B.doc]);
+        else post({ action: 'briefDoc', id: B.doc }).then((res) => { if (res && res.ok && res.html) { CG.bd[B.doc] = res.html; show(res.html); } else if (box.isConnected) embed('The dashboard cannot read this brief. If Google asks for access, open it in a new tab, or share the doc with the dashboard account.'); }).catch(() => { if (box.isConnected) embed(''); });
+      }
+      else if (B.embed) { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; pane.append(fr); }
       else if (B.text) pane.append(cgEl('div', 'cg-brief-tx', B.text));
       else { const ex = cgEl('div', 'cg-brief-tx'); ex.append(cgEl('p', '', 'This brief is on a site that cannot be shown here.')); const o = cgEl('a', 'co-btn primary', 'Open brief'); o.href = B.url; o.target = '_blank'; o.rel = 'noopener noreferrer'; ex.append(o); pane.append(ex); }
     }

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-briefread', date: '2026-12-18', kind: 'fixed', who: 'page:tasks', go: 'creatives', title: 'Briefs open without asking for access',
+    what: 'Google Doc briefs now show directly in the viewer as clean text, in the dashboard\'s light or dark theme.',
+    does: 'The dashboard reads the brief itself, so your browser\'s Google sign-in no longer matters. Open in new tab still opens the full doc.',
+    how: 'Creatives → click a creative → Open brief doc.'
+  },
+  {
     id: '2026-12-18-briefacct', date: '2026-12-18', kind: 'fixed', who: 'page:tasks', go: 'creatives', title: 'Briefs open with your work account',
     what: 'The brief beside a creative now opens with the Google account you use for the dashboard, even when other Google accounts are signed in on the browser.',
     does: 'Before, it could open with the browser\'s first account and ask for access.',
