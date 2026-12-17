@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-17-bulk', date: '2026-12-17', kind: 'new', who: 'perm:status', go: 'creatives', title: 'Select creatives, update them together, share on WhatsApp',
+    what: 'On Creatives, click Select, tick the creatives you reviewed, then set their status in one go or create a WhatsApp update.',
+    does: 'The message groups the task IDs under each Content Owner (@Name, then "SRA1234 – DONE" per line), ready to copy and paste into WhatsApp.',
+    how: 'Creatives → Select → tick creatives → Set status / WhatsApp message → Copy message.'
+  },
+  {
     id: '2026-12-17-popups', date: '2026-12-17', kind: 'fixed', who: 'all', title: 'Notifications pop up only once',
     what: 'An achievement, mention or announcement now pops up once and never again on this device, whether you open it, close it with × or let it fade.',
     does: 'Closing a pop-up marks it as read. Older notifications stay quietly in the bell.',

@@ -55,7 +55,7 @@
       if (o.tab === 'access') axRefresh(true);
       if (o.tab === 'issues') ISS.load();
       if (o.tab && o.tab !== 'tasks' && P.focus) P.focus = null;
-      if (o.tab) closeNav();
+      if (o.tab) { closeNav(); setTimeout(() => { if (window.CO_cgBar) window.CO_cgBar(); }, 0); } // the Creatives selection bar leaves with its page
       if (o.tab && o.tab !== shownTabNow()) window.scrollTo({ top: 0 }); // only a different page starts at the top; re-opening the same page keeps your place
       renderAll();
     },
@@ -1959,7 +1959,9 @@
      web app lists the files inside (folderFiles) and each card shows them as a small fanned stack. One click opens the
      viewer straight on the first creative: large preview, a strip of every file, ← → through the files and on to the
      next task, task details beside it. Follows the filters at the top, like every page. */
-  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false };
+  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false, pick: false, sel: new Set() };
+  // bulk status and the WhatsApp update: the owner, Admins, and people allowed to change statuses and edit tasks
+  const cgBulkOk = () => A.mode === 'key' || isOwner() || isAdmin() || (perm('status') && perm('edit'));
   const cgLink = (u) => {
     u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) return null;
     let m;
@@ -2030,7 +2032,9 @@
     const q = cgEl('input', 'co-input co-search cg-q'); q.type = 'search'; q.placeholder = 'Search brand, creative, ID or designer'; q.setAttribute('aria-label', 'Search creatives'); q.value = CG.q;
     q.addEventListener('input', () => { CG.q = q.value; CG.show = 48; clearTimeout(CG.qt); CG.qt = setTimeout(() => { dash.draw('creatives'); const x = document.querySelector('.cg-q'); if (x) { x.focus(); x.setSelectionRange(x.value.length, x.value.length); } }, 200); });
     const so = cgEl('select', 'co-select cg-sort'); so.setAttribute('aria-label', 'Sort'); [['new', 'Newest first'], ['old', 'Oldest first'], ['brand', 'Brand A–Z']].forEach(([v, x]) => so.append(new Option(x, v))); so.value = CG.sort; so.addEventListener('change', () => { CG.sort = so.value; dash.draw('creatives'); });
-    tb.append(seg, ty, q, so); el.append(tb);
+    tb.append(seg, ty, q, so);
+    if (cgBulkOk()) { const pk = cgEl('button', 'co-btn cg-pick' + (CG.pick ? ' on' : ''), CG.pick ? 'Done selecting' : 'Select'); pk.type = 'button'; pk.setAttribute('aria-pressed', String(CG.pick)); pk.addEventListener('click', () => { CG.pick = !CG.pick; if (!CG.pick) CG.sel.clear(); dash.draw('creatives'); cgBar(); }); tb.append(pk); }
+    el.append(tb);
     const fq = CG.q.trim().toLowerCase();
     let list = all.filter((r) => cgStOk(r, CG.st) && (!CG.type || r.type === CG.type) && (!fq || [r.brand, r.id, CO.topicText(r), r.type, r.designers].join(' ').toLowerCase().includes(fq)));
     if (CG.sort === 'old') list = list.slice().reverse(); else if (CG.sort === 'brand') list = list.slice().sort((x, y) => x.brand.localeCompare(y.brand) || (y.eta || '').localeCompare(x.eta || ''));
@@ -2042,12 +2046,63 @@
       const meta = cgEl('div', 'cg-m'); const t1 = cgEl('div', 'cg-t'); t1.append(cgEl('b', '', r.brand), ' · ' + (CO.topicText(r) || '—'));
       const t3 = cgEl('div', 'cg-f'); t3.append(CO.chip(r), cgEl('span', 'cg-d', [r.type, r.eta ? CO.fmtDate(r.eta) : ''].filter(Boolean).join(' · ')));
       meta.append(t1, cgEl('div', 'cg-s', [r.id, r.designers || 'Unassigned'].join(' · ')), t3); c.append(cgThumb(r), meta);
-      c.addEventListener('click', () => cgShow(i, 0)); grid.append(c);
+      if (CG.pick) { c.classList.add('pickable'); c.classList.toggle('picked', CG.sel.has(r.uid)); c.setAttribute('aria-pressed', String(CG.sel.has(r.uid))); const tick = cgEl('span', 'cg-tick'); tick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; c.append(tick); }
+      c.addEventListener('click', () => { if (!CG.pick) return cgShow(i, 0); if (CG.sel.has(r.uid)) CG.sel.delete(r.uid); else CG.sel.add(r.uid); c.classList.toggle('picked', CG.sel.has(r.uid)); c.setAttribute('aria-pressed', String(CG.sel.has(r.uid))); cgBar(); });
+      grid.append(c);
     });
     el.append(grid);
     if (list.length > CG.show) { const more = cgEl('button', 'co-btn cg-more', 'Show ' + Math.min(48, list.length - CG.show) + ' more (' + CO.num(list.length - CG.show) + ' left)'); more.type = 'button'; more.addEventListener('click', () => { CG.show += 48; dash.draw('creatives'); }); el.append(more); }
     cgFetch(shown.map((r) => cgLink(r.link)).filter((L) => L.kind === 'folder' && !(L.id in CG.ff)).map((L) => L.id));
   });
+  /* Bulk actions (Dec 2026): with Select on, a bar at the bottom of the page: how many are picked, select all shown,
+     set a status on all of them (the task editor's own save, one by one, with retries and the activity log), and a
+     ready-to-paste WhatsApp update grouped by each task's Content Owner. */
+  const cgOwners = (r) => String(r.owner || '').split(/\s*(?:,|;|&|\/|\+|\n| and )\s*/).map((x) => x.trim()).filter(Boolean);
+  function cgWhatsApp(rows, word) {
+    const groups = new Map();
+    rows.forEach((r) => { const os = cgOwners(r), k = os.length ? os.join(', ') : ''; if (!groups.has(k)) groups.set(k, { os, ids: [] }); groups.get(k).ids.push(r.id || r.brand); });
+    return [...groups.values()].sort((a, b) => (a.os[0] || '~').localeCompare(b.os[0] || '~')).map((g) => (g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)') + '\n' + g.ids.map((id) => id + ' – ' + word).join('\n')).join('\n\n');
+  }
+  function cgBar() {
+    let bar = document.getElementById('cg-bar');
+    if (!CG.pick || curTab() !== 'creatives') { if (bar) bar.remove(); return; }
+    if (!bar) { bar = cgEl('div', 'cg-bar'); bar.id = 'cg-bar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Selected creatives'); document.body.append(bar); }
+    bar.replaceChildren();
+    const rows = CG.list.filter((r) => CG.sel.has(r.uid)), n = rows.length;
+    const cnt = cgEl('b', 'cg-bar-n', n + (n === 1 ? ' selected' : ' selected'));
+    const all = cgEl('button', 'co-link', 'Select all ' + Math.min(CG.show, CG.list.length) + ' shown'); all.type = 'button'; all.addEventListener('click', () => { CG.list.slice(0, CG.show).forEach((r) => CG.sel.add(r.uid)); dash.draw('creatives'); cgBar(); });
+    const none = cgEl('button', 'co-link', 'Clear'); none.type = 'button'; none.disabled = !n; none.addEventListener('click', () => { CG.sel.clear(); dash.draw('creatives'); cgBar(); });
+    const st = cgEl('select', 'co-select cg-bar-st'); st.setAttribute('aria-label', 'New status'); st.append(new Option('Set status…', '')); ['Delivered', 'Shared', 'Under review', 'Changes requested', 'WIP', 'To be picked', 'Hold', 'Rejected'].forEach((x) => st.append(new Option(x, x)));
+    const ap = cgEl('button', 'co-btn', 'Update ' + n); ap.type = 'button'; ap.disabled = !n;
+    ap.addEventListener('click', async () => {
+      if (!st.value) { st.focus(); toast('Pick the new status first', true); return; }
+      if (!confirm('Set ' + n + (n === 1 ? ' task' : ' tasks') + ' to ' + st.value + '?')) return;
+      ap.disabled = true; let ok = 0, bad = 0;
+      for (const r of rows) { const cur = (S.tasks || []).find((x) => x.uid === r.uid) || r; if (cur.stage === st.value) { ok++; continue; } try { ap.textContent = 'Updating ' + (ok + bad + 1) + ' of ' + n + '…'; await TASK_SAVE(cur, { status: st.value }, { status: cur.stage }); ok++; } catch (e) { bad++; } }
+      toast(ok + (ok === 1 ? ' task' : ' tasks') + ' set to ' + st.value + (bad ? ' · ' + bad + ' not saved (see Issues to retry)' : ''), !!bad);
+      CG.sel.clear(); dash.draw('creatives'); cgBar();
+    });
+    const wa = cgEl('button', 'co-btn primary', 'WhatsApp message'); wa.type = 'button'; wa.disabled = !n; wa.addEventListener('click', () => cgMsg(rows));
+    bar.append(cnt, all, none, cgEl('span', 'cg-bar-sp'), st, ap, wa);
+  }
+  function cgMsg(rows) {
+    let d = document.getElementById('cg-msg'); if (d) d.remove();
+    d = document.createElement('dialog'); d.id = 'cg-msg'; d.className = 'cg-msg'; d.setAttribute('aria-label', 'WhatsApp message'); document.body.append(d);
+    const h = cgEl('div', 'cg-msg-h'); h.append(cgEl('h2', 'co-h2', 'WhatsApp update'), cgEl('p', 'co-note', rows.length + (rows.length === 1 ? ' creative' : ' creatives') + ', grouped by Content Owner. Edit if needed, then copy.'));
+    const word = cgEl('select', 'co-select'); word.setAttribute('aria-label', 'Status word'); ['DONE', 'SHARED', 'CHANGES', 'APPROVED'].forEach((x) => word.append(new Option(x, x)));
+    const ta = document.createElement('textarea'); ta.className = 'co-input cg-msg-t'; ta.spellcheck = false; ta.value = cgWhatsApp(rows, 'DONE');
+    word.addEventListener('change', () => { ta.value = cgWhatsApp(rows, word.value); });
+    const miss = rows.filter((r) => !cgOwners(r).length).length;
+    const f = cgEl('div', 'cg-msg-f');
+    const cp = cgEl('button', 'co-btn primary', 'Copy message'); cp.type = 'button'; cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand('copy'); } cp.textContent = 'Copied'; toast('Message copied: paste it in WhatsApp'); setTimeout(() => { cp.textContent = 'Copy message'; }, 1600); });
+    const cl = cgEl('button', 'co-btn', 'Close'); cl.type = 'button'; cl.addEventListener('click', () => d.close());
+    const left = cgEl('label', 'cg-msg-w'); left.append('Status word ', word);
+    f.append(left, cgEl('span', 'cg-bar-sp'), cl, cp);
+    d.append(h); if (miss) d.append(cgEl('p', 'co-note warn', miss + (miss === 1 ? ' task has' : ' tasks have') + ' no Content Owner in the sheet; they are listed under @(no content owner).'));
+    d.append(ta, f); d.addEventListener('close', () => d.remove()); d.showModal(); ta.focus(); ta.setSelectionRange(0, 0);
+  }
+  window.CO_cgBar = cgBar;
+
   // the viewer: the creative large, a strip of its files, the task beside it; ← → through files, then the next task
   let cgDlg = null;
   function cgStep(d) {
