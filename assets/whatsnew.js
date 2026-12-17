@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-brief', date: '2026-12-18', kind: 'new', who: 'page:tasks', go: 'creatives', title: 'See the brief right beside the creative',
+    what: 'In the Creatives viewer, click Open brief doc (or press B) to open the task\'s brief next to the creative.',
+    does: 'The brief stays open as you move to the next creative or task, so you can check each one against its brief. Google Docs and Drive briefs show inside the viewer; Open in new tab opens the full doc.',
+    how: 'Creatives → click a creative → Open brief doc.'
+  },
+  {
     id: '2026-12-18-bulkfast', date: '2026-12-18', kind: 'improved', who: 'perm:status', go: 'creatives', title: 'Bulk status updates are much faster',
     what: 'After Update, the selected creatives change status on screen at once and the page is free to use straight away.',
     does: 'The sheet is updated in the background, several tasks at a time, and one message confirms when everything is saved.',

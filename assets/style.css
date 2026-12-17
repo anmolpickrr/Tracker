@@ -5612,3 +5612,18 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-tick { top: 10px; left: 10px; right: auto; width: 24px; height: 24px; }
 .cg-it.picked { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 @media (max-width: 640px) { .cg-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .cg-th, .cg-th.is-tile, .cg-th.has-stack { aspect-ratio: 4 / 3; height: auto; } .cg-m { padding: 10px; } .cg-who .cg-d { display: none; } .cg-th.is-tile small { display: none; } }
+/* Creatives viewer: brief beside the creative (18 Dec 2026, h) */
+.cg-dlg.with-brief[open] { grid-template-columns: minmax(0, 1fr) minmax(340px, 34%) 300px; }
+.cg-brief { position: relative; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+.cg-brief-h { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px 18px; border-bottom: 1px solid var(--line); }
+.cg-brief-h b { font-size: 14px; flex: 1; }
+.cg-brief-o { font-size: 12.5px; color: var(--primary); text-decoration: none; white-space: nowrap; }
+.cg-brief-o:hover { text-decoration: underline; }
+.cg-brief iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+.cg-brief-ld { position: absolute; inset: 52px 0 0; display: grid; place-items: center; font-size: 12.5px; color: var(--muted); pointer-events: none; }
+.cg-brief-tx { flex: 1; overflow: auto; padding: 16px 18px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; display: grid; align-content: start; gap: 12px; }
+.cg-acts .cg-bb { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.cg-bb svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cg-bb.on { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+@media (max-width: 1100px) { .cg-dlg.with-brief[open] { grid-template-columns: minmax(0, 1fr) minmax(300px, 42%); } .cg-dlg.with-brief .cg-side { display: none; } }
+@media (max-width: 860px) { .cg-dlg.with-brief[open] { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); } .cg-dlg.with-brief .cg-brief { border-left: 0; border-top: 1px solid var(--line); } }

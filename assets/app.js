@@ -1959,7 +1959,18 @@
      web app lists the files inside (folderFiles) and each card shows them as a small fanned stack. One click opens the
      viewer straight on the first creative: large preview, a strip of every file, ← → through the files and on to the
      next task, task details beside it. Follows the filters at the top, like every page. */
-  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false, pick: false, sel: new Set() };
+  const CG = { q: '', type: '', st: '', sort: 'new', show: 48, list: [], i: -1, f: 0, ff: {}, asked: new Set(), off: false, pick: false, sel: new Set(), brief: false };
+  // the task's brief link, as something the viewer can show beside the creative (Google Docs / Drive files embed)
+  function cgBrief(b) {
+    b = String(b || '').trim(); if (!b) return null;
+    const url = (b.match(/https?:\/\/\S+/) || [])[0];
+    if (!url) return { text: b };
+    let m = url.match(/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([\w-]{20,})/);
+    if (m) return { url, embed: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview' };
+    m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{20,})/);
+    if (m) return { url, embed: 'https://drive.google.com/file/d/' + m[1] + '/preview' };
+    return { url };
+  }
   // bulk status and the WhatsApp update: the owner, Admins, and people allowed to change statuses and edit tasks
   const cgBulkOk = () => A.mode === 'key' || isOwner() || isAdmin() || (perm('status') && perm('edit'));
   const cgLink = (u) => {
@@ -2143,7 +2154,7 @@
     if (!cgDlg) {
       cgDlg = document.createElement('dialog'); cgDlg.className = 'cg-dlg'; cgDlg.setAttribute('aria-label', 'Creative viewer'); document.body.append(cgDlg);
       cgDlg.addEventListener('click', (e) => { if (e.target === cgDlg) cgDlg.close(); });
-      cgDlg.addEventListener('keydown', (e) => { if (e.target.closest('input, select, textarea')) return; if (e.key === 'ArrowRight') { e.preventDefault(); cgStep(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cgStep(-1); } else if (e.key === 'ArrowDown') { e.preventDefault(); cgShow(Math.min(CG.list.length - 1, CG.i + 1), 0); } else if (e.key === 'ArrowUp') { e.preventDefault(); cgShow(Math.max(0, CG.i - 1), 0); } });
+      cgDlg.addEventListener('keydown', (e) => { if (e.target.closest('input, select, textarea')) return; if (e.key === 'ArrowRight') { e.preventDefault(); cgStep(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); cgStep(-1); } else if (e.key === 'ArrowDown') { e.preventDefault(); cgShow(Math.min(CG.list.length - 1, CG.i + 1), 0); } else if (e.key === 'ArrowUp') { e.preventDefault(); cgShow(Math.max(0, CG.i - 1), 0); } else if ((e.key === 'b' || e.key === 'B') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); CG.brief = !CG.brief; cgShow(CG.i, CG.f, true); } });
       cgDlg.addEventListener('close', () => cgDlg.replaceChildren());
     }
     const r = CG.list[i]; if (!r) return; CG.i = i;
@@ -2179,9 +2190,29 @@
     if (L.kind === 'folder' && cur) { const fo = cgEl('a', 'co-btn', 'Open folder'); fo.href = L.url; fo.target = '_blank'; fo.rel = 'noopener noreferrer'; acts.append(fo); }
     const tk = cgEl('button', 'co-btn', 'Open task'); tk.type = 'button'; tk.addEventListener('click', () => { cgDlg.close(); document.dispatchEvent(new CustomEvent('co-open-task', { detail: r.uid })); });
     const cp = cgEl('button', 'co-btn', 'Copy link'); cp.type = 'button'; cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(L.url); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', L.url); } });
+    // Brief: opens beside the creative (and stays open as you move to the next task) without leaving the viewer
+    const B = cgBrief(r.brief);
+    const bb = cgEl('button', 'co-btn cg-bb' + (CG.brief && B ? ' on' : '')); bb.type = 'button';
+    bb.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>';
+    bb.append(cgEl('span', '', !B ? 'No brief linked' : CG.brief ? 'Hide brief' : 'Open brief doc'));
+    bb.disabled = !B; bb.setAttribute('aria-pressed', String(!!(CG.brief && B))); bb.title = B ? 'Show the brief beside the creative (B)' : 'The task has no Creative brief in the sheet';
+    bb.addEventListener('click', () => { CG.brief = !CG.brief; cgShow(i, CG.f, true); const n = cgDlg.querySelector('.cg-bb'); if (n) n.focus({ preventScroll: true }); });
+    acts.prepend(bb);
     acts.append(tk, cp);
-    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → next creative · ↑ ↓ next task · Esc to close'));
-    cgDlg.append(main, side);
+    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → next creative · ↑ ↓ next task · B brief · Esc to close'));
+    let pane = null;
+    if (CG.brief && B) {
+      pane = cgEl('section', 'cg-brief'); pane.setAttribute('aria-label', 'Creative brief');
+      const ph = cgEl('div', 'cg-brief-h'); ph.append(cgEl('b', '', 'Brief'));
+      if (B.url) { const o = cgEl('a', 'cg-brief-o', 'Open in new tab ↗'); o.href = B.url; o.target = '_blank'; o.rel = 'noopener noreferrer'; ph.append(o); }
+      const bx = cgEl('button', 'cg-x'); bx.type = 'button'; bx.setAttribute('aria-label', 'Close brief'); bx.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; bx.addEventListener('click', () => { CG.brief = false; cgShow(i, CG.f, true); const n = cgDlg.querySelector('.cg-bb'); if (n) n.focus({ preventScroll: true }); }); ph.append(bx);
+      pane.append(ph);
+      if (B.embed) { const fr = document.createElement('iframe'); fr.src = B.embed; fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; const ld = cgEl('div', 'cg-brief-ld', 'Loading brief…'); fr.addEventListener('load', () => ld.remove()); pane.append(ld, fr); }
+      else if (B.text) pane.append(cgEl('div', 'cg-brief-tx', B.text));
+      else { const ex = cgEl('div', 'cg-brief-tx'); ex.append(cgEl('p', '', 'This brief is on a site that cannot be shown here.')); const o = cgEl('a', 'co-btn primary', 'Open brief'); o.href = B.url; o.target = '_blank'; o.rel = 'noopener noreferrer'; ex.append(o); pane.append(ex); }
+    }
+    cgDlg.classList.toggle('with-brief', !!pane);
+    cgDlg.append(main); if (pane) cgDlg.append(pane); cgDlg.append(side);
     if (!cgDlg.open) cgDlg.showModal();
     if (!keepFocus) next.focus({ preventScroll: true });
   }
