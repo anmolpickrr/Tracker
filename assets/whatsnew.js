@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofstrict', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Songs play only from their own link',
+    what: 'The Hall of Fame now plays only the exact song in the link that was added. It no longer looks up a song by its name.',
+    does: 'Apple Music links play their 30-second clip. YouTube and Spotify links play that exact video or track. Other links open in a new tab. A song with no link shows no Play button.',
+    how: 'Add or fix a song\'s link to change what plays.'
+  },
+  {
     id: '2026-12-18-hofsuggest', date: '2026-12-18', kind: 'new', who: 'all', title: 'Hall of Fame suggests who to cheer',
     what: 'A new "For you" box in the Hall of Fame with this week\'s cheers and songs, people who crossed a creatives milestone this month, and (for those who can feature) who to feature next.',
     does: 'Cheer a milestone or feature someone in one click, without hunting through reports.',

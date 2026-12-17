@@ -327,7 +327,9 @@ window.CO_HOFINIT = function (api) {
   const HP = { cur: null, holder: null, SECS: 20, opened: '', nav: 0 };
   const hpHolder = () => { if (!HP.holder || !HP.holder.isConnected) { HP.holder = el('div', 'hof2-holder'); HP.holder.setAttribute('aria-hidden', 'true'); document.body.append(HP.holder); } return HP.holder; };
   const ytCmd = (f, func) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch (e) { /* player not ready */ } };
-  /* Ad-free first: Apple's free iTunes search gives a 30-second preview clip of most songs (Hindi, Punjabi and other
+  /* Strict: only the exact song in the added link plays. Apple Music links play their own 30-second clip (looked up by
+     the track id in the link); YouTube / Spotify links play that exact video or track; nothing is ever searched by name.
+     (Older note) Ad-free first: Apple's free iTunes search gives a 30-second preview clip of most songs (Hindi, Punjabi and other
      languages included). When the result clearly is this song, it plays in a plain <audio> player: no ads, no video
      page, nothing to load first. Otherwise the song's own YouTube / Spotify link plays as before. Looked up once per song
      and remembered on this device. */
@@ -343,21 +345,7 @@ window.CO_HOFINIT = function (api) {
   async function itPreview(song) {
     const aid = appleId(song.link);
     if (aid) { if (('id:' + aid) in IT) return IT['id:' + aid]; try { const r = await itGet('https://itunes.apple.com/lookup?country=IN&id=' + aid); const u = (r[0] && r[0].previewUrl) || ''; IT['id:' + aid] = u; try { localStorage.setItem('co.itp', JSON.stringify(IT)); } catch (e) { /* only a speed-up */ } return u; } catch (e) { return ''; } }
-    if (song.pv) return song.pv;
-    const k = norm(song.song) + '|' + norm(song.artist); if (k in IT) return IT[k];
-    let url = '';
-    try {
-      const q = encodeURIComponent((song.song + ' ' + (song.artist || '')).trim());
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 2500);
-      const r = await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&country=IN&term=' + q, { signal: ctl.signal }); clearTimeout(to);
-      const res = ((await r.json()) || {}).results || [], want = norm(song.song), art = norm(song.artist).split(' ')[0];
-      const byArt = (x) => x.previewUrl && (!art || norm(x.artistName).includes(art));
-      const hit = res.find((x) => byArt(x) && norm(x.trackName) === want)
-        || (!art ? null : res.find((x) => x.previewUrl && norm(x.trackName).includes(want) && norm(x.artistName).includes(art)));
-      url = hit ? hit.previewUrl : '';
-    } catch (e) { return ''; } // offline or blocked: not remembered, so it is tried again next time
-    IT[k] = url; try { localStorage.setItem('co.itp', JSON.stringify(IT)); } catch (e) { /* only a speed-up */ }
-    return url;
+    return ''; // strict: only the song's own link is ever played, never a song found by name
   }
   function hpStop() { if (!HP.cur) return; const c = HP.cur; clearTimeout(c.t); if (c.a) { c.a.pause(); c.a.removeAttribute('src'); c.a.load(); } if (c.f) c.f.remove(); HP.cur = null; hpMark(); }
   function hpTick() { const c = HP.cur; if (!c || c.paused) return; clearTimeout(c.t); c.t = setTimeout(hpStop, Math.max(0, HP.SECS * 1000 - c.used) + 300); }
@@ -377,7 +365,7 @@ window.CO_HOFINIT = function (api) {
         .catch(() => { if (HP.cur && HP.cur.a === a) { HP.cur.paused = true; hpMark(); } }); // the browser wants a tap first: the button shows Play
       hpMark(); return;
     }
-    if (!yt && !sp) { if (byClick) window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'), '_blank', 'noopener'); return; }
+    if (!yt && !sp) { if (byClick && /^https:\/\//.test(song.link || '')) window.open(song.link, '_blank', 'noopener'); return; } // other services can't be embedded: open the exact link itself
     const f = document.createElement('iframe'); f.title = 'Playing: ' + song.song; f.allow = 'autoplay; encrypted-media'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin';
     f.className = yt ? 'hof2-yt' : 'hof2-sp';
     f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin)
@@ -418,8 +406,7 @@ window.CO_HOFINIT = function (api) {
     });
   }
   function miniBtn(song) {
-    const ok = true;
-    if (!ok) { const a = el('a', 'hof2-play find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'This song has no link yet: find "' + song.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
+    if (!/^https:\/\//.test(song.link || '')) { const sp0 = el('span', 'hof2-play find'); sp0.title = 'No link added yet, so nothing plays'; sp0.setAttribute('aria-label', sp0.title); sp0.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/></svg>'; return sp0; }
     const b = btn('', 'hof2-play'); b.dataset.song = song.id; b.dataset.name = song.song;
     b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
     b.addEventListener('click', (e) => { e.stopPropagation(); const c = HP.cur; if (c && c.song.id === song.id) { if (c.paused) hpResume(); else hpPause(); } else hpPlay(song, true); });
