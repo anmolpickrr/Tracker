@@ -150,10 +150,10 @@ window.CO_HOFINIT = function (api) {
   document.addEventListener('click', (e) => { if (W.pop && e.target.isConnected && !W.pop.contains(e.target) && !e.target.closest('.hof-w') && !e.target.closest('dialog')) popClose(); });
   document.addEventListener('keydown', (e) => { if (!W.pop) return; if (e.key === 'Escape') popClose(); else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input,textarea')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); } });
   window.addEventListener('resize', () => { if (W.pop) place(); });
-  function place() { const r = W.el.getBoundingClientRect(), w = Math.min(340, window.innerWidth - 24); W.pop.style.width = w + 'px'; W.pop.style.top = (r.bottom + 8) + 'px'; W.pop.style.maxHeight = (window.innerHeight - r.bottom - 20) + 'px'; W.pop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px'; }
+  function place() { const r = W.el.getBoundingClientRect(), w = Math.min(600, window.innerWidth - 24); W.pop.style.width = w + 'px'; W.pop.style.top = (r.bottom + 8) + 'px'; W.pop.style.maxHeight = (window.innerHeight - r.bottom - 20) + 'px'; W.pop.style.left = Math.max(12, Math.min(window.innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + 'px'; }
   let curIdx = 0;
   function go(d) { HP.nav = Date.now(); const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; const n = t.children.length; curIdx = Math.max(0, Math.min(n - 1, curIdx + d)); t.children[curIdx].scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); mark(); }
-  function mark() { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; setTimeout(hpAuto, 0); [...t.children].forEach((c, i) => c.classList.toggle('on', i === curIdx)); const ctr = W.pop.querySelector('.hof2-ctr'); if (ctr) { ctr.replaceChildren(); [...t.children].forEach((_, i) => { const d = el('i', i === curIdx ? 'on' : ''); ctr.append(d); }); ctr.setAttribute('aria-label', (curIdx + 1) + ' of ' + t.children.length); } const pv = W.pop.querySelector('.hof2-prev'), nx = W.pop.querySelector('.hof2-next'); if (pv) pv.disabled = curIdx === 0; if (nx) nx.disabled = curIdx >= t.children.length - 1; }
+  function mark() { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; setTimeout(hpAuto, 0); [...t.children].forEach((c, i) => c.classList.toggle('on', i === curIdx)); W.pop.querySelectorAll('.hof2-face').forEach((f, i) => { f.classList.toggle('on', i === curIdx); f.setAttribute('aria-current', String(i === curIdx)); }); const ctr = W.pop.querySelector('.hof2-ctr'); if (ctr) { ctr.replaceChildren(); [...t.children].forEach((_, i) => { const d = el('i', i === curIdx ? 'on' : ''); ctr.append(d); }); ctr.setAttribute('aria-label', (curIdx + 1) + ' of ' + t.children.length); } const pv = W.pop.querySelector('.hof2-prev'), nx = W.pop.querySelector('.hof2-next'); if (pv) pv.disabled = curIdx === 0; if (nx) nx.disabled = curIdx >= t.children.length - 1; }
   function popPaint(first0) {
     const pop = W.pop; if (!pop) return; place();
     const keepScroll = !first0 && pop.querySelector('.hof2-track') ? curIdx : null;
@@ -163,8 +163,9 @@ window.CO_HOFINIT = function (api) {
     const x = btn('', 'hof2-x', popClose); x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     head.append(ht, x); pop.append(head);
     const list = members();
-    ht.append(el('small', '', list.length ? list.length + ' of 3 featured' + (list.length > 1 ? ' · swipe or use the arrows' : '') : 'Nobody featured right now'));
+    ht.append(el('small', '', list.length ? list.length + ' of 3 featured this week' : 'Nobody featured right now'));
     if (!list.length) { const e = el('div', 'hof2-empty'); e.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M16 8h16v10a8 8 0 0 1-16 0z" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/><path d="M16 11h-6a6 6 0 0 0 7 7M32 11h6a6 6 0 0 1-7 7" fill="none" stroke="#b8860b" stroke-width="2"/><path d="M24 26v6M17 40h14l-2-8H19z" fill="#f5c542" stroke="#b8860b" stroke-width="1.5"/></svg>'; e.append(el('b', '', 'No one featured right now'), el('small', '', S2.state && S2.state.canAward ? 'Pick up to 3 people to celebrate.' : 'The Creative Head picks who is featured here.')); pop.append(e); }
+    if (list.length > 1) { const fs = el('div', 'hof2-faces'); fs.setAttribute('aria-label', 'Jump to a person'); list.forEach((m, i) => { const fb = btn('', 'hof2-face'); fb.title = m.name; fb.setAttribute('aria-label', m.name); const im = new Image(); im.alt = ''; im.src = faceUrl(charOf(m.name)); im.onerror = () => im.remove(); fb.append(im, el('small', '', first(m.name))); fb.addEventListener('click', () => go(i - curIdx)); fs.append(fb); }); pop.append(fs); }
     const wrap = el('div', 'hof2-wrap'), track = el('div', 'hof2-track'); track.tabIndex = 0; track.setAttribute('aria-label', 'Team members');
     list.forEach((m) => {
       const ch = charOf(m.name), aw = m.awards[0], tg = aw ? tagOf(aw.tag) : null, color = aw ? tg[1] : m.stars.length ? '#ddff00' : '#c9b6ff';
@@ -194,8 +195,25 @@ window.CO_HOFINIT = function (api) {
       }
       if (aw) { const L2 = S2.awLinks ? S2.awLinks(aw) : [aw.link].filter(Boolean); if (L2.length) { const sc = el('div', 'hof2-shows n' + L2.length); L2.forEach((u, k) => { const t = el('div', 'hof2-show'); const a = el('a', 'hof2-show-a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Open ' + host(u); const tx2 = el('span', 'hof2-show-tx'); tx2.append(el('b', '', L2.length > 1 ? 'Creative ' + (k + 1) : 'Creative'), el('small', '', host(u) + ' ↗')); a.append(el('span', 'hof2-show-ic', linkIcon(u)), tx2); t.append(a, reactBar('rx:' + aw.id + ':c' + (k + 1))); sc.append(t); }); body.append(sc); } }
       if (aw && S2.state && S2.state.canEditAward && S2.award) tools.prepend(ibtn('Edit award', '<path d="M4 20h4L19 9l-4-4L4 16z"/>', () => { popClose(); S2.award(aw); }));
-      body.append(credits(m, aw, mon), row);
-      card.append(stage, body); track.append(card);
+      // hero (character + who they are) and three tabs: Cheers, Songs, Work
+      const q0 = body.querySelector(':scope > .hof2-quote'), sc0 = body.querySelector(':scope > .hof2-shows'); if (q0) q0.remove(); if (sc0) sc0.remove();
+      const cr = credits(m, aw, mon), cheersLine = cr.firstChild; if (cheersLine) cheersLine.remove();
+      const pCheers = el('div', 'hof2-pane'), pSongs = el('div', 'hof2-pane'), pWork = el('div', 'hof2-pane');
+      if (q0) pCheers.append(q0); if (cheersLine) pCheers.append(cheersLine); pCheers.append(row);
+      pSongs.append(...cr.childNodes); if (!pSongs.querySelector('.hof2-song') && !pSongs.querySelector('.hof2-ded-box')) pSongs.prepend(el('p', 'hof2-quiet', 'No songs yet. Dedicate one to ' + first(m.name) + '.'));
+      if (sc0) pWork.append(sc0); else pWork.append(el('p', 'hof2-quiet', aw ? 'No creative linked to this award.' : 'Creatives linked to an award show here.'));
+      const counts = { cheers: cheersLine ? cheersLine.querySelectorAll('.hof2-hl').length : 0, songs: pSongs.querySelectorAll('.hof2-song').length, work: sc0 ? sc0.querySelectorAll('.hof2-show').length : 0 };
+      const want = (W.ded === (aw && aw.id) || (W.fix && pSongs.querySelector('.hof2-ded-box'))) ? 'songs' : (W.tab || 'cheers');
+      const tabs = el('div', 'hof2-tabs'); tabs.setAttribute('role', 'tablist');
+      const panes = { cheers: pCheers, songs: pSongs, work: pWork };
+      [['cheers', 'Cheers'], ['songs', 'Songs'], ['work', 'Work']].forEach(([k, lab]) => {
+        const tb = btn('', 'hof2-tab' + (k === want ? ' on' : '')); tb.setAttribute('role', 'tab'); tb.setAttribute('aria-selected', String(k === want)); tb.append(el('span', '', lab)); if (counts[k]) tb.append(el('i', '', String(counts[k])));
+        tb.addEventListener('click', () => { W.tab = k; tabs.querySelectorAll('.hof2-tab').forEach((x) => { const on = x === tb; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); }); Object.entries(panes).forEach(([kk, pn]) => { pn.hidden = kk !== k; }); });
+        tabs.append(tb);
+      });
+      Object.entries(panes).forEach(([k, pn]) => { pn.hidden = k !== want; pn.setAttribute('role', 'tabpanel'); });
+      const hero = el('div', 'hof2-hero'); hero.append(stage, body);
+      card.append(hero, tabs, pCheers, pSongs, pWork); track.append(card);
     });
     const pv = btn('', 'hof2-arr hof2-prev', () => go(-1)); pv.setAttribute('aria-label', 'Previous teammate'); pv.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
     const nx = btn('', 'hof2-arr hof2-next', () => go(1)); nx.setAttribute('aria-label', 'Next teammate'); nx.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';

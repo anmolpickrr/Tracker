@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofui', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A cleaner Hall of Fame',
+    what: 'The Hall of Fame is wider and easier to read: the character sits beside the name, award and stats, and everyone featured is shown as a row of faces you can tap to jump to.',
+    does: 'Cheers, Songs and Work now have their own tabs with counts, so nothing is buried in one long column.',
+    how: 'Click the Hall of Fame chip at the top of any page.'
+  },
+  {
     id: '2026-12-18-songsearch', date: '2026-12-18', kind: 'new', who: 'all', title: 'Search any song to dedicate, and a now-playing bar',
     what: 'Dedicate a song now opens a search: type a song or artist, tap ▶ to hear it, then tap the song to dedicate it. Songs not yet in the team playlist are added for you.',
     does: 'The exact song you pick always plays, without ads. A slim bar at the bottom shows what is playing, with Pause and Stop. Songs saved earlier without a link show Pick the exact song so they play the right one.',

@@ -5675,3 +5675,37 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .hof2-now.paused .hof2-eq i { animation-play-state: paused; transform: scaleY(.35); }
 @keyframes hof-eq { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .hof2-eq i { animation: none; transform: scaleY(.6); } }
+/* Hall of Fame part 2 (18 Dec 2026, q): wider pop-up, hero row, faces to jump, Cheers / Songs / Work tabs */
+.hof2 { padding: 16px 16px 12px; gap: 12px; }
+.hof2-faces { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.hof2-face { flex: none; display: grid; justify-items: center; gap: 3px; width: 58px; padding: 6px 4px; border: 0; border-radius: 14px; background: transparent; color: var(--muted); cursor: pointer; }
+.hof2-face img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: top; background: color-mix(in srgb, var(--fg) 6%, var(--panel)); border: 2px solid transparent; transition: border-color .15s, transform .15s; }
+.hof2-face small { font-size: 11px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hof2-face:hover img { transform: translateY(-1px); }
+.hof2-face.on { color: var(--fg); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+.hof2-face.on img { border-color: var(--primary); }
+.hof2-face:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.hof2-ctr { display: none !important; }
+.hof2-card { gap: 12px; align-content: start; }
+.hof2-hero { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: center; }
+.hof2-hero .hof2-stage { height: 220px; }
+.hof2-hero .hof2-stage .pf { width: 190px; height: 190px; bottom: 16px; }
+.hof2-hero .hof2-stage::before { width: 170px; height: 170px; }
+.hof2-hero .hof2-b { padding: 0; gap: 6px; align-content: center; }
+.hof2-hero .hof2-name { font-size: 22px; letter-spacing: -.01em; line-height: 1.15; }
+.hof2-hero .hof2-stats { margin-top: 4px; }
+.hof2-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 5%, var(--panel)); }
+.hof2-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hof2-tab i { font-style: normal; font-size: 11px; min-width: 18px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--fg) 10%, transparent); color: var(--fg); }
+.hof2-tab.on { background: var(--raised); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 1px var(--line); }
+.hof2-tab.on i { background: var(--primary); color: #fff; }
+.hof2-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.hof2-pane { display: grid; gap: 10px; min-height: 92px; align-content: start; }
+.hof2-pane[hidden] { display: none; }
+.hof2-pane .hof2-quiet { margin: 6px 2px; font-size: 13px; color: var(--muted); }
+.hof2-pane .hof2-cr { padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--fg) 4%, var(--panel)); }
+.hof2-card.on .hof2-hero { animation: hof-hero .35s cubic-bezier(.2, .8, .2, 1); }
+@keyframes hof-hero { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hof2-card.on .hof2-hero { animation: none; } }
+@media (max-width: 560px) { .hof2-hero { grid-template-columns: 1fr; gap: 4px; text-align: center; } .hof2-hero .hof2-b { justify-items: center; } .hof2-hero .hof2-stage { height: 190px; } .hof2-hero .hof2-stage .pf { width: 170px; height: 170px; } .hof2-hero .hof2-name { font-size: 20px; } }
+.hof2 .hof2-arr { display: none; }
