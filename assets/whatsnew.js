@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-cards3', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives cards redesigned',
+    what: 'Each card now opens with the creative itself as a full-width cover, with a small +N when the folder has more files.',
+    does: 'Below it: brand and task ID, the title, designer with type and date, then the status. Cards without a preview show a calm placeholder that says where the creative opens.',
+    how: 'Sidebar → Creatives.'
+  },
+  {
     id: '2026-12-18-cards', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Tidier creative cards and a shorter WhatsApp update',
     what: 'Every creative card is now the same size: one preview height, a two-line title, and the status row lined up along the bottom.',
     does: 'The WhatsApp update now has only what matters: @owner, the brand in bold, then each ID with its status. The header, date, count and creative names are gone.',

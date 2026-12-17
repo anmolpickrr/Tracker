@@ -2007,16 +2007,17 @@
       box.style.setProperty('--cg-h', hue); box.classList.add('is-tile');
       const vid = CO.VIDEO.test(r.type || ''), car = /carousel/i.test(r.type || '');
       const ic = cgEl('span', 'cg-glyph'); ic.innerHTML = vid ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg>' : car ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="12" height="14" rx="2"/><path d="M3 8v8M21 8v8"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M5 17l4.5-4.5 3 3 2.5-2.5 4 4"/></svg>';
-      ph.replaceChildren(ic, cgEl('small', '', L.kind === 'folder' ? 'Open to preview' : L.kind === 'link' ? L.host : 'Preview'));
+      ph.replaceChildren(ic, cgEl('small', '', L.kind === 'folder' && CG.ff[L.id] === null ? 'Preview in viewer' : L.kind === 'folder' ? 'Open to preview' : 'Opens ' + (L.host || 'link').replace(/^www\./, '')));
       return box;
     }
-    const show = files.filter((f) => f.thumb).slice(0, 3);
-    if (show.length) {
-      const st = cgEl('div', 'cg-stack n' + show.length);
-      show.slice().reverse().forEach((f, k) => { const card = cgEl('div', 'cg-sc s' + (show.length - 1 - k)); card.append(cgImg(f.thumb)); if (f.video) card.append(cgEl('i', 'cg-play', '▶')); st.append(card); });
-      box.append(st); box.classList.add('has-stack');
+    // one clean cover: the first file with a thumbnail fills the preview; the file count sits in a corner
+    const first = files.find((f) => f.thumb);
+    if (first) {
+      const cv = cgEl('div', 'cg-cover'); cv.append(cgImg(first.thumb));
+      if (first.video) cv.append(cgEl('i', 'cg-play', '▶'));
+      box.append(cv); box.classList.add('has-stack');
     }
-    if (files.length > 1) box.append(cgEl('span', 'cg-n', files.length + ' files'));
+    if (files.length > 1) box.append(cgEl('span', 'cg-n', '+' + (files.length - 1)));
     return box;
   }
   dash.draw('creatives', (el) => {
@@ -2051,8 +2052,9 @@
       const meta = cgEl('div', 'cg-m');
       const hue = [...String(r.brand)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
       const brand = cgEl('div', 'cg-brand'); const dot = cgEl('i', 'cg-bdot'); dot.style.setProperty('--cg-h', hue); brand.append(dot, cgEl('span', '', r.brand));
-      const who = cgEl('div', 'cg-who'); who.append(cgEl('span', 'cg-id', r.id || '—'), cgEl('span', '', r.designers || 'Unassigned'));
-      const foot = cgEl('div', 'cg-f'); foot.append(CO.chip(r), cgEl('span', 'cg-d', [r.type, r.eta ? CO.fmtDate(r.eta) : ''].filter(Boolean).join(' · ')));
+      brand.append(cgEl('em', 'cg-id', r.id || '—'));
+      const who = cgEl('div', 'cg-who'); who.append(cgEl('span', '', r.designers || 'Unassigned'), cgEl('span', 'cg-d', [r.type, r.eta ? CO.fmtDate(r.eta) : ''].filter(Boolean).join(' · ')));
+      const foot = cgEl('div', 'cg-f'); foot.append(CO.chip(r));
       meta.append(brand, cgEl('div', 'cg-t', CO.topicText(r) || '—'), who, foot);
       c.append(cgThumb(r), meta);
       if (CG.pick) { c.classList.add('pickable'); c.classList.toggle('picked', CG.sel.has(r.uid)); c.setAttribute('aria-pressed', String(CG.sel.has(r.uid))); const tick = cgEl('span', 'cg-tick'); tick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'; c.append(tick); }
