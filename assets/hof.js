@@ -183,7 +183,7 @@ window.CO_HOFINIT = function (api) {
         const pick = [...ok].filter((n) => !featured.has(n)).map((n) => ({ n, lw: q(lastWk, n), tw: q(thisWk, n) })).filter((x) => x.lw + x.tw > 0).sort((a, b) => b.lw - a.lw || b.tw - a.tw)[0];
         if (pick) rows.push(sugRow('feat', 'star', 'Feature ' + first(pick.n) + '?', pick.lw ? pick.lw + ' delivered last week' + (pick.tw ? ' · ' + pick.tw + ' this week' : '') : pick.tw + ' delivered this week', btn('Feature', 'co-btn sm hof2-sug-go', () => { popClose(); S2.award({ who: pick.n }); })));
       }
-      month.filter((x) => x.qty >= 10 && ok.has(x.name) && x.name !== me).sort((a, b) => b.qty - a.qty).slice(0, 2).forEach((x) => {
+      month.filter((x) => x.qty >= 10 && featured.has(x.name) /* featured people only */ && x.name !== me).sort((a, b) => b.qty - a.qty).slice(0, 2).forEach((x) => {
         const step = STEPS.find((v) => x.qty >= v); rows.push(sugRow('ms', 'up', first(x.name) + ' crossed ' + step + ' this month', x.qty + ' creatives since the 1st', S2.cheerBtn ? S2.cheerBtn('pw:' + x.name + ':' + mon, true) : null));
       });
       let cheers = 0, songs = 0; const ids = new Set((st.awards || []).map((a) => a.id));

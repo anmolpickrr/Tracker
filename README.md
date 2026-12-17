@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**For you, featured only (18 Dec 2026, z):** Milestone rows in `suggestions()` are now limited to people who are currently featured (`featured.has`). Previously they included every eligible team member.
+
 **Online for everyone (18 Dec 2026, y):** `presence` now needs Viewer, not Admin. Non-admins get only online people as `{name, photo, online, me}` (`slim: true`), with no page, activity or email. The top-bar pill shows for everyone. For non-admins it lists names only, can't be clicked and polls every 30s. The Live team activity card stays Admin-only. Needs the Code.gs update on Shiprocket.
 
 **Hall of Fame v6 (18 Dec 2026, x):** The pop-up is now 440px wide with a 112px hero. Stat chips, rows and suggestions are outlined `--panel` cards with coloured dots instead of tinted fills. Tabs are `.seg`-style pills. Icons are circles with a hairline border, like `.kpi-ico`. Buttons are pills.
