@@ -2229,7 +2229,12 @@
         const embed = (why) => { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; box.replaceWith(fr); if (why) { const n = cgEl('p', 'cg-brief-why', why); fr.before(n); } };
         const show = (html) => { if (!box.isConnected) return; box.replaceChildren(cgCleanDoc(html)); };
         if (CG.bd[B.doc]) show(CG.bd[B.doc]);
-        else post({ action: 'briefDoc', id: B.doc }).then((res) => { if (res && res.ok && res.html) { CG.bd[B.doc] = res.html; show(res.html); } else if (box.isConnected) embed('The dashboard cannot read this brief. If Google asks for access, open it in a new tab, or share the doc with the dashboard account.'); }).catch(() => { if (box.isConnected) embed(''); });
+        else post({ action: 'briefDoc', id: B.doc }).then((res) => {
+          if (res && res.ok && res.html) { CG.bd[B.doc] = res.html; show(res.html); return; }
+          if (!box.isConnected) return;
+          const c = res && res.code;
+          embed(c === 404 || c === 403 ? 'The dashboard\'s Google account cannot open this brief (Google says ' + c + '). Share the doc, or the Drive it is in, with the dashboard account as Viewer.' : 'The dashboard could not read this brief' + (c ? ' (Google says ' + c + ')' : '') + '.');
+        }).catch((e) => { if (box.isConnected) embed(/unknown/i.test(e && e.message || '') ? 'The dashboard\'s server has not been updated yet, so the brief is shown the old way.' : 'The dashboard could not read this brief: ' + String(e && e.message || e).slice(0, 120)); });
       }
       else if (B.embed) { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; pane.append(fr); }
       else if (B.text) pane.append(cgEl('div', 'cg-brief-tx', B.text));
