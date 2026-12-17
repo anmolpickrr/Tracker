@@ -5709,3 +5709,22 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 @media (prefers-reduced-motion: reduce) { .hof2-card.on .hof2-hero { animation: none; } }
 @media (max-width: 560px) { .hof2-hero { grid-template-columns: 1fr; gap: 4px; text-align: center; } .hof2-hero .hof2-b { justify-items: center; } .hof2-hero .hof2-stage { height: 190px; } .hof2-hero .hof2-stage .pf { width: 170px; height: 170px; } .hof2-hero .hof2-name { font-size: 20px; } }
 .hof2 .hof2-arr { display: none; }
+/* Hall of Fame part 3 (18 Dec 2026, r): glow, backdrops, milestone badges */
+.hof2-stage[data-bg] { border-radius: 18px; }
+.hof2-stage[data-bg="dots"] { background: radial-gradient(color-mix(in srgb, var(--hc) 45%, transparent) 1.6px, transparent 2px) 0 0 / 14px 14px; }
+.hof2-stage[data-bg="confetti"] { background: radial-gradient(circle at 12% 20%, #ddff00 0 3px, transparent 3.5px), radial-gradient(circle at 80% 15%, #ff7a1a 0 3px, transparent 3.5px), radial-gradient(circle at 28% 70%, #7c5cff 0 2.5px, transparent 3px), radial-gradient(circle at 88% 62%, #2bd4c5 0 2.5px, transparent 3px), radial-gradient(circle at 55% 12%, #ff5fa2 0 2px, transparent 2.5px), radial-gradient(circle at 66% 85%, #ddff00 0 2px, transparent 2.5px), radial-gradient(circle at 8% 88%, #ff7a1a 0 2px, transparent 2.5px); }
+.hof2-stage[data-bg="stripes"] { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hc) 16%, transparent) 0 10px, transparent 10px 22px); }
+.hof2-stage[data-bg="grid"] { background: linear-gradient(color-mix(in srgb, var(--hc) 22%, transparent) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, color-mix(in srgb, var(--hc) 22%, transparent) 1px, transparent 1px) 0 0 / 18px 18px; }
+.hof2-stage[data-bg="rings"] { background: repeating-radial-gradient(circle at 50% 58%, transparent 0 14px, color-mix(in srgb, var(--hc) 20%, transparent) 14px 15.5px); }
+.hp-sw { display: flex; flex-wrap: wrap; gap: 8px; }
+.hp-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: var(--sw, transparent); cursor: pointer; padding: 0; }
+.hp-swatch.auto { background: conic-gradient(#7c5cff 0 33%, #ddff00 0 66%, #ff7a1a 0); }
+.hp-swatch.on { box-shadow: 0 0 0 2px var(--raised), 0 0 0 4px var(--fg); }
+.hp-swatch:focus-visible, .hp-bg:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hp-bgs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.hp-bg { display: grid; gap: 4px; justify-items: center; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); cursor: pointer; color: var(--muted); font-size: 11px; }
+.hp-bg.on { border-color: var(--primary); color: var(--fg); box-shadow: 0 0 0 1px var(--primary); }
+.hp-bgt { display: block; width: 100%; height: 40px; border-radius: 8px; }
+.hp-bgt::before, .hp-bgt::after { display: none; }
+.hof2-badge.ms { background: color-mix(in srgb, var(--fg) 6%, var(--panel)); border-color: var(--line); color: var(--fg); }
+@media (max-width: 560px) { .hp-bgs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

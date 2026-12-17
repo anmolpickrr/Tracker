@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofstyle', date: '2026-12-18', kind: 'new', who: 'all', title: 'Make your character yours: glow, backdrop and badges',
+    what: 'In My character you can now pick a glow colour and a backdrop (dots, confetti, stripes, grid or rings) for your character.',
+    does: 'They show wherever your character appears in the Hall of Fame. Featured people also earn badges automatically: songs dedicated, Crowd favourite (3+ cheers) and Multi-award.',
+    how: 'Hall of Fame → My character → Glow / Backdrop → Save.'
+  },
+  {
     id: '2026-12-18-hofui', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A cleaner Hall of Fame',
     what: 'The Hall of Fame is wider and easier to read: the character sits beside the name, award and stats, and everyone featured is shown as a row of faces you can tap to jump to.',
     does: 'Cheers, Songs and Work now have their own tabs with counts, so nothing is buried in one long column.',

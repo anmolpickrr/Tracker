@@ -39,6 +39,10 @@ window.CO_HOFINIT = function (api) {
   const PROFS = [['designer', 'Designer'], ['video', 'Video editor'], ['writer', 'Copywriter']];
   const MOVES = [['bounce', 'Bounce'], ['wiggle', 'Wiggle'], ['jump', 'Jump for joy'], ['groove', 'Groove'], ['shuffle', 'Side shuffle'], ['flip', 'Backflip'], ['spin', 'Turnaround'], ['shake', 'Happy shake'], ['float', 'Float'], ['stomp', 'Power stomp'], ['strut', 'Strut'], ['nod', 'Nod along'], ['zoom', 'Zoom'], ['powerup', 'Power up']];
   const P = (k) => PERSONAS.find((x) => x[0] === k) || PERSONAS[0];
+  // personal touches: a glow colour and a backdrop behind the character (the drawings themselves are never recoloured)
+  const GLOWS = [['', 'Award colour'], ['#7c5cff', 'Violet'], ['#ddff00', 'Lime'], ['#ff7a1a', 'Orange'], ['#2bd4c5', 'Teal'], ['#ff5fa2', 'Pink'], ['#5aa9ff', 'Sky']];
+  const BGS = [['', 'Plain'], ['dots', 'Dots'], ['confetti', 'Confetti'], ['stripes', 'Stripes'], ['grid', 'Grid'], ['rings', 'Rings']];
+  const dress = (stage, c, fallback) => { const g = GLOWS.some((x) => x[0] && x[0] === c.glow) ? c.glow : fallback; if (g) stage.style.setProperty('--hc', g); if (BGS.some((x) => x[0] && x[0] === c.bg)) stage.dataset.bg = c.bg; else delete stage.dataset.bg; };
   // drawings with visible defects (stray pieces, broken hands or limbs), checked by eye Dec 2026: never offered or shown;
   // anyone who had one gets the same character in another craft
   const BROKEN = new Set(['orangepuff-writer', 'bear-video', 'dragon-writer', 'frog-writer', 'squirrel-writer', 'streetgirl-designer', 'streetgirl-writer', 'thumbsguy-video', 'nerd-designer', 'blob-video', 'dj-writer']);
@@ -146,7 +150,7 @@ window.CO_HOFINIT = function (api) {
     popPaint(true); requestAnimationFrame(() => W.pop && W.pop.classList.add('in'));
     setTimeout(() => { const t = W.pop && W.pop.querySelector('.hof2-track'); if (t) t.focus({ preventScroll: true }); }, 60);
   }
-  function popClose() { hpStop(); HP.opened = ''; if (W.pop) { const p = W.pop; p.classList.remove('in'); setTimeout(() => p.remove(), 200); } W.pop = null; }
+  function popClose() { hpStop(); HP.opened = ''; W.ded = ''; W.dedQ = ''; W.fix = ''; if (W.pop) { const p = W.pop; p.classList.remove('in'); setTimeout(() => p.remove(), 200); } W.pop = null; }
   document.addEventListener('click', (e) => { if (W.pop && e.target.isConnected && !W.pop.contains(e.target) && !e.target.closest('.hof-w') && !e.target.closest('dialog')) popClose(); });
   document.addEventListener('keydown', (e) => { if (!W.pop) return; if (e.key === 'Escape') popClose(); else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.target.closest('input,textarea')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); } });
   window.addEventListener('resize', () => { if (W.pop) place(); });
@@ -171,7 +175,7 @@ window.CO_HOFINIT = function (api) {
       const ch = charOf(m.name), aw = m.awards[0], tg = aw ? tagOf(aw.tag) : null, color = aw ? tg[1] : m.stars.length ? '#ddff00' : '#c9b6ff';
       const card = el('article', 'hof2-card'); card.dataset.name = m.name; if (aw) card.dataset.aw = aw.id; card.style.setProperty('--hc', color); card.setAttribute('aria-label', m.name);
       const stage = el('div', 'hof2-stage');
-      stage.append(figure(ch, { label: m.name, crown: !!m.awards.find((a) => a.tag === 'best-performer'), sparkle: aw || m.stars.length ? color : '' }));
+      dress(stage, ch, ''); stage.append(figure(ch, { label: m.name, crown: !!m.awards.find((a) => a.tag === 'best-performer'), sparkle: aw || m.stars.length ? color : '' }));
       stage.addEventListener('click', () => { const f = stage.querySelector('.pf'); const mv = MOVES[(MOVES.findIndex((v) => f.classList.contains('mv-' + v[0])) + 1) % MOVES.length][0]; f.className = f.className.replace(/mv-\w+/, 'mv-' + mv); });
       const body = el('div', 'hof2-b');
       const nm = el('b', 'hof2-name', m.name); const per = P(ch.persona); const sub = el('small', 'hof2-sub', (m.role || 'Team') + ' · ' + per[1]);
@@ -203,6 +207,10 @@ window.CO_HOFINIT = function (api) {
       pSongs.append(...cr.childNodes); if (!pSongs.querySelector('.hof2-song') && !pSongs.querySelector('.hof2-ded-box')) pSongs.prepend(el('p', 'hof2-quiet', 'No songs yet. Dedicate one to ' + first(m.name) + '.'));
       if (sc0) pWork.append(sc0); else pWork.append(el('p', 'hof2-quiet', aw ? 'No creative linked to this award.' : 'Creatives linked to an award show here.'));
       const counts = { cheers: cheersLine ? cheersLine.querySelectorAll('.hof2-hl').length : 0, songs: pSongs.querySelectorAll('.hof2-song').length, work: sc0 ? sc0.querySelectorAll('.hof2-show').length : 0 };
+      { const add = (t, tip) => { const q = badges.querySelector('.hof2-quiet'); if (q) q.remove(); const b = el('span', 'hof2-badge ms', t); b.title = tip; badges.append(b); };
+        if (counts.songs) add('♫ ' + counts.songs + (counts.songs === 1 ? ' song' : ' songs'), 'Songs dedicated to ' + first(m.name));
+        if (counts.cheers >= 3) add('👏 Crowd favourite', counts.cheers + ' people cheered ' + first(m.name));
+        if (m.awards.length >= 2) add('🏆 Multi-award', m.awards.length + ' awards at once'); }
       const want = (W.ded === (aw && aw.id) || (W.fix && pSongs.querySelector('.hof2-ded-box'))) ? 'songs' : (W.tab || 'cheers');
       const tabs = el('div', 'hof2-tabs'); tabs.setAttribute('role', 'tablist');
       const panes = { cheers: pCheers, songs: pSongs, work: pWork };
@@ -412,7 +420,7 @@ window.CO_HOFINIT = function (api) {
   let K = null;
   function pick() {
     const me = myDesigner() || (A.user && A.user.name) || '', cur = charOf(me), prof0 = SD().myProf && SD().myProf();
-    K = { c: { persona: cur.persona, prof: cur.prof, move: cur.move || P(cur.persona)[3] }, tagline: prof0 && prof0.tagline || '' };
+    K = { c: { persona: cur.persona, prof: cur.prof, move: cur.move || P(cur.persona)[3], glow: cur.glow || '', bg: cur.bg || '' }, tagline: prof0 && prof0.tagline || '' };
     let d = document.getElementById('hof-pick');
     if (!d) { d = el('dialog', 'co-dialog hof-pick'); d.id = 'hof-pick'; d.setAttribute('aria-label', 'Choose your character'); document.body.append(d); }
     paintPick(); if (!d.open) d.showModal();
@@ -424,7 +432,7 @@ window.CO_HOFINIT = function (api) {
     const x = btn('', 'hof2-x', () => d.close()); x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     head.append(ht, x);
     const body = el('div', 'hp-b');
-    const pv = el('div', 'hp-pv'); const stage = el('div', 'hof2-stage big'); stage.style.setProperty('--hc', '#ddff00'); stage.append(figure(K.c, { label: 'Your character', sparkle: '#ddff00' }));
+    const pv = el('div', 'hp-pv'); const stage = el('div', 'hof2-stage big'); stage.style.setProperty('--hc', '#ddff00'); dress(stage, K.c, '#ddff00'); stage.append(figure(K.c, { label: 'Your character', sparkle: K.c.glow || '#ddff00' }));
     const per = P(K.c.persona); pv.append(stage, el('b', 'hp-name', per[1]), el('small', 'hp-vibe', per[2]));
     const tl = el('input', 'co-input'); tl.placeholder = 'Your tagline (e.g. "Kerning is my cardio")'; tl.maxLength = 80; tl.value = K.tagline; tl.setAttribute('aria-label', 'Tagline'); tl.addEventListener('input', () => { K.tagline = tl.value; }); pv.append(tl);
     const ctl = el('div', 'hp-ctl');
@@ -437,6 +445,11 @@ window.CO_HOFINIT = function (api) {
     const mv = el('div', 'hp-moves');
     MOVES.forEach(([v, t]) => { const b = btn(t, 'stu-chip' + (K.c.move === v ? ' on' : ''), () => { K.c.move = v; paintPick(); }); b.setAttribute('aria-pressed', String(K.c.move === v)); mv.append(b); });
     ctl.append(mv);
+    const gl = el('div', 'hp-sw'); gl.setAttribute('role', 'radiogroup'); gl.setAttribute('aria-label', 'Glow colour');
+    GLOWS.forEach(([v, t]) => { const b = btn('', 'hp-swatch' + ((K.c.glow || '') === v ? ' on' : '') + (v ? '' : ' auto'), () => { K.c.glow = v; paintPick(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String((K.c.glow || '') === v)); b.setAttribute('aria-label', t); b.title = t; if (v) b.style.setProperty('--sw', v); gl.append(b); });
+    const bgs = el('div', 'hp-bgs'); bgs.setAttribute('role', 'radiogroup'); bgs.setAttribute('aria-label', 'Backdrop');
+    BGS.forEach(([v, t]) => { const b = btn('', 'hp-bg' + ((K.c.bg || '') === v ? ' on' : ''), () => { K.c.bg = v; paintPick(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String((K.c.bg || '') === v)); const tile = el('span', 'hof2-stage hp-bgt'); tile.style.setProperty('--hc', K.c.glow || '#7c5cff'); if (v) tile.dataset.bg = v; b.append(tile, el('small', '', t)); bgs.append(b); });
+    ctl.append(el('h4', '', 'Glow'), gl, el('h4', '', 'Backdrop'), bgs);
     body.append(pv, ctl);
     const foot = el('div', 'hp-f');
     foot.append(el('small', 'co-note', 'Original characters, art made free with Pollinations.ai.'), btn('Cancel', 'co-btn ghost', () => d.close()));
@@ -552,7 +565,7 @@ window.CO_HOFINIT = function (api) {
       st.textContent = ul.children.length ? '' : 'No clean match. Try the song with its artist.';
     };
     inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 280); });
-    inp.addEventListener('keydown', (e) => e.stopPropagation());
+    inp.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     setTimeout(run, 0);
     return w;
   }
