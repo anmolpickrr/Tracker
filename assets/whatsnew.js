@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofguard', date: '2026-12-18', kind: 'fixed', who: 'admin', title: 'Awards go only to eligible people',
+    what: 'The server now refuses a Hall of Fame award for anyone who isn\'t an active team member, or for the Creative Head.',
+    does: 'Nobody can feature an ineligible person, even from outside the page.',
+    how: 'Nothing to do. Existing awards are untouched.'
+  },
+  {
     id: '2026-12-18-hofv4', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A brighter Hall of Fame, and "For you" shows only what\'s yours',
     what: 'The Hall of Fame has colourful stat chips, a violet active tab and a cleaner "For you" box.',
     does: 'People with Hall of Fame access (Feature or Full control) see who to feature next and team milestones, among eligible people only. Everyone else sees only their own milestones and cheers, and other people\'s delivery counts are hidden.',

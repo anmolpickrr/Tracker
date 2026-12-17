@@ -3379,6 +3379,11 @@ const AWARD_TAGS = ['best-performer', 'best-creative', 'top-contributor', 'risin
 function awardSave_(b, u) {
   const who = clean_(b.who).slice(0, 80), title = clean_(b.title).slice(0, 40), tag = AWARD_TAGS.indexOf(clean_(b.tag)) >= 0 ? clean_(b.tag) : 'custom';
   if (!who || !title) return { ok: false, error: 'Pick a person and an award.' };
+  { // only eligible people: active team members, not the Creative Head (same rule as the page's picker)
+    const tm = teamMembers_(), cur0 = id ? studioRows_('Awards', AWARD_HEAD).rows.filter(function (r) { return String(r[0]) === id; })[0] : null;
+    const ok = tm.some(function (m) { return m && m.name === who && m.status !== 'Inactive' && !/creative head/i.test(m.role || '') && !/^anmol\b/i.test(m.name); });
+    if (tm.length && !ok && !(cur0 && String(cur0[1]) === who)) return { ok: false, error: who + ' can\'t be featured: only active team members can.' };
+  }
   const link = clean_(b.link).slice(0, 500); if (link && !/^https:\/\//.test(link)) return { ok: false, error: 'The link should start with https://' };
   const link2 = clean_(b.link2).slice(0, 500); if (link2 && !/^https:\/\//.test(link2)) return { ok: false, error: 'The second link should start with https://' };
   const until = /^\d{4}-\d{2}-\d{2}$/.test(String(b.until || '')) ? String(b.until) : '';
