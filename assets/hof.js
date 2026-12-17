@@ -39,20 +39,25 @@ window.CO_HOFINIT = function (api) {
   const PROFS = [['designer', 'Designer'], ['video', 'Video editor'], ['writer', 'Copywriter']];
   const MOVES = [['bounce', 'Bounce'], ['wiggle', 'Wiggle'], ['jump', 'Jump for joy'], ['groove', 'Groove'], ['shuffle', 'Side shuffle'], ['flip', 'Backflip'], ['spin', 'Turnaround'], ['shake', 'Happy shake'], ['float', 'Float'], ['stomp', 'Power stomp'], ['strut', 'Strut'], ['nod', 'Nod along'], ['zoom', 'Zoom'], ['powerup', 'Power up']];
   const P = (k) => PERSONAS.find((x) => x[0] === k) || PERSONAS[0];
+  // drawings with visible defects (stray pieces, broken hands or limbs), checked by eye Dec 2026: never offered or shown;
+  // anyone who had one gets the same character in another craft
+  const BROKEN = new Set(['orangepuff-writer', 'bear-video', 'dragon-writer', 'frog-writer', 'squirrel-writer', 'streetgirl-designer', 'streetgirl-writer', 'thumbsguy-video', 'nerd-designer', 'blob-video', 'dj-writer']);
+  const isBroken = (c) => BROKEN.has(c.persona + '-' + c.prof);
+  const clean = (c) => { if (!isBroken(c)) return c; const pr = ['designer', 'video', 'writer'].find((x) => !BROKEN.has(c.persona + '-' + x)); return Object.assign({}, c, { prof: pr || 'designer' }); };
   const profOfRole = (role) => (/video|editor|motion|film|reel|animat/i.test(role || '') ? 'video' : /copy|writer|content|script/i.test(role || '') ? 'writer' : 'designer');
   const hash = (s) => { let h = 0; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
   const ART = 'assets/chars/';
-  const artUrl = (c) => ART + c.persona + '-' + c.prof + '.webp';
-  const faceUrl = (c) => ART + (PERSONAS.some((x) => x[0] === c.persona) ? c.persona : (charOf ? 'hoodiekid' : c.persona)) + '-' + c.prof + '-face.webp';
+  const artUrl = (c0) => { const c = clean(c0); return ART + c.persona + '-' + c.prof + '.webp'; };
+  const faceUrl = (c0) => { const c = clean(c0); return ART + (PERSONAS.some((x) => x[0] === c.persona) ? c.persona : (charOf ? 'hoodiekid' : c.persona)) + '-' + c.prof + '-face.webp'; };
   // everyone has a character: their own pick, or one chosen for them until they pick
   function charOf(name) {
     const p = SD().profOf ? SD().profOf(name) : null;
     // characters from the earlier set move to their closest new one
     const OLD = { gadget: 'nerd', rascal: 'hoodiekid', villager: 'bluehood', ninja: 'beanie', snacky: 'bear', brainy: 'grumpy', spiky: 'orangepuff', astro: 'blob', bot: 'blob', octo: 'blob', cat: 'dj', mad: 'nerd', panda: 'panda', cop: 'capkid', star: 'streetgirl', racer: 'squirrel', monk: 'dragon', pirate: 'thumbsguy', supergirl: 'streetgirl' };
-    if (p && p.char && p.char.persona) { const c = Object.assign({ chosen: true }, p.char); if (!PERSONAS.some((x) => x[0] === c.persona)) c.persona = OLD[c.persona] || PERSONAS[0][0]; return c; }
+    if (p && p.char && p.char.persona) { const c = Object.assign({ chosen: true }, p.char); if (!PERSONAS.some((x) => x[0] === c.persona)) c.persona = OLD[c.persona] || PERSONAS[0][0]; return clean(c); }
     const role = EF.role(name) || '';
     const k = PERSONAS[hash(name) % PERSONAS.length];
-    return { persona: k[0], prof: profOfRole(role), move: k[3], chosen: false };
+    return clean({ persona: k[0], prof: profOfRole(role), move: k[3], chosen: false });
   }
   // a character, animated
   function figure(c, opts) {
@@ -365,10 +370,10 @@ window.CO_HOFINIT = function (api) {
     const tl = el('input', 'co-input'); tl.placeholder = 'Your tagline (e.g. "Kerning is my cardio")'; tl.maxLength = 80; tl.value = K.tagline; tl.setAttribute('aria-label', 'Tagline'); tl.addEventListener('input', () => { K.tagline = tl.value; }); pv.append(tl);
     const ctl = el('div', 'hp-ctl');
     const seg = el('div', 'pm-seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Your craft');
-    PROFS.forEach(([v, t]) => { const b = btn(t, 'pm-opt' + (K.c.prof === v ? ' on' : ''), () => { K.c.prof = v; paintPick(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(K.c.prof === v)); seg.append(b); });
+    PROFS.forEach(([v, t]) => { const b = btn(t, 'pm-opt' + (K.c.prof === v ? ' on' : ''), () => { K.c.prof = v; if (isBroken(K.c)) { const k2 = PERSONAS.find(([x]) => !BROKEN.has(x + '-' + v)); K.c.persona = k2[0]; K.c.move = k2[3]; } paintPick(); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(K.c.prof === v)); seg.append(b); });
     ctl.append(el('h4', '', 'Your craft'), seg, el('h4', '', 'Character'));
     const grid = el('div', 'hp-grid');
-    PERSONAS.forEach(([k, n]) => { const b = btn('', 'hp-opt' + (K.c.persona === k ? ' on' : ''), () => { K.c.persona = k; K.c.move = P(k)[3]; paintPick(); }); b.setAttribute('aria-pressed', String(K.c.persona === k)); b.append(figure({ persona: k, prof: K.c.prof, move: P(k)[3] }, { label: '', still: true }), el('small', '', n)); grid.append(b); });
+    PERSONAS.forEach(([k, n]) => { if (BROKEN.has(k + '-' + K.c.prof)) return; const b = btn('', 'hp-opt' + (K.c.persona === k ? ' on' : ''), () => { K.c.persona = k; K.c.move = P(k)[3]; paintPick(); }); b.setAttribute('aria-pressed', String(K.c.persona === k)); b.append(figure({ persona: k, prof: K.c.prof, move: P(k)[3] }, { label: '', still: true }), el('small', '', n)); grid.append(b); });
     ctl.append(grid, el('h4', '', 'Your move'));
     const mv = el('div', 'hp-moves');
     MOVES.forEach(([v, t]) => { const b = btn(t, 'stu-chip' + (K.c.move === v ? ' on' : ''), () => { K.c.move = v; paintPick(); }); b.setAttribute('aria-pressed', String(K.c.move === v)); mv.append(b); });

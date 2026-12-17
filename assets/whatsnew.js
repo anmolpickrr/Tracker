@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-chars', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Characters with drawing flaws removed',
+    what: 'We checked every character drawing and removed the 11 that had flaws, such as floating pieces or broken hands.',
+    does: 'If you had one of them, you now see the same character in a clean drawing for another craft. Everything else about your character stays the same.',
+    how: 'Nothing to do. Pick a different character anytime from My character.'
+  },
+  {
     id: '2026-12-18-hofplay', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Dedicated songs play straight away, without ads',
     what: 'In the Hall of Fame, a dedicated song now plays a clean 20-second clip of that exact song, with no ads and no video to load.',
     does: 'The dashboard finds the song\'s official preview by its name and artist. Songs without a link can now play too. If no exact match is found, the song\'s own YouTube or Spotify link plays as before.',
