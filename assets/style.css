@@ -5766,3 +5766,24 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .hof2-sug.ms .hof2-sug-i { background: #ff7a2f; color: #fff; }
 .hof2-sug.love .hof2-sug-i { background: #ddff00; color: #1e1e1e; }
 .hof2-sug-go { background: var(--primary) !important; color: #fff !important; border-color: transparent !important; }
+
+/* Hall of Fame v5: dashboard proportions. Card radius = --radius, inner blocks = --radius-md / --radius-sm, tighter hero. */
+.hof2 { border-radius: var(--radius); padding: 18px 18px 14px; gap: 12px; }
+.hof2-hero { grid-template-columns: 160px minmax(0, 1fr); gap: 14px; }
+.hof2-hero .hof2-stage { height: 176px; }
+.hof2-hero .hof2-stage .pf { width: 152px; height: 152px; bottom: 12px; }
+.hof2-hero .hof2-stage::before { width: 136px; height: 136px; }
+.hof2-card h3, .hof2-name { font-size: 22px; }
+.hof2-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px; }
+.hof2-stats span { border-radius: var(--radius-sm); padding: 7px 6px; }
+.hof2-stats b { font-size: 15px; } .hof2-stats small { font-size: 11px; }
+.hof2-tabs { border-radius: var(--radius-md); padding: 4px; }
+.hof2-tab { border-radius: 14px; padding: 8px 10px; }
+.hof2-pane > *, .hof2-line, .hof2-song, .hof2-quote { border-radius: var(--radius-md); }
+.hof2-for { border-radius: var(--radius); padding: 14px; gap: 8px; }
+.hof2-sug { border-radius: var(--radius-md); padding: 8px 10px; }
+.hof2-sug-i { width: 34px; height: 34px; border-radius: var(--radius-sm); }
+.hof2-sug .co-btn, .hof2-sug .stu-cheer { min-height: 34px; padding-block: 6px; }
+.hof2-for-p small { border-radius: 999px; }
+.hof2-now { border-radius: var(--radius-md); overflow: hidden; }
+.hof2-foot { padding-top: 10px; }

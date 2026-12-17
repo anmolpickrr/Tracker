@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofsize', date: '2026-12-18', kind: 'improved', who: 'all', title: 'Hall of Fame sized like the rest of the dashboard',
+    what: 'The Hall of Fame pop-up is narrower, its character is smaller, and its corners now match the dashboard\'s cards.',
+    does: 'It feels lighter and lines up with the rest of the UI.',
+    how: 'Open the Hall of Fame.'
+  },
+  {
     id: '2026-12-18-hofguard', date: '2026-12-18', kind: 'fixed', who: 'admin', title: 'Awards go only to eligible people',
     what: 'The server now refuses a Hall of Fame award for anyone who isn\'t an active team member, or for the Creative Head.',
     does: 'Nobody can feature an ineligible person, even from outside the page.',
