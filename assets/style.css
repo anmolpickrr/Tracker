@@ -5481,3 +5481,7 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-ext, .cg-empty { background: var(--panel); color: var(--fg-2, var(--fg)); border: 1px solid var(--line); }
 .cg-ext b, .cg-empty b { color: var(--fg); } .cg-ext small, .cg-empty small { color: var(--muted); }
 .cg-dlg::backdrop { background: rgba(10, 10, 14, .5); }
+/* a background check: the green dot breathes, nothing else changes */
+.co-sync-dot.pulse { animation: sync-breathe 1.2s ease-in-out infinite; }
+@keyframes sync-breathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok, #6c3) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+@media (prefers-reduced-motion: reduce) { .co-sync-dot.pulse { animation: none; } }

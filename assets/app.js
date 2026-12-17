@@ -179,7 +179,7 @@
     if (A.mode !== 'auth') { const { url, key } = conn(); if (!url || !key) { S.status = 'unconfigured'; renderAll(); return; } }
     if (S.status !== 'ok') S.status = 'loading';
     // a refresh of data already on screen only updates the sync pill (the page redraws once, when the new data is in)
-    const wasOk = S.status === 'ok'; S.refreshing = true; S.refreshAt = Date.now(); if (wasOk) { try { syncControls(); dash.draw('sync-text'); } catch (e) { renderAll(); } } else renderAll();
+    const wasOk = S.status === 'ok'; S.refreshing = true; S.refreshAt = Date.now(); if (wasOk) { try { syncControls(); dash.draw('sync-text'); dash.draw('sync-dot'); } catch (e) { renderAll(); } } else renderAll();
     try {
       const body = A.mode === 'auth' ? await callApi(Object.assign({ action: 'data', fresh: fresh === true }, fresh === 'recent' ? { maxAge: 90 } : {})) : await keyGet(fresh === true ? { fresh: '1' } : {});
       if (!body.ok) throw new Error(errText(body.error));
@@ -368,7 +368,7 @@
         if (body.assist) ASH.setStatus(body.assist);
       }
       if (body.ok && body.ver && S.ver && body.ver !== S.ver) await load(false);
-      dash.draw('sync-text'); dash.draw('sync-detail');
+      dash.draw('sync-text'); dash.draw('sync-dot'); dash.draw('sync-detail');
     } catch (e) { /* a missed check is retried on the next tick */ }
     checking = false;
   }
@@ -381,7 +381,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.loadedAt) { if (Date.now() - S.loadedAt > 60000 && !S.refreshing) load('recent'); else checkForChanges(); } });
   // Keep the 'checked … ago' line current, and redraw everything when the date changes (overdue and due-today move at midnight).
   let shownDay = new Date().toDateString();
-  setInterval(() => { const d = new Date().toDateString(); if (d !== shownDay) { shownDay = d; renderAll(); } else { dash.draw('sync-text'); dash.draw('sync-detail'); } }, 15 * 1000);
+  setInterval(() => { const d = new Date().toDateString(); if (d !== shownDay) { shownDay = d; renderAll(); } else { dash.draw('sync-text'); dash.draw('sync-dot'); dash.draw('sync-detail'); } }, 15 * 1000);
 
   /* ================= Helpers ================= */
   const CO = (() => {
@@ -943,13 +943,14 @@
     if (!isOwner()) { const sm = document.createElement('small'); sm.textContent = roleText(A.user) + ' · ' + A.user.email; w.append(sm); } const avw = document.createElement('span'); avw.className = 'su-av'; avw.append(CO.av(myDesigner() || A.user.name || A.user.email, 'lg')); const pen = document.createElement('span'); pen.className = 'su-edit'; pen.setAttribute('aria-hidden', 'true'); pen.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>'; avw.append(pen); const hint = document.createElement('small'); hint.className = 'su-hint'; hint.textContent = 'Edit character'; w.append(hint); el.append(avw, w); el.title = 'Edit your character'; el.setAttribute('aria-label', 'Edit your character'); el.setAttribute('role', 'button'); el.tabIndex = 0;
   });
   dash.draw('today-date', (el) => { el.textContent = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); });
-  dash.draw('sync-dot', (el) => { el.className = 'co-sync-dot ' + (S.status === 'ok' ? (S.staleError ? 'warn' : 'ok') : S.status === 'error' ? 'bad' : S.status === 'loading' ? 'busy' : ''); });
+  dash.draw('sync-dot', (el) => { const has = S.tasks && S.tasks.length; el.className = 'co-sync-dot ' + (S.status === 'ok' || has ? (S.staleError ? 'warn' : 'ok') : S.status === 'error' ? 'bad' : S.status === 'loading' ? 'busy' : '') + (S.refreshing ? ' pulse' : ''); });
   // The header shows only the state ("Live"); the details are in a small card on hover or keyboard focus.
   const syncInfo = () => {
-    if (S.status !== 'ok') return { short: S.status === 'loading' ? 'Loading' : S.status === 'error' ? 'Offline' : 'Not connected', rows: [] };
+    if (S.status !== 'ok' && !(S.tasks && S.tasks.length)) return { short: S.status === 'loading' ? 'Loading' : S.status === 'error' ? 'Offline' : 'Not connected', rows: [] };
     const at = new Date(S.generatedAt || S.loadedAt), live = S.ver && S.ver !== '0';
     const ago = S.checkedAt || S.loadedAt ? Math.max(0, Math.round((Date.now() - (S.checkedAt > S.loadedAt ? S.checkedAt : S.loadedAt)) / 1000)) : null;
-    const short = S.cached ? 'Updating' : S.refreshing ? 'Syncing' : S.staleError ? 'Delayed' : live ? 'Live' : 'Connected';
+    // routine background checks keep "Live" (the dot pulses softly); only a real problem changes the word
+    const short = S.cached ? 'Updating' : S.staleError ? 'Delayed' : live ? 'Live' : 'Connected';
     const rows = [['Data from', CO.istTime(at) + ' IST'], ['Last checked', ago == null ? '—' : ago < 5 ? 'just now' : ago < 120 ? ago + ' seconds ago' : Math.round(ago / 60) + ' minutes ago'], ['Checks', live ? 'every 30 seconds for sheet changes' : 'when you refresh']];
     if (S.cached) rows.push(['Showing', 'the copy saved on this device while fresh data loads']);
     if (S.staleError) rows.push(['Last refresh failed', S.staleError]);
