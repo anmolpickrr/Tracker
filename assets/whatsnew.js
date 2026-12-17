@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-brieftab', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'The brief panel shows only that creative\'s brief',
+    what: 'When a brief Doc has a tab per task, the panel now shows only the tab for this creative\'s ID (for example "SRAP591 : 4th ugc"), not the whole document.',
+    does: 'The tab name appears at the top of the panel, and Open in new tab goes straight to that tab.',
+    how: 'Creatives → click a creative → Open brief doc.'
+  },
+  {
     id: '2026-12-18-viewerstatus', date: '2026-12-18', kind: 'new', who: 'perm:status', go: 'creatives', title: 'Change a creative\'s status while reviewing it',
     what: 'The Creatives viewer now has a Status menu. Pick a new status (for example Changes requested) and it is saved straight away, without opening the task.',
     does: 'The change shows at once on every page (Tasks, Stand-up, Overview, counts) and is written to the sheet with the usual retries and activity log. Undo puts it back.',

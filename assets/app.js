@@ -2246,15 +2246,19 @@
       if (B.doc) {
         // read by the web app and shown as clean text; the embedded doc only if the web app cannot read it
         const box = cgEl('div', 'cg-brief-tx cg-brief-doc'); box.append(cgEl('p', 'co-note', 'Loading brief…')); pane.append(box);
-        const embed = (why) => { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; box.replaceWith(fr); if (why) { const n = cgEl('p', 'cg-brief-why', why); fr.before(n); } };
+        let tabQ = ((B.url || '').match(/[?&#]tab=(t\.[\w-]+)/) || [])[1] ? '&tab=' + B.url.match(/[?&#]tab=(t\.[\w-]+)/)[1] : '';
+        const embed = (why) => { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + '?' + (em ? 'authuser=' + encodeURIComponent(em) : '') + tabQ; fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; box.replaceWith(fr); if (why) { const n = cgEl('p', 'cg-brief-why', why); fr.before(n); } };
         const show = (html) => { if (!box.isConnected) return; box.replaceChildren(cgCleanDoc(html)); };
-        if (CG.bd[B.doc]) show(CG.bd[B.doc]);
-        else post({ action: 'briefDoc', id: B.doc }).then((res) => {
-          if (res && res.ok && res.html) { CG.bd[B.doc] = res.html; show(res.html); return; }
+        // the task's own brief: the tab titled with this task ID (else the tab in the link), read by the web app
+        const got = (res) => {
           if (!box.isConnected) return;
-          const c = res && res.code;
-          embed(c === 404 || c === 403 ? 'The dashboard\'s Google account cannot open this brief (Google says ' + c + '). Share the doc, or the Drive it is in, with the dashboard account as Viewer.' : 'The dashboard could not read this brief' + (c ? ' (Google says ' + c + ')' : '') + '.');
-        }).catch((e) => { if (box.isConnected) embed(/unknown/i.test(e && e.message || '') ? 'The dashboard\'s server has not been updated yet, so the brief is shown the old way.' : 'The dashboard could not read this brief: ' + String(e && e.message || e).slice(0, 120)); });
+          if (res && res.html && !res.noAccess) { show(res.html); if (res.tabTitle) { const tl = pane.querySelector('.cg-brief-h b'); if (tl) tl.textContent = 'Brief · ' + res.tabTitle; } if (res.url) { const o = pane.querySelector('.cg-brief-o'); if (o) o.href = res.url; } return; }
+          if (res && res.text) { box.replaceChildren(cgEl('div', '', res.text)); box.style.whiteSpace = 'pre-wrap'; return; }
+          const m2 = res && res.url && res.url.match(/[?&]tab=(t\.[\w-]+)/); if (m2) tabQ = '&tab=' + m2[1];
+          embed(res && res.noAccess ? 'The dashboard\'s Google account cannot open this brief. Share the doc, or the Drive it is in, with the dashboard account as Viewer.' : 'The dashboard could not read this brief' + (res && res.error ? ': ' + res.error : '.'));
+        };
+        if (CG.bd[r.uid]) got(CG.bd[r.uid]);
+        else post({ action: 'brief', source: r.src, id: r.id, row: r.row }).then((res) => { if (res && res.html && !res.noAccess) CG.bd[r.uid] = res; got(res); }).catch((e) => got({ error: String(e && e.message || e).slice(0, 120) }));
       }
       else if (B.embed) { const fr = document.createElement('iframe'); const em = A.user && A.user.email; fr.src = B.embed + (em ? '?authuser=' + encodeURIComponent(em) : ''); fr.title = 'Creative brief'; fr.referrerPolicy = 'strict-origin-when-cross-origin'; pane.append(fr); }
       else if (B.text) pane.append(cgEl('div', 'cg-brief-tx', B.text));
