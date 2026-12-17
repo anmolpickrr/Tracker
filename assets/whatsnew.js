@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-viewerstatus', date: '2026-12-18', kind: 'new', who: 'perm:status', go: 'creatives', title: 'Change a creative\'s status while reviewing it',
+    what: 'The Creatives viewer now has a Status menu. Pick a new status (for example Changes requested) and it is saved straight away, without opening the task.',
+    does: 'The change shows at once on every page (Tasks, Stand-up, Overview, counts) and is written to the sheet with the usual retries and activity log. Undo puts it back.',
+    how: 'Creatives → click a creative → Status.'
+  },
+  {
     id: '2026-12-18-briefread', date: '2026-12-18', kind: 'fixed', who: 'page:tasks', go: 'creatives', title: 'Briefs open without asking for access',
     what: 'Google Doc briefs now show directly in the viewer as clean text, in the dashboard\'s light or dark theme.',
     does: 'The dashboard reads the brief itself, so your browser\'s Google sign-in no longer matters. Open in new tab still opens the full doc.',

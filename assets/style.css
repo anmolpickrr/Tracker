@@ -5636,3 +5636,8 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-brief-doc td, .cg-brief-doc th { border: 1px solid var(--line); padding: 6px 8px; vertical-align: top; text-align: left; }
 .cg-brief-doc hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 .cg-brief-why { margin: 0; padding: 8px 18px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); }
+/* Creatives viewer: change status (18 Dec 2026, l) */
+.cg-stw { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--fg) 3%, var(--panel)); }
+.cg-stw > span { font-size: 12.5px; color: var(--muted); }
+.cg-stw .cg-sts { width: 100%; min-width: 0; }
+.cg-stw.busy { opacity: .7; }

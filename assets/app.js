@@ -2214,8 +2214,28 @@
     bb.disabled = !B; bb.setAttribute('aria-pressed', String(!!(CG.brief && B))); bb.title = B ? 'Show the brief beside the creative (B)' : 'The task has no Creative brief in the sheet';
     bb.addEventListener('click', () => { CG.brief = !CG.brief; cgShow(i, CG.f, true); const n = cgDlg.querySelector('.cg-bb'); if (n) n.focus({ preventScroll: true }); });
     acts.prepend(bb);
+    // Change status right here: saved like the task editor (optimistic, retried, logged) so every page updates at once
+    let stw = null;
+    if ((A.mode === 'key' || isOwner() || isAdmin() || perm('status')) && TASK_SAVE) {
+      stw = cgEl('label', 'cg-stw'); stw.append(cgEl('span', '', 'Status'));
+      const sel = cgEl('select', 'co-select cg-sts'); sel.setAttribute('aria-label', 'Change status');
+      const L2 = ['To be picked', 'WIP', 'Under review', 'Changes requested', 'Shared', 'Delivered', 'Hold', 'Rejected'];
+      if (r.stage && !L2.includes(r.stage)) sel.append(new Option(r.stage, r.stage));
+      L2.forEach((x) => sel.append(new Option(x, x))); sel.value = r.stage || '';
+      sel.addEventListener('keydown', (e) => e.stopPropagation());
+      sel.addEventListener('change', async () => {
+        const to = sel.value, cur = (S.tasks || []).find((x) => x.uid === r.uid) || r, was = cur.stage; if (to === was) return;
+        sel.disabled = true; stw.classList.add('busy');
+        const p = TASK_SAVE(cur, { status: to }, { status: was });
+        CG.list[i] = (S.tasks || []).find((x) => x.uid === r.uid) || CG.list[i]; cgShow(i, CG.f, true);
+        try { await p; toast((r.id || 'Task') + ' set to ' + to, false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === r.uid); if (now) { try { await TASK_SAVE(now, { status: was }, { status: to }); toast('Back to ' + was); } catch (er) { toast(er.message, true); } } } }); }
+        catch (e) { toast('Status not saved: ' + e.message, true); }
+        if (cgDlg.open && CG.i === i) { CG.list[i] = (S.tasks || []).find((x) => x.uid === r.uid) || CG.list[i]; cgShow(i, CG.f, true); }
+      });
+      stw.append(sel);
+    }
     acts.append(tk, cp);
-    side.append(top, ttl, tags, dl, acts, cgEl('p', 'co-note cg-hint', '← → next creative · ↑ ↓ next task · B brief · Esc to close'));
+    side.append(top, ttl, tags, dl); if (stw) side.append(stw); side.append(acts, cgEl('p', 'co-note cg-hint', '← → next creative · ↑ ↓ next task · B brief · Esc to close'));
     let pane = null;
     if (CG.brief && B) {
       pane = cgEl('section', 'cg-brief'); pane.setAttribute('aria-label', 'Creative brief');
@@ -4018,7 +4038,7 @@
       if ('file' in fields) t.file = fields.file;
       if ('brief' in fields) t.brief = fields.brief;
       if (fields.cstatus) t.content_status = String(fields.cstatus).toUpperCase();
-      Object.assign(t, CODATA.groupOf(t.stage)); if (t.done) { t.ddate = t.eta || t.req; if (t.ddate && t.ddate > CO.today()) t.ddate = CO.today(); t.month = t.ddate ? t.ddate.slice(0, 7) : ''; } else { t.ddate = null; t.month = ''; }
+      { const G = CODATA.groupOf(t.stage); Object.assign(t, { group: G.group, done: G.done, shared: G.shared, review: G.review, awaiting: G.brief }); } if (t.done) { t.ddate = t.eta || t.req; if (t.ddate && t.ddate > CO.today()) t.ddate = CO.today(); t.month = t.ddate ? t.ddate.slice(0, 7) : ''; } else { t.ddate = null; t.month = ''; }
       return t;
     }
     const swap = (uid, t) => { if (S.tasks) { const ign = S.tasks.ignored; S.tasks = S.tasks.map((x) => (x.uid === uid ? t : x)); S.tasks.ignored = ign; } };
