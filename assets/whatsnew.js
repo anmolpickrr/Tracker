@@ -6,7 +6,7 @@ window.CO_WHATSNEW = [
   {
     id: '2026-12-18-cgchanges', date: '2026-12-18', kind: 'new', who: 'all', title: 'A Changes tab in Creatives',
     what: 'Creatives now has a Changes tab for work where changes were requested.',
-    does: 'Those creatives no longer sit inside In progress, so you can see revisions at a glance.',
+    does: 'Those creatives no longer sit inside In progress, so you can see revisions at a glance. The tab is always there, even when nothing needs changes.',
     how: 'Creatives → Changes.'
   },
   {

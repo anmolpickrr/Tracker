@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Changes tab always shown (18 Dec 2026, zc):** The Changes tab now shows even when its count is 0.
+
 **Creatives Changes tab (18 Dec 2026, zb):** Added a status tab, `changes` (`r.stage === 'Changes requested'`), to `CG_ST`. In progress now leaves those creatives out.
 
 **No feature suggestion (18 Dec 2026, za):** The "Feature X?" row in `suggestions()` is turned off.
