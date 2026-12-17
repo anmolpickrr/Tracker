@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-cgchanges', date: '2026-12-18', kind: 'new', who: 'all', title: 'A Changes tab in Creatives',
+    what: 'Creatives now has a Changes tab for work where changes were requested.',
+    does: 'Those creatives no longer sit inside In progress, so you can see revisions at a glance.',
+    how: 'Creatives → Changes.'
+  },
+  {
     id: '2026-12-18-hofnosug', date: '2026-12-18', kind: 'fixed', who: 'admin', title: 'No more "Feature X?" suggestions',
     what: '"For you" no longer suggests anyone to feature.',
     does: 'Only people you or Sagun have featured are ever named there.',

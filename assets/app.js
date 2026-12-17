@@ -2000,8 +2000,8 @@
     return { kind: 'link', url: u, host };
   };
   const cgEl = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  const CG_ST = [['', 'All'], ['review', 'Under review'], ['shared', 'With client'], ['done', 'Delivered'], ['open', 'In progress']];
-  const cgStOk = (r, st) => !st || (st === 'review' ? r.review : st === 'shared' ? r.shared : st === 'done' ? r.done : st === 'open' ? r.open : true);
+  const CG_ST = [['', 'All'], ['review', 'Under review'], ['shared', 'With client'], ['changes', 'Changes'], ['done', 'Delivered'], ['open', 'In progress']];
+  const cgStOk = (r, st) => !st || (st === 'review' ? r.review : st === 'shared' ? r.shared : st === 'done' ? r.done : st === 'changes' ? r.stage === 'Changes requested' : st === 'open' ? r.open && r.stage !== 'Changes requested' : true);
   const cgThumbUrl = (id, w) => 'https://drive.google.com/thumbnail?id=' + id + '&sz=w' + (w || 480);
   // the files of one creative: a folder's files (once known), else the single linked item
   const cgFiles = (r) => {
