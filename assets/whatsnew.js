@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofsuggest', date: '2026-12-18', kind: 'new', who: 'all', title: 'Hall of Fame suggests who to cheer',
+    what: 'A new "For you" box in the Hall of Fame with this week\'s cheers and songs, people who crossed a creatives milestone this month, and (for those who can feature) who to feature next.',
+    does: 'Cheer a milestone or feature someone in one click, without hunting through reports.',
+    how: 'Open the Hall of Fame and look under the tabs.'
+  },
+  {
     id: '2026-12-18-hofstyle', date: '2026-12-18', kind: 'new', who: 'all', title: 'Make your character yours: glow, backdrop and badges',
     what: 'In My character you can now pick a glow colour and a backdrop (dots, confetti, stripes, grid or rings) for your character.',
     does: 'They show wherever your character appears in the Hall of Fame. Featured people also earn badges automatically: songs dedicated, Crowd favourite (3+ cheers) and Multi-award.',

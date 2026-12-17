@@ -158,6 +158,29 @@ window.CO_HOFINIT = function (api) {
   let curIdx = 0;
   function go(d) { HP.nav = Date.now(); const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; const n = t.children.length; curIdx = Math.max(0, Math.min(n - 1, curIdx + d)); t.children[curIdx].scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); mark(); }
   function mark() { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; setTimeout(hpAuto, 0); [...t.children].forEach((c, i) => c.classList.toggle('on', i === curIdx)); W.pop.querySelectorAll('.hof2-face').forEach((f, i) => { f.classList.toggle('on', i === curIdx); f.setAttribute('aria-current', String(i === curIdx)); }); const ctr = W.pop.querySelector('.hof2-ctr'); if (ctr) { ctr.replaceChildren(); [...t.children].forEach((_, i) => { const d = el('i', i === curIdx ? 'on' : ''); ctr.append(d); }); ctr.setAttribute('aria-label', (curIdx + 1) + ' of ' + t.children.length); } const pv = W.pop.querySelector('.hof2-prev'), nx = W.pop.querySelector('.hof2-next'); if (pv) pv.disabled = curIdx === 0; if (nx) nx.disabled = curIdx >= t.children.length - 1; }
+  function suggestions(list) {
+    const S2 = SD(), st = S2.state || {}, t = CO.today(); if (!S2.weekStats || !S2.mondayOf) return null;
+    const mon = S2.mondayOf(t), people = S2.people ? S2.people() : [], me = myDesigner();
+    const lastWk = S2.weekStats(CO.addDays(mon, -7), CO.addDays(mon, -1)).people || [], thisWk = S2.weekStats(mon, t).people || [];
+    const month = S2.weekStats(t.slice(0, 8) + '01', t).people || [];
+    const featured = new Set(list.map((m) => m.name)), rows = [];
+    if (st.canAward && list.length < 3 && S2.award) {
+      const q = (arr, n) => (arr.find((x) => x.name === n) || {}).qty || 0;
+      const pick = people.filter((n) => !featured.has(n)).map((n) => ({ n, lw: q(lastWk, n), tw: q(thisWk, n) })).filter((x) => x.lw + x.tw > 0).sort((a, b) => b.lw - a.lw || b.tw - a.tw)[0];
+      if (pick) { const r = el('div', 'hof2-sug'); const tx = el('span', 'hof2-sug-t'); tx.append(el('b', '', 'Feature ' + first(pick.n) + '?'), el('small', '', pick.lw ? pick.lw + ' creatives delivered last week' + (pick.tw ? ', ' + pick.tw + ' so far this week' : '') : pick.tw + ' creatives delivered this week')); r.append(el('span', 'hof2-sug-i', '★'), tx, btn('Feature', 'co-btn sm', () => { popClose(); S2.award({ who: pick.n }); })); rows.push(r); }
+    }
+    const STEPS = [100, 50, 25, 10];
+    month.filter((x) => x.qty >= 10 && x.name !== me).sort((a, b) => b.qty - a.qty).slice(0, 2).forEach((x) => {
+      const step = STEPS.find((v) => x.qty >= v); const r = el('div', 'hof2-sug'); const tx = el('span', 'hof2-sug-t');
+      tx.append(el('b', '', first(x.name) + ' crossed ' + step + ' creatives this month'), el('small', '', x.qty + ' delivered since the 1st'));
+      r.append(el('span', 'hof2-sug-i', '🎉'), tx); if (S2.cheerBtn) r.append(S2.cheerBtn('pw:' + x.name + ':' + mon, true)); rows.push(r);
+    });
+    const C = st.cheers || {}; let cheers = 0, songs = 0; const ids = new Set((st.awards || []).map((a) => a.id));
+    Object.keys(C).forEach((k) => { if (k.indexOf('pw:') === 0 && k.endsWith(':' + mon)) cheers += C[k].n || 0; else if (k.indexOf('dd:') === 0 && ids.has(k.split(':')[1])) songs += C[k].n || 0; });
+    if (!rows.length && !cheers && !songs) return null;
+    const box = el('section', 'hof2-for'); const h = el('div', 'hof2-for-h'); h.append(el('b', '', 'For you'), el('small', '', 'This week: ' + cheers + (cheers === 1 ? ' cheer' : ' cheers') + ' · ' + songs + (songs === 1 ? ' song' : ' songs') + ' dedicated'));
+    box.append(h, ...rows); return box;
+  }
   function popPaint(first0) {
     const pop = W.pop; if (!pop) return; place();
     const keepScroll = !first0 && pop.querySelector('.hof2-track') ? curIdx : null;
@@ -228,6 +251,8 @@ window.CO_HOFINIT = function (api) {
     wrap.append(track, pv, nx); pop.append(wrap);
     let st0 = 0; track.addEventListener('scroll', () => { clearTimeout(st0); st0 = setTimeout(() => { const w = track.clientWidth; if (!w) return; const i = Math.round(track.scrollLeft / w); if (!Number.isFinite(i) || i === curIdx || i < 0 || i >= track.children.length) return; curIdx = i; mark(); }, 80); }, { passive: true });
     ['pointerdown', 'wheel', 'touchstart'].forEach((ev) => track.addEventListener(ev, () => { HP.nav = Date.now(); }, { passive: true }));
+    // "For you": who to feature next (people who can award), monthly milestones to cheer, and this week in numbers
+    { const sug = suggestions(list); if (sug) pop.append(sug); }
     const foot = el('div', 'hof2-f');
     const ctr = el('span', 'hof2-ctr', ''); if (list.length < 2) ctr.hidden = true; foot.append(ctr);
     const mine = charOf(myDesigner() || (A.user && A.user.name));

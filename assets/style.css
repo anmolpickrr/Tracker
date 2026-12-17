@@ -5728,3 +5728,10 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .hp-bgt::before, .hp-bgt::after { display: none; }
 .hof2-badge.ms { background: color-mix(in srgb, var(--fg) 6%, var(--panel)); border-color: var(--line); color: var(--fg); }
 @media (max-width: 560px) { .hp-bgs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Hall of Fame part 4 (18 Dec 2026, s): For you */
+.hof2-for { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--primary) 35%, var(--line)); background: color-mix(in srgb, var(--primary) 5%, var(--panel)); }
+.hof2-for-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.hof2-for-h b { font-size: 13px; } .hof2-for-h small { font-size: 11.5px; color: var(--muted); }
+.hof2-sug { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.hof2-sug-i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); font-size: 14px; color: var(--primary); }
+.hof2-sug-t { min-width: 0; display: grid; } .hof2-sug-t b { font-size: 13px; } .hof2-sug-t small { font-size: 11.5px; color: var(--muted); }
