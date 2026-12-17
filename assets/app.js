@@ -2062,10 +2062,22 @@
      set a status on all of them (the task editor's own save, one by one, with retries and the activity log), and a
      ready-to-paste WhatsApp update grouped by each task's Content Owner. */
   const cgOwners = (r) => String(r.owner || '').split(/\s*(?:,|;|&|\/|\+|\n| and )\s*/).map((x) => x.trim()).filter(Boolean);
+  // The WhatsApp update: a short header, then one block per Content Owner (@Name), the brand in bold (WhatsApp *bold*)
+  // and one line per task: ID · creative – STATUS. Tasks with no owner come last.
   function cgWhatsApp(rows, word) {
     const groups = new Map();
-    rows.forEach((r) => { const os = cgOwners(r), k = os.length ? os.join(', ') : ''; if (!groups.has(k)) groups.set(k, { os, ids: [] }); groups.get(k).ids.push(r.id || r.brand); });
-    return [...groups.values()].sort((a, b) => (a.os[0] || '~').localeCompare(b.os[0] || '~')).map((g) => (g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)') + '\n' + g.ids.map((id) => id + ' – ' + word).join('\n')).join('\n\n');
+    rows.forEach((r) => { const os = cgOwners(r), k = os.length ? os.join(', ') : ''; if (!groups.has(k)) groups.set(k, { os, rows: [] }); groups.get(k).rows.push(r); });
+    const blocks = [...groups.values()].sort((x, y) => (x.os.length ? 0 : 1) - (y.os.length ? 0 : 1) || (x.os[0] || '').localeCompare(y.os[0] || '')).map((g) => {
+      const byBrand = new Map(); g.rows.forEach((r) => { const k = r.brand || 'Other'; if (!byBrand.has(k)) byBrand.set(k, []); byBrand.get(k).push(r); });
+      const lines = [g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)'];
+      [...byBrand].sort((x, y) => x[0].localeCompare(y[0])).forEach(([brand, rs]) => {
+        lines.push('*' + brand + '*');
+        rs.sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).forEach((r) => { const name = CO.topicText(r); lines.push((r.id || '—') + (name && name !== 'Untitled' ? ' · ' + name : '') + ' – *' + word + '*'); });
+      });
+      return lines.join('\n');
+    });
+    const n = rows.length, head = '✅ *Review update* · ' + new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) + '\n' + n + (n === 1 ? ' creative' : ' creatives') + ' · ' + word.toLowerCase();
+    return head + '\n\n' + blocks.join('\n\n');
   }
   function cgBar() {
     let bar = document.getElementById('cg-bar');
