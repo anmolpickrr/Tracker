@@ -259,12 +259,47 @@ window.CO_HOFINIT = function (api) {
   const HP = { cur: null, holder: null, SECS: 20, opened: '', nav: 0 };
   const hpHolder = () => { if (!HP.holder || !HP.holder.isConnected) { HP.holder = el('div', 'hof2-holder'); HP.holder.setAttribute('aria-hidden', 'true'); document.body.append(HP.holder); } return HP.holder; };
   const ytCmd = (f, func) => { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch (e) { /* player not ready */ } };
-  function hpStop() { if (!HP.cur) return; clearTimeout(HP.cur.t); HP.cur.f.remove(); HP.cur = null; hpMark(); }
+  /* Ad-free first: Apple's free iTunes search gives a 30-second preview clip of most songs (Hindi, Punjabi and other
+     languages included). When the result clearly is this song, it plays in a plain <audio> player: no ads, no video
+     page, nothing to load first. Otherwise the song's own YouTube / Spotify link plays as before. Looked up once per song
+     and remembered on this device. */
+  const IT = (() => { try { return JSON.parse(localStorage.getItem('co.itp') || '{}'); } catch (e) { return {}; } })();
+  const norm = (x) => String(x || '').toLowerCase().replace(/\(.*?\)|\[.*?\]|feat\..*$|from\s+".*$/g, '').replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+  async function itPreview(song) {
+    const k = norm(song.song) + '|' + norm(song.artist); if (k in IT) return IT[k];
+    let url = '';
+    try {
+      const q = encodeURIComponent((song.song + ' ' + (song.artist || '')).trim());
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch('https://itunes.apple.com/search?media=music&entity=song&limit=8&country=IN&term=' + q, { signal: ctl.signal }); clearTimeout(to);
+      const res = ((await r.json()) || {}).results || [], want = norm(song.song), art = norm(song.artist).split(' ')[0];
+      const byArt = (x) => x.previewUrl && (!art || norm(x.artistName).includes(art));
+      const hit = res.find((x) => byArt(x) && norm(x.trackName) === want)
+        || (!art ? null : res.find((x) => x.previewUrl && norm(x.trackName).includes(want) && norm(x.artistName).includes(art)));
+      url = hit ? hit.previewUrl : '';
+    } catch (e) { return ''; } // offline or blocked: not remembered, so it is tried again next time
+    IT[k] = url; try { localStorage.setItem('co.itp', JSON.stringify(IT)); } catch (e) { /* only a speed-up */ }
+    return url;
+  }
+  function hpStop() { if (!HP.cur) return; const c = HP.cur; clearTimeout(c.t); if (c.a) { c.a.pause(); c.a.removeAttribute('src'); c.a.load(); } if (c.f) c.f.remove(); HP.cur = null; hpMark(); }
   function hpTick() { const c = HP.cur; if (!c || c.paused) return; clearTimeout(c.t); c.t = setTimeout(hpStop, Math.max(0, HP.SECS * 1000 - c.used) + 300); }
-  function hpPlay(song) {
+  async function hpPlay(song, byClick) {
     if (HP.cur && HP.cur.song.id === song.id) { if (HP.cur.paused) hpResume(); return; }
     hpStop(); try { stopPreview(); } catch (e) { /* playlist preview not open */ }
-    const yt = ytId(song.link), sp = spId(song.link); if (!yt && !sp) return;
+    const yt = ytId(song.link), sp = spId(song.link);
+    const token = HP.tok = (HP.tok || 0) + 1; document.querySelectorAll('.hof2-play[data-song="' + CSS.escape(song.id) + '"]').forEach((x) => x.classList.add('loading'));
+    const pv = await itPreview(song);
+    document.querySelectorAll('.hof2-play.loading').forEach((x) => x.classList.remove('loading'));
+    if (token !== HP.tok) return; // another song was chosen meanwhile
+    if (pv) {
+      const a = new Audio(); a.preload = 'auto'; a.src = pv; a.volume = 0.85;
+      HP.cur = { song, a, paused: false, used: 0, from: Date.now(), t: 0 };
+      a.addEventListener('ended', () => { if (HP.cur && HP.cur.a === a) hpStop(); });
+      a.play().then(() => { if (HP.cur && HP.cur.a === a) { HP.cur.from = Date.now(); hpTick(); hpMark(); } })
+        .catch(() => { if (HP.cur && HP.cur.a === a) { HP.cur.paused = true; hpMark(); } }); // the browser wants a tap first: the button shows Play
+      hpMark(); return;
+    }
+    if (!yt && !sp) { if (byClick) window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'), '_blank', 'noopener'); return; }
     const f = document.createElement('iframe'); f.title = 'Playing: ' + song.song; f.allow = 'autoplay; encrypted-media'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin';
     f.className = yt ? 'hof2-yt' : 'hof2-sp';
     f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&disablekb=1&enablejsapi=1&origin=' + encodeURIComponent(location.origin)
@@ -274,23 +309,23 @@ window.CO_HOFINIT = function (api) {
     if (yt) { f.addEventListener('load', () => ytCmd(f, 'playVideo')); hpTick(); } else HP.cur.t = setTimeout(hpStop, 30000);
     hpMark();
   }
-  function hpPause() { const c = HP.cur; if (!c || c.paused || !c.yt) { if (c && !c.yt) hpStop(); return; } c.used += Date.now() - c.from; c.paused = true; clearTimeout(c.t); ytCmd(c.f, 'pauseVideo'); hpMark(); }
-  function hpResume() { const c = HP.cur; if (!c || !c.paused) return; c.paused = false; c.from = Date.now(); ytCmd(c.f, 'playVideo'); hpTick(); hpMark(); }
+  function hpPause() { const c = HP.cur; if (!c || c.paused) return; if (!c.a && !c.yt) { hpStop(); return; } c.used += Date.now() - c.from; c.paused = true; clearTimeout(c.t); if (c.a) c.a.pause(); else ytCmd(c.f, 'pauseVideo'); hpMark(); }
+  function hpResume() { const c = HP.cur; if (!c || !c.paused) return; c.paused = false; c.from = Date.now(); if (c.a) c.a.play().catch(() => { c.paused = true; hpMark(); }); else ytCmd(c.f, 'playVideo'); hpTick(); hpMark(); }
   // every button for the song on screen shows the same state (survives repaints)
   function hpMark() {
     document.querySelectorAll('.hof2-play[data-song]').forEach((x) => {
       const c = HP.cur, me = c && c.song.id === x.dataset.song;
       x.classList.toggle('on', !!(me && !c.paused)); x.classList.toggle('paused', !!(me && c.paused));
       if (me) { const used = c.used + (c.paused ? 0 : Date.now() - c.from); x.style.setProperty('--dur', HP.SECS + 's'); x.style.setProperty('--el', (-used) + 'ms'); }
-      x.setAttribute('aria-label', (me && !c.paused ? 'Pause ' : 'Play ') + x.dataset.name); x.title = me && !c.paused ? 'Pause' : me ? 'Resume' : 'Play ' + HP.SECS + ' seconds of the exact song in its link';
+      x.setAttribute('aria-label', (me && !c.paused ? 'Pause ' : 'Play ') + x.dataset.name); x.title = me && !c.paused ? 'Pause' : me ? 'Resume' : 'Play ' + HP.SECS + ' seconds of ' + x.dataset.name;
     });
   }
   function miniBtn(song) {
-    const ok = ytId(song.link) || spId(song.link);
+    const ok = true;
     if (!ok) { const a = el('a', 'hof2-play find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.song + ' ' + (song.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'This song has no link yet: find "' + song.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
     const b = btn('', 'hof2-play'); b.dataset.song = song.id; b.dataset.name = song.song;
     b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
-    b.addEventListener('click', (e) => { e.stopPropagation(); const c = HP.cur; if (c && c.song.id === song.id) { if (c.paused) hpResume(); else hpPause(); } else hpPlay(song); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); const c = HP.cur; if (c && c.song.id === song.id) { if (c.paused) hpResume(); else hpPause(); } else hpPlay(song, true); });
     requestAnimationFrame(hpMark);
     return b;
   }
@@ -305,7 +340,7 @@ window.CO_HOFINIT = function (api) {
     const row = card.querySelector('.hof2-song[data-song]');
     if (!row) { if (userMoved) hpStop(); return; }
     const snd = window.CO_SOUND && window.CO_SOUND.prefs ? window.CO_SOUND.prefs() : null; if (snd && snd.music === false) return;
-    const song = (PL.list || []).find((x) => x.id === row.dataset.song); if (!song || !(ytId(song.link) || spId(song.link))) return;
+    const song = (PL.list || []).find((x) => x.id === row.dataset.song); if (!song) return;
     if (!(HP.cur && HP.cur.song.id === song.id)) hpPlay(song);
   }
 

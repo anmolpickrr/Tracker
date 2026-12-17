@@ -5641,3 +5641,8 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .cg-stw > span { font-size: 12.5px; color: var(--muted); }
 .cg-stw .cg-sts { width: 100%; min-width: 0; }
 .cg-stw.busy { opacity: .7; }
+/* Hall of Fame: song button while the ad-free preview is looked up (18 Dec 2026, n) */
+.hof2-play.loading { pointer-events: none; }
+.hof2-play.loading svg.pl { animation: hof-pl-pulse .8s ease-in-out infinite alternate; }
+@keyframes hof-pl-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hof2-play.loading svg.pl { animation: none; opacity: .6; } }

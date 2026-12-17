@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofplay', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Dedicated songs play straight away, without ads',
+    what: 'In the Hall of Fame, a dedicated song now plays a clean 20-second clip of that exact song, with no ads and no video to load.',
+    does: 'The dashboard finds the song\'s official preview by its name and artist. Songs without a link can now play too. If no exact match is found, the song\'s own YouTube or Spotify link plays as before.',
+    how: 'Open the Hall of Fame. Add the artist when you dedicate a song for the best match.'
+  },
+  {
     id: '2026-12-18-brieftab', date: '2026-12-18', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'The brief panel shows only that creative\'s brief',
     what: 'When a brief Doc has a tab per task, the panel now shows only the tab for this creative\'s ID (for example "SRAP591 : 4th ugc"), not the whole document.',
     does: 'The tab name appears at the top of the panel, and Open in new tab goes straight to that tab.',
