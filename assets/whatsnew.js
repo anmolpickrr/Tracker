@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-songsearch', date: '2026-12-18', kind: 'new', who: 'all', title: 'Search any song to dedicate, and a now-playing bar',
+    what: 'Dedicate a song now opens a search: type a song or artist, tap ▶ to hear it, then tap the song to dedicate it. Songs not yet in the team playlist are added for you.',
+    does: 'The exact song you pick always plays, without ads. A slim bar at the bottom shows what is playing, with Pause and Stop. Songs saved earlier without a link show Pick the exact song so they play the right one.',
+    how: 'Hall of Fame → Dedicate a song. The team playlist (♫) has the same search.'
+  },
+  {
     id: '2026-12-18-chars', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Characters with drawing flaws removed',
     what: 'We checked every character drawing and removed the 11 that had flaws, such as floating pieces or broken hands.',
     does: 'If you had one of them, you now see the same character in a clean drawing for another craft. Everything else about your character stays the same.',

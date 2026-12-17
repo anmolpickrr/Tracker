@@ -157,7 +157,7 @@ window.CO_HOFINIT = function (api) {
   function popPaint(first0) {
     const pop = W.pop; if (!pop) return; place();
     const keepScroll = !first0 && pop.querySelector('.hof2-track') ? curIdx : null;
-    pop.replaceChildren();
+    pop.replaceChildren(); requestAnimationFrame(hpMark);
     const S2 = SD(), t = CO.today(), mon = S2.mondayOf ? S2.mondayOf(t) : t;
     const head = el('div', 'hof2-h'); const ht = el('div'); ht.append(el('b', '', 'Hall of Fame'));
     const x = btn('', 'hof2-x', popClose); x.setAttribute('aria-label', 'Close'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -232,24 +232,36 @@ window.CO_HOFINIT = function (api) {
       const t = r.lastChild, nm0 = el(song.link && /^https:/.test(song.link) ? 'a' : 'b', 'hof2-song-n', song.song + (song.artist ? ' · ' + song.artist : '')); if (nm0.tagName === 'A') { nm0.href = song.link; nm0.target = '_blank'; nm0.rel = 'noopener noreferrer'; nm0.title = 'Open the exact song: ' + song.link; }
       t.append(nm0, el('br'), 'Dedicated by '); people(t, d.who);
       r.dataset.song = song.id; r.append(miniBtn(song));
+      if (!song.link && A.user) {
+        if (W.fix === song.id) {
+          const fx = el('div', 'hof2-ded-box'); const hd = el('div', 'hof2-ded-h'); hd.append(el('b', '', 'Pick the exact song'), btn('Cancel', 'co-link', () => { W.fix = ''; popPaint(); }));
+          fx.append(hd, songSearch({ value: song.song + (song.artist ? ' ' + song.artist : ''), onPick: async (x) => {
+            try { await post({ action: 'musicLink', id: song.id, link: x.link, artist: x.artist }); song.link = x.link; if (!song.artist) song.artist = x.artist; W.fix = ''; hpStop(); HP.opened = ''; toast('Saved: ' + x.song + ' · ' + x.artist); popPaint(); }
+            catch (e) { toast(/unknown/i.test(e.message) ? 'This needs the latest web app. It switches on after the next update.' : e.message, true); }
+          } }));
+          box.append(fx);
+        } else { const fb = btn('Pick the exact song', 'co-link hof2-fix', () => { W.fix = song.id; popPaint(); }); fb.title = 'This song has no link yet. Choose the exact track so it always plays the right one.'; t.append(' · ', fb); }
+      }
     });
     if (A.user) {
       // the song picker stays open across live repaints of the Hall of Fame (W.ded remembers which entry it is for)
-      const picker = () => {
-        const L = (PL.list || []).filter((x) => !dirty(x.song + ' ' + x.artist));
-        const sel = el('select', 'co-select hof2-ded-sel'); sel.setAttribute('aria-label', 'Song to dedicate to ' + m.name); sel.append(new Option(L.length ? 'Pick a song from the team playlist…' : 'The team playlist is empty: suggest a song with ♫ below', ''));
-        L.forEach((x) => sel.append(new Option(x.song + (x.artist ? ' · ' + x.artist : ''), x.id)));
-        sel.addEventListener('change', async () => {
-          if (!sel.value) return; const k = 'dd:' + aw.id + ':' + sel.value, cur = C[k] || { n: 0, mine: false, who: [] };
+      const dedicate = async (x, inList) => {
+        let id = inList ? x.id : ((PL.list || []).find((y) => y.link === x.link) || {}).id;
+        try {
+          if (!id) { const rr = await post({ action: 'musicAdd', song: x.song, artist: x.artist, lang: PL.f || 'Other', link: x.link }); id = rr && rr.id; await plLoad(); }
+          if (!id) throw new Error('Could not add the song. Try again.');
+          const k = 'dd:' + aw.id + ':' + id, cur = C[k] || { n: 0, mine: false, who: [] };
           if (cur.mine) { toast('You already dedicated this song'); return; }
-          sel.disabled = true;
-          try { await post({ action: 'cheer', key: k }); const me = String(A.user.email).toLowerCase(); C[k] = { n: cur.n + 1, mine: true, who: cur.who.concat(me) }; if (S2.state) S2.state.cheers = C; W.ded = ''; toast('Song dedicated to ' + first(m.name)); popPaint(); }
-          catch (e) { sel.disabled = false; toast(e.message, true); }
-        });
-        return sel;
+          await post({ action: 'cheer', key: k }); const me = String(A.user.email).toLowerCase(); C[k] = { n: cur.n + 1, mine: true, who: cur.who.concat(me) }; if (S2.state) S2.state.cheers = C;
+          W.ded = ''; W.dedQ = ''; HP.opened = ''; hpStop(); toast('♫ ' + x.song + ' dedicated to ' + first(m.name)); popPaint();
+        } catch (e) { toast(/unknown/i.test(e.message) ? 'The playlist switches on after the next web app update.' : e.message, true); }
+      };
+      const picker = () => {
+        const wrap = el('div', 'hof2-ded-box'); const hd = el('div', 'hof2-ded-h'); hd.append(el('b', '', 'Dedicate a song to ' + first(m.name)), btn('Cancel', 'co-link', () => { W.ded = ''; popPaint(); }));
+        wrap.append(hd, songSearch({ playlist: true, placeholder: 'Search any song or artist', value: W.dedQ || '', onInput: (v) => { W.dedQ = v; }, onPick: dedicate })); return wrap;
       };
       if (W.ded === aw.id) box.append(picker());
-      else box.append(btn('♫ Dedicate a song', 'co-link hof2-ded', async () => { W.ded = aw.id; if (!PL.list) await plLoad(); popPaint(); const s0 = W.pop && W.pop.querySelector('.hof2-ded-sel'); if (s0) s0.focus(); }));
+      else box.append(btn('♫ Dedicate a song', 'co-link hof2-ded', async () => { W.ded = aw.id; if (!PL.list) await plLoad(); popPaint(); const s0 = W.pop && W.pop.querySelector('.hof2-ded-box .ss-q'); if (s0) s0.focus(); }));
     }
     return box;
   }
@@ -270,7 +282,17 @@ window.CO_HOFINIT = function (api) {
      and remembered on this device. */
   const IT = (() => { try { return JSON.parse(localStorage.getItem('co.itp') || '{}'); } catch (e) { return {}; } })();
   const norm = (x) => String(x || '').toLowerCase().replace(/\(.*?\)|\[.*?\]|feat\..*$|from\s+".*$/g, '').replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+  const appleId = (u) => { const m = String(u || '').match(/music\.apple\.com\/.*(?:[?&]i=|\/song\/[^/?]+\/)(\d{5,})/); return m ? m[1] : ''; };
+  async function itGet(url) { const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000); try { const r = await fetch(url, { signal: ctl.signal }); return ((await r.json()) || {}).results || []; } finally { clearTimeout(to); } }
+  // songs found by name for the search boxes: title, artist, cover, exact Apple link and its preview
+  async function itSearch(term) {
+    const res = await itGet('https://itunes.apple.com/search?media=music&entity=song&limit=12&country=IN&term=' + encodeURIComponent(term));
+    return res.filter((x) => x.previewUrl && !dirty(x.trackName + ' ' + x.artistName) && x.trackExplicitness !== 'explicit').map((x) => ({ id: 'it' + x.trackId, song: x.trackName.replace(/\s*\((?:From|feat)[^)]*\)/i, ''), artist: x.artistName, link: x.trackViewUrl, art: x.artworkUrl100, pv: x.previewUrl }));
+  }
   async function itPreview(song) {
+    const aid = appleId(song.link);
+    if (aid) { if (('id:' + aid) in IT) return IT['id:' + aid]; try { const r = await itGet('https://itunes.apple.com/lookup?country=IN&id=' + aid); const u = (r[0] && r[0].previewUrl) || ''; IT['id:' + aid] = u; try { localStorage.setItem('co.itp', JSON.stringify(IT)); } catch (e) { /* only a speed-up */ } return u; } catch (e) { return ''; } }
+    if (song.pv) return song.pv;
     const k = norm(song.song) + '|' + norm(song.artist); if (k in IT) return IT[k];
     let url = '';
     try {
@@ -317,7 +339,26 @@ window.CO_HOFINIT = function (api) {
   function hpPause() { const c = HP.cur; if (!c || c.paused) return; if (!c.a && !c.yt) { hpStop(); return; } c.used += Date.now() - c.from; c.paused = true; clearTimeout(c.t); if (c.a) c.a.pause(); else ytCmd(c.f, 'pauseVideo'); hpMark(); }
   function hpResume() { const c = HP.cur; if (!c || !c.paused) return; c.paused = false; c.from = Date.now(); if (c.a) c.a.play().catch(() => { c.paused = true; hpMark(); }); else ytCmd(c.f, 'playVideo'); hpTick(); hpMark(); }
   // every button for the song on screen shows the same state (survives repaints)
+  // the slim "now playing" bar at the bottom of the Hall of Fame (or the playlist): song, 20-second progress, pause, stop
+  function nowBar() {
+    const host = (W.pop && W.pop.isConnected && W.pop) || (document.getElementById('hof-pl') && document.getElementById('hof-pl').open && document.getElementById('hof-pl'));
+    document.querySelectorAll('.hof2-now').forEach((x) => { if (!host || x.parentNode !== host || !HP.cur) x.remove(); });
+    const c = HP.cur; if (!host || !c) return;
+    let bar = host.querySelector(':scope > .hof2-now');
+    if (!bar || bar.dataset.song !== c.song.id) {
+      if (bar) bar.remove(); bar = el('div', 'hof2-now'); bar.dataset.song = c.song.id; bar.setAttribute('role', 'status');
+      const eq = el('span', 'hof2-eq'); eq.innerHTML = '<i></i><i></i><i></i>'; eq.setAttribute('aria-hidden', 'true');
+      const tx = el('span', 'hof2-now-t'); tx.append(el('b', '', c.song.song), el('small', '', c.song.artist || 'Now playing'));
+      const pp = btn('', 'hof2-now-pp', () => { const k = HP.cur; if (!k) return; if (k.paused) hpResume(); else hpPause(); });
+      const x = btn('', 'hof2-now-x', () => hpStop()); x.setAttribute('aria-label', 'Stop'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      bar.append(eq, tx, pp, x, el('span', 'hof2-now-bar')); host.append(bar);
+    }
+    const used = c.used + (c.paused ? 0 : Date.now() - c.from);
+    bar.classList.toggle('paused', !!c.paused); bar.style.setProperty('--dur', HP.SECS + 's'); bar.style.setProperty('--el', (-used) + 'ms');
+    const pp = bar.querySelector('.hof2-now-pp'); pp.setAttribute('aria-label', c.paused ? 'Resume' : 'Pause'); pp.innerHTML = c.paused ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg>';
+  }
   function hpMark() {
+    nowBar();
     document.querySelectorAll('.hof2-play[data-song]').forEach((x) => {
       const c = HP.cur, me = c && c.song.id === x.dataset.song;
       x.classList.toggle('on', !!(me && !c.paused)); x.classList.toggle('paused', !!(me && c.paused));
@@ -460,20 +501,42 @@ window.CO_HOFINIT = function (api) {
   const spId = (u) => { const m = String(u).match(/open\.spotify\.com\/(?:intl-\w+\/)?track\/(\w+)/); return m ? m[1] : ''; };
   let playing = null;
   function stopPreview() { if (!playing) return; clearTimeout(playing.t); playing.box.remove(); playing.b.classList.remove('on'); playing.b.setAttribute('aria-label', 'Preview ' + playing.m.song); playing = null; }
-  function previewBtn(m, li) {
-    const yt = ytId(m.link), sp = spId(m.link);
-    const b = btn('', 'pl-prev'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><i class="pl-ring"></i>';
-    if (!yt && !sp) { const a = el('a', 'pl-prev find'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.song + ' ' + (m.artist || '') + ' song'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = 'Find "' + m.song + '" on YouTube'; a.setAttribute('aria-label', a.title); a.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>'; return a; }
-    b.setAttribute('aria-label', 'Preview ' + m.song); b.title = yt ? 'Play the first 15 seconds' : 'Spotify preview';
-    b.addEventListener('click', () => {
-      const same = playing && playing.m.id === m.id; stopPreview(); hpStop(); if (same) return;
-      const box = el('li', 'pl-player'); const f = document.createElement('iframe'); f.title = 'Preview: ' + m.song; f.allow = 'autoplay; encrypted-media'; f.loading = 'eager'; f.referrerPolicy = 'strict-origin-when-cross-origin';
-      f.src = yt ? 'https://www.youtube-nocookie.com/embed/' + yt + '?autoplay=1&start=0&end=15&controls=0&modestbranding=1&rel=0&playsinline=1' : 'https://open.spotify.com/embed/track/' + sp + '?utm_source=generator&theme=0';
-      if (sp) f.height = '80';
-      box.append(f); li.after(box); b.classList.add('on'); b.setAttribute('aria-label', 'Stop preview');
-      playing = { m, b, box, t: yt ? setTimeout(stopPreview, 15600) : setTimeout(stopPreview, 30000) };
-    });
+  function previewBtn(m) {
+    const b = btn('', 'pl-prev hof2-play'); b.dataset.song = m.id; b.dataset.name = m.song;
+    b.innerHTML = '<svg class="pl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="st" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="6" width="3.5" height="12" rx="1"/><rect x="13.5" y="6" width="3.5" height="12" rx="1"/></svg><svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/></svg>';
+    b.addEventListener('click', () => { const c = HP.cur; if (c && c.song.id === m.id) { if (c.paused) hpResume(); else hpPause(); } else hpPlay(m, true); });
+    requestAnimationFrame(hpMark);
     return b;
+  }
+
+  /* One song search for suggesting, dedicating and fixing songs: team playlist matches first, then songs found on
+     Apple Music (title, artist, cover). Each result has a ▶ to hear it before choosing. onPick(song, fromPlaylist). */
+  function songSearch(opts) {
+    const o = opts || {}, w = el('div', 'ss'), inp = el('input', 'co-input ss-q'); inp.type = 'search'; inp.placeholder = o.placeholder || 'Search a song or artist'; inp.setAttribute('aria-label', inp.placeholder); inp.autocomplete = 'off'; inp.value = o.value || ''; if (o.onInput) inp.addEventListener('input', () => o.onInput(inp.value));
+    const ul = el('ul', 'ss-list'); ul.setAttribute('role', 'listbox'); const st = el('p', 'ss-st'); w.append(inp, st, ul);
+    let tk = 0, timer = 0;
+    const row = (x, mine) => {
+      const li = el('li', 'ss-row'); li.setAttribute('role', 'option');
+      const cov = el('span', 'ss-cov'); if (x.art) { const im = new Image(); im.alt = ''; im.loading = 'lazy'; im.src = x.art; cov.append(im); } else cov.textContent = '♫';
+      const tx = el('span', 'ss-tx'); tx.append(el('b', '', x.song), el('small', '', [x.artist, mine ? 'In team playlist' : ''].filter(Boolean).join(' · ')));
+      const pick = btn('', 'ss-pick'); pick.append(cov, tx); pick.addEventListener('click', () => o.onPick && o.onPick(x, mine));
+      li.append(pick, previewBtn(x)); return li;
+    };
+    const run = async () => {
+      const q = inp.value.trim(), my = ++tk; ul.replaceChildren();
+      const pl = (o.playlist ? (PL.list || []).filter((x) => !dirty(x.song + ' ' + x.artist)) : []).filter((x) => !q || norm(x.song + ' ' + x.artist).includes(norm(q))).slice(0, q ? 4 : 6);
+      pl.forEach((x) => ul.append(row(x, true)));
+      if (q.length < 2) { st.textContent = pl.length ? '' : 'Type a song name to search.'; return; }
+      st.textContent = 'Searching…';
+      let res = []; try { res = await itSearch(q); } catch (e) { if (my === tk) st.textContent = 'Search is not reachable right now. Try again in a moment.'; return; }
+      if (my !== tk) return;
+      const have = new Set((PL.list || []).map((x) => x.link)); res.filter((x) => !have.has(x.link)).slice(0, 8).forEach((x) => ul.append(row(x, false)));
+      st.textContent = ul.children.length ? '' : 'No clean match. Try the song with its artist.';
+    };
+    inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 280); });
+    inp.addEventListener('keydown', (e) => e.stopPropagation());
+    setTimeout(run, 0);
+    return w;
   }
 
   /* ---------- team playlist: anyone suggests trending songs (any language), others like them ---------- */
@@ -495,6 +558,7 @@ window.CO_HOFINIT = function (api) {
       const link = el('input', 'co-input'); link.type = 'url'; link.placeholder = 'Link (YouTube, Spotify…), optional'; link.setAttribute('aria-label', 'Link');
       const add = el('button', 'co-btn primary', 'Suggest'); add.type = 'submit';
       form.append(song, art, lang, link, add);
+      const finder = songSearch({ placeholder: 'Find the song (fills in the details below)', value: PL.q || '', onInput: (v) => { PL.q = v; }, onPick: (x) => { song.value = x.song; art.value = x.artist; link.value = x.link; PL.q = ''; finder.querySelector('.ss-list').replaceChildren(); finder.querySelector('.ss-q').value = ''; add.focus(); toast('Filled in: ' + x.song + '. Pick the language, then Suggest.'); } });
       form.addEventListener('submit', async (e) => { e.preventDefault(); if (!song.value.trim()) { song.focus(); return; } if (link.value.trim() && !/^https:\/\/\S+\.\S+/i.test(link.value.trim())) { toast('Paste a full link that starts with https://', true); link.focus(); return; } add.disabled = true;
         const bad = dirty(song.value + ' ' + art.value); if (bad) { toast('Please suggest clean songs only: no explicit, vulgar or adult content.', true); song.focus(); return; }
         try { const rr = await post({ action: 'musicAdd', song: song.value, artist: art.value, lang: lang.value, link: link.value.trim() }); PL.justAdded = rr && rr.id; toast('Added to the team playlist'); await plLoad(); paint(); } catch (err) { add.disabled = false; toast(/unknown/i.test(err.message) ? 'The playlist switches on after the next web app update.' : err.message, true); } });
@@ -507,14 +571,14 @@ window.CO_HOFINIT = function (api) {
       L.forEach((m, i) => {
         const li = el('li', 'pl-row'); li.append(el('span', 'pl-n', String(i + 1)));
         const tx = el('div', 'pl-tx'); const meta = el('small', '', [m.artist, m.lang].filter(Boolean).join(' · ')); const by = el('span', 'pl-by' + (m.id === PL.justAdded ? ' hl' : '')); const bav = CO.av(m.by || '?'); by.append(bav, el('b', '', m.mine ? 'You' : first(m.by))); tx.append(el('b', '', m.song), meta, by); li.append(tx);
-        li.append(previewBtn(m, li));
+        li.append(previewBtn(m));
         if (m.link) { const a = el('a', 'pl-play', linkKind(m.link)); a.href = m.link; a.target = '_blank'; a.rel = 'noopener'; li.append(a); }
         const lk = btn('', 'pl-like' + (m.liked ? ' on' : ''), async () => { m.liked = !m.liked; m.likes += m.liked ? 1 : -1; paint(); try { await post({ action: 'cheer', key: 'mu:' + m.id }); } catch (e) { m.liked = !m.liked; m.likes += m.liked ? 1 : -1; paint(); toast(e.message, true); } });
         lk.setAttribute('aria-pressed', String(m.liked)); lk.setAttribute('aria-label', (m.liked ? 'Unlike ' : 'Like ') + m.song); lk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>'; lk.append(el('span', '', String(m.likes))); li.append(lk);
         if (m.canDel) { const del = btn('', 'pl-del', async () => { if (!confirm('Remove "' + m.song + '" from the playlist?')) return; try { await post({ action: 'musicDel', id: m.id }); PL.list = PL.list.filter((y) => y.id !== m.id); paint(); } catch (e) { toast(e.message, true); } }); del.setAttribute('aria-label', 'Remove ' + m.song); del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'; li.append(del); }
         ul.append(li);
       });
-      const body = el('div', 'pl-b'); body.append(form);
+      const body = el('div', 'pl-b'); body.append(finder, form);
       if (PL.err) body.append(el('p', 'pl-empty', PL.err));
       else if (PL.list == null) body.append(el('p', 'pl-empty', 'Loading…'));
       else if (!L.length) body.append(el('p', 'pl-empty', PL.f ? 'No ' + PL.f + ' songs yet. Suggest one above.' : 'No songs yet. Be the first to suggest one.'));

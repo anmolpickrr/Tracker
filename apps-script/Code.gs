@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Admin', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -523,6 +523,7 @@ function write_(body, user) {
     else if (body.action === 'domainRuleSave') out = domainRuleSave_(body, user);
     else if (body.action === 'musicAdd') out = musicAdd_(body, user);
     else if (body.action === 'musicDel') out = musicDel_(body, user);
+    else if (body.action === 'musicLink') out = musicLink_(body, user);
     else if (body.action === 'followups') out = followups_(user);
     else if (body.action === 'followupLog') out = followupLog_(body, user);
     else if (body.action === 'followupUndo') out = followupUndo_(body, user);
@@ -3478,6 +3479,17 @@ function musicAdd_(b, u) {
   const id = 'M' + Utilities.getUuid().slice(0, 8);
   M.sh.appendRow([id, new Date(), u.email, clean_(u.name).slice(0, 80), safe_(song), safe_(artist), lang, link]);
   return { ok: true, id: id, changes: [{ action: 'Song suggested', sheet: 'Music', record: song, details: [artist, lang].filter(String).join(' · ') }] };
+}
+/* Set the exact track for a playlist song (the dashboard's own Music tab only). Anyone may fill in a missing link;
+   changing an existing one is for the person who suggested the song or an Admin. */
+function musicLink_(b, u) {
+  const link = clean_(b.link).slice(0, 500); if (!/^https:\/\/\S+\.\S+/.test(link)) return { ok: false, error: 'Pick a song from the search results.' };
+  const M = studioRows_('Music', MUSIC_HEAD), i = M.rows.findIndex(function (r) { return String(r[0]) === String(b.id); });
+  if (i < 0) return { ok: false, error: 'This song is no longer in the playlist.' };
+  if (String(M.rows[i][7] || '') && !(isAdminUser_(u) || String(M.rows[i][2]).toLowerCase() === u.email)) return { ok: false, error: 'Only the person who suggested it or an Admin can change its link.' };
+  M.sh.getRange(i + 2, 8).setValue(link);
+  if (clean_(b.artist) && !String(M.rows[i][5] || '')) M.sh.getRange(i + 2, 6).setValue(clean_(b.artist).slice(0, 60));
+  return { ok: true };
 }
 function musicDel_(b, u) {
   const M = studioRows_('Music', MUSIC_HEAD), i = M.rows.findIndex(function (r) { return String(r[0]) === String(b.id); });
