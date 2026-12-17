@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-17-popups', date: '2026-12-17', kind: 'fixed', who: 'all', title: 'Notifications pop up only once',
+    what: 'An achievement, mention or announcement now pops up once and never again on this device, whether you open it, close it with × or let it fade.',
+    does: 'Closing a pop-up marks it as read. Older notifications stay quietly in the bell.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-16-creatives2', date: '2026-12-16', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'Creatives shows the creatives themselves',
     what: 'Each card now shows the actual creatives inside its Drive folder as a small stack, with how many files there are.',
     does: 'One click opens the creative large with every file in a strip below; ← → moves through the files and on to the next task, ↑ ↓ jumps task to task. Task details and Open file / Folder / Task / Copy link sit beside it.',

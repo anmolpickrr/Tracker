@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Notifications pop up once (17 Dec 2026, c):** a pop-up was remembered only in memory for the open page and only "Open" marked it read, and the first check ran before the inbox (achievements, mentions) arrived, so the same achievement popped up again on every visit. Now every id shown (or present at the first check) is kept per device (`co.popped`) and never pops again, × marks it read, and messages older than 2 days only wait in the bell.
+
 **Calm status pill (17 Dec 2026, b):** the header pill stays "Live" during the routine 10-second checks (the dot pulses softly) instead of flipping to a red "Syncing"; the dot is redrawn with the text, and data already on screen counts as live.
 
 **Creatives polish (17 Dec 2026):** cards without a file list show a brand-coloured tile with the brand's initials and what the creative is (Drive's folder page squeezed into a card looked blank), a tighter grid with even card heights, and a viewer that follows the light/dark theme instead of solid black.

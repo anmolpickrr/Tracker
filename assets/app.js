@@ -5365,12 +5365,18 @@
        What was already there when the page opened stays quiet. */
     const PRIO = ['achievement', 'mention', 'announcement', 'reminder', 'task'];
     let heard = null; const fresh = new Set();
+    // Every notification pops up at most once per device: shown ids are kept (co.popped), whatever happens next
+    // (opened, dismissed with ×, faded out, page reloaded, or the inbox arriving after the first check).
+    let popped = []; try { popped = JSON.parse(LS.get('co.popped', '[]')) || []; } catch (e) { popped = []; }
+    const keepPopped = (ids) => { ids.forEach((id) => { if (!popped.includes(id)) popped.push(id); }); LS.set('co.popped', JSON.stringify(popped.slice(-600))); };
+    const recent = (i) => !i.at || Date.now() - new Date(i.at).getTime() < 2 * 864e5; // older messages wait quietly in the bell
     const arrivals = () => {
       if (A.mode !== 'auth' || !A.user || CO.status() !== 'ok') return;
       const list = items().filter((i) => !i.quiet && !seen.includes(i.id));
-      if (!heard) { heard = new Set(list.map((i) => i.id)); return; }
-      const nu = list.filter((i) => !heard.has(i.id)); if (!nu.length) return;
-      nu.forEach((i) => { heard.add(i.id); fresh.add(i.id); });
+      if (!heard) { heard = new Set(list.map((i) => i.id)); keepPopped(list.map((i) => i.id)); return; }
+      const nu0 = list.filter((i) => !heard.has(i.id)); nu0.forEach((i) => heard.add(i.id));
+      const nu = nu0.filter((i) => !popped.includes(i.id) && recent(i)); keepPopped(nu0.map((i) => i.id)); if (!nu.length) return;
+      nu.forEach((i) => fresh.add(i.id));
       nu.sort((a, b) => PRIO.indexOf(a.kind) - PRIO.indexOf(b.kind));
       const top = nu[0];
       if (window.CO_SOUND) { if (!window.CO_SOUND.prefs().asked) setTimeout(() => window.CO_SOUND.ask('notify').then((ok) => { if (ok) window.CO_SOUND.play(top.kind); }), 600); else window.CO_SOUND.play(top.kind); }
@@ -5385,7 +5391,7 @@
       const tx = document.createElement('div'); tx.className = 'np-pop-tx'; const a = document.createElement('b'); a.textContent = i.t; const z = document.createElement('span'); z.textContent = i.s; tx.append(a, z);
       if (more > 0) { const m = document.createElement('small'); m.textContent = '+' + more + ' more in the bell'; tx.append(m); }
       const go = document.createElement('button'); go.type = 'button'; go.className = 'co-btn sm primary'; go.textContent = 'Open'; go.addEventListener('click', () => { markRead(i.id); c.remove(); i.go(); });
-      const x = document.createElement('button'); x.type = 'button'; x.className = 'np-pop-x'; x.setAttribute('aria-label', 'Dismiss'); x.textContent = '×'; x.addEventListener('click', () => c.remove());
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'np-pop-x'; x.setAttribute('aria-label', 'Dismiss'); x.textContent = '×'; x.addEventListener('click', () => { markRead(i.id); c.remove(); }); // dismissed = read
       c.append(ic, tx, go, x); document.body.append(c); requestAnimationFrame(() => c.classList.add('in'));
       let t = setTimeout(() => { c.classList.remove('in'); setTimeout(() => c.remove(), 400); }, 7000);
       c.addEventListener('mouseenter', () => clearTimeout(t)); c.addEventListener('mouseleave', () => { t = setTimeout(() => { c.classList.remove('in'); setTimeout(() => c.remove(), 400); }, 2500); });
