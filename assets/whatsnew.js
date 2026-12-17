@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofv4', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A brighter Hall of Fame, and "For you" shows only what\'s yours',
+    what: 'The Hall of Fame has colourful stat chips, a violet active tab and a cleaner "For you" box.',
+    does: 'People with Hall of Fame access (Feature or Full control) see who to feature next and team milestones, among eligible people only. Everyone else sees only their own milestones and cheers, and other people\'s delivery counts are hidden.',
+    how: 'Open the Hall of Fame.'
+  },
+  {
     id: '2026-12-18-hofstrict', date: '2026-12-18', kind: 'fixed', who: 'all', title: 'Songs play only from their own link',
     what: 'The Hall of Fame now plays only the exact song in the link that was added. It no longer looks up a song by its name.',
     does: 'Apple Music links play their 30-second clip. YouTube and Spotify links play that exact video or track. Other links open in a new tab. A song with no link shows no Play button.',

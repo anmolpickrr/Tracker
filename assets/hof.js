@@ -158,27 +158,47 @@ window.CO_HOFINIT = function (api) {
   let curIdx = 0;
   function go(d) { HP.nav = Date.now(); const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; const n = t.children.length; curIdx = Math.max(0, Math.min(n - 1, curIdx + d)); t.children[curIdx].scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' }); mark(); }
   function mark() { const t = W.pop && W.pop.querySelector('.hof2-track'); if (!t) return; setTimeout(hpAuto, 0); [...t.children].forEach((c, i) => c.classList.toggle('on', i === curIdx)); W.pop.querySelectorAll('.hof2-face').forEach((f, i) => { f.classList.toggle('on', i === curIdx); f.setAttribute('aria-current', String(i === curIdx)); }); const ctr = W.pop.querySelector('.hof2-ctr'); if (ctr) { ctr.replaceChildren(); [...t.children].forEach((_, i) => { const d = el('i', i === curIdx ? 'on' : ''); ctr.append(d); }); ctr.setAttribute('aria-label', (curIdx + 1) + ' of ' + t.children.length); } const pv = W.pop.querySelector('.hof2-prev'), nx = W.pop.querySelector('.hof2-next'); if (pv) pv.disabled = curIdx === 0; if (nx) nx.disabled = curIdx >= t.children.length - 1; }
+  /* "For you": what is relevant to the person looking. People with Hall of Fame access (the owner, or Feature / Full
+     control on the Access page) see who to feature next and team milestones to cheer, only among the people who can be
+     featured. Everyone else sees only their own numbers and cheers, never other people's counts. */
+  const SUG_IC = {
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg>',
+    up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7"/><path d="M15 8h5v5"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>'
+  };
+  function sugRow(kind, icon, title, sub, action) {
+    const r = el('div', 'hof2-sug ' + kind); const ic = el('span', 'hof2-sug-i'); ic.innerHTML = SUG_IC[icon];
+    const tx = el('span', 'hof2-sug-t'); tx.append(el('b', '', title), el('small', '', sub)); r.append(ic, tx); if (action) r.append(action); return r;
+  }
   function suggestions(list) {
     const S2 = SD(), st = S2.state || {}, t = CO.today(); if (!S2.weekStats || !S2.mondayOf) return null;
-    const mon = S2.mondayOf(t), people = S2.people ? S2.people() : [], me = myDesigner();
-    const lastWk = S2.weekStats(CO.addDays(mon, -7), CO.addDays(mon, -1)).people || [], thisWk = S2.weekStats(mon, t).people || [];
-    const month = S2.weekStats(t.slice(0, 8) + '01', t).people || [];
-    const featured = new Set(list.map((m) => m.name)), rows = [];
-    if (st.canAward && list.length < 3 && S2.award) {
-      const q = (arr, n) => (arr.find((x) => x.name === n) || {}).qty || 0;
-      const pick = people.filter((n) => !featured.has(n)).map((n) => ({ n, lw: q(lastWk, n), tw: q(thisWk, n) })).filter((x) => x.lw + x.tw > 0).sort((a, b) => b.lw - a.lw || b.tw - a.tw)[0];
-      if (pick) { const r = el('div', 'hof2-sug'); const tx = el('span', 'hof2-sug-t'); tx.append(el('b', '', 'Feature ' + first(pick.n) + '?'), el('small', '', pick.lw ? pick.lw + ' creatives delivered last week' + (pick.tw ? ', ' + pick.tw + ' so far this week' : '') : pick.tw + ' creatives delivered this week')); r.append(el('span', 'hof2-sug-i', '★'), tx, btn('Feature', 'co-btn sm', () => { popClose(); S2.award({ who: pick.n }); })); rows.push(r); }
+    const mon = S2.mondayOf(t), me = myDesigner(), lead = !!st.canAward;
+    const ok = new Set(S2.people ? S2.people() : []); // only people who can be featured
+    const month = S2.weekStats(t.slice(0, 8) + '01', t).people || [], C = st.cheers || {}, STEPS = [100, 50, 25, 10];
+    const q = (arr, n) => (arr.find((x) => x.name === n) || {}).qty || 0;
+    const featured = new Set(list.map((m) => m.name)), rows = [], pills = [];
+    if (lead) {
+      const lastWk = S2.weekStats(CO.addDays(mon, -7), CO.addDays(mon, -1)).people || [], thisWk = S2.weekStats(mon, t).people || [];
+      if (list.length < 3 && S2.award) {
+        const pick = [...ok].filter((n) => !featured.has(n)).map((n) => ({ n, lw: q(lastWk, n), tw: q(thisWk, n) })).filter((x) => x.lw + x.tw > 0).sort((a, b) => b.lw - a.lw || b.tw - a.tw)[0];
+        if (pick) rows.push(sugRow('feat', 'star', 'Feature ' + first(pick.n) + '?', pick.lw ? pick.lw + ' delivered last week' + (pick.tw ? ' · ' + pick.tw + ' this week' : '') : pick.tw + ' delivered this week', btn('Feature', 'co-btn sm hof2-sug-go', () => { popClose(); S2.award({ who: pick.n }); })));
+      }
+      month.filter((x) => x.qty >= 10 && ok.has(x.name) && x.name !== me).sort((a, b) => b.qty - a.qty).slice(0, 2).forEach((x) => {
+        const step = STEPS.find((v) => x.qty >= v); rows.push(sugRow('ms', 'up', first(x.name) + ' crossed ' + step + ' this month', x.qty + ' creatives since the 1st', S2.cheerBtn ? S2.cheerBtn('pw:' + x.name + ':' + mon, true) : null));
+      });
+      let cheers = 0, songs = 0; const ids = new Set((st.awards || []).map((a) => a.id));
+      Object.keys(C).forEach((k) => { if (k.indexOf('pw:') === 0 && k.endsWith(':' + mon)) cheers += C[k].n || 0; else if (k.indexOf('dd:') === 0 && ids.has(k.split(':')[1])) songs += C[k].n || 0; });
+      if (cheers) pills.push(cheers + (cheers === 1 ? ' cheer' : ' cheers')); if (songs) pills.push(songs + (songs === 1 ? ' song' : ' songs'));
+    } else if (me) {
+      const mine = q(month, me), step = STEPS.find((v) => mine >= v);
+      if (step) rows.push(sugRow('ms', 'up', 'You crossed ' + step + ' this month', mine + ' creatives since the 1st. Keep going!'));
+      const got = (C['pw:' + me + ':' + mon] || {}).n || 0;
+      if (got) rows.push(sugRow('love', 'heart', got + (got === 1 ? ' person cheered' : ' people cheered') + ' for you', 'This week'));
+      if (mine && !step) pills.push(mine + ' delivered this month');
     }
-    const STEPS = [100, 50, 25, 10];
-    month.filter((x) => x.qty >= 10 && x.name !== me).sort((a, b) => b.qty - a.qty).slice(0, 2).forEach((x) => {
-      const step = STEPS.find((v) => x.qty >= v); const r = el('div', 'hof2-sug'); const tx = el('span', 'hof2-sug-t');
-      tx.append(el('b', '', first(x.name) + ' crossed ' + step + ' creatives this month'), el('small', '', x.qty + ' delivered since the 1st'));
-      r.append(el('span', 'hof2-sug-i', '🎉'), tx); if (S2.cheerBtn) r.append(S2.cheerBtn('pw:' + x.name + ':' + mon, true)); rows.push(r);
-    });
-    const C = st.cheers || {}; let cheers = 0, songs = 0; const ids = new Set((st.awards || []).map((a) => a.id));
-    Object.keys(C).forEach((k) => { if (k.indexOf('pw:') === 0 && k.endsWith(':' + mon)) cheers += C[k].n || 0; else if (k.indexOf('dd:') === 0 && ids.has(k.split(':')[1])) songs += C[k].n || 0; });
-    if (!rows.length && !cheers && !songs) return null;
-    const box = el('section', 'hof2-for'); const h = el('div', 'hof2-for-h'); h.append(el('b', '', 'For you'), el('small', '', 'This week: ' + cheers + (cheers === 1 ? ' cheer' : ' cheers') + ' · ' + songs + (songs === 1 ? ' song' : ' songs') + ' dedicated'));
+    if (!rows.length && !pills.length) return null;
+    const box = el('section', 'hof2-for'); const h = el('div', 'hof2-for-h'); h.append(el('b', '', 'For you'));
+    if (pills.length) { const pw = el('span', 'hof2-for-p'); pills.forEach((x) => pw.append(el('small', '', x))); h.append(pw); }
     box.append(h, ...rows); return box;
   }
   function popPaint(first0) {
@@ -211,7 +231,7 @@ window.CO_HOFINIT = function (api) {
       body.append(badges);
       if (aw && aw.note) { const q = el('figure', 'hof2-quote'); q.style.setProperty('--qc', tagOf(aw.tag)[1]); const mk = el('span', 'hof2-qm', '“'); mk.setAttribute('aria-hidden', 'true'); const bq = el('blockquote', '', aw.note); const cap = el('figcaption', '', aw.at ? 'Awarded ' + CO.fmtDate(String(aw.at).slice(0, 10)) : ''); const rb = reactBar('rx:' + aw.id + ':m'); const qf = el('div', 'hof2-qf'); qf.append(cap, rb); q.append(mk, bq, qf); q.addEventListener('dblclick', (e) => { e.preventDefault(); rb.react('❤️', true, e); }); body.append(q); }
       const stats = el('div', 'hof2-stats');
-      [[m.week, 'this week'], [m.last, 'last week'], [m.awards.length, m.awards.length === 1 ? 'award' : 'awards']].forEach(([v, l]) => { const s2 = el('span'); s2.append(el('b', '', String(v)), el('small', '', l)); stats.append(s2); });
+      (S2.state && S2.state.canAward || m.name === myDesigner() ? [[m.week, 'this week'], [m.last, 'last week']] : []).concat([[m.awards.length, m.awards.length === 1 ? 'award' : 'awards'], [(S2.state && S2.state.cheers && (S2.state.cheers['pw:' + m.name + ':' + mon] || {}).n) || 0, 'cheers']]).forEach(([v, l]) => { const s2 = el('span'); s2.append(el('b', '', String(v)), el('small', '', l)); stats.append(s2); });
       body.append(stats);
       const row = el('div', 'hof2-row');
       if (S2.cheerBtn) { const cb = S2.cheerBtn('pw:' + m.name + ':' + mon, true); cb.addEventListener('click', () => { const k = 'pw:' + m.name + ':' + mon, c = S2.state && S2.state.cheers && S2.state.cheers[k], me = A.user && String(A.user.email).toLowerCase(); if (c && me) c.who = c.mine ? (c.who || []).filter((w) => w !== me).concat(me) : (c.who || []).filter((w) => w !== me); setTimeout(() => { if (W.pop) popPaint(); }, 30); }); row.append(cb); }

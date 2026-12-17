@@ -5735,3 +5735,34 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 .hof2-sug { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .hof2-sug-i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); font-size: 14px; color: var(--primary); }
 .hof2-sug-t { min-width: 0; display: grid; } .hof2-sug-t b { font-size: 13px; } .hof2-sug-t small { font-size: 11.5px; color: var(--muted); }
+
+/* Hall of Fame v4: brighter, still on-palette (violet, lime, orange). */
+.hof2-stats { background: transparent; padding: 0; gap: 8px; }
+.hof2-stats span { padding: 8px 6px; border-radius: 12px; border: 0 !important; }
+.hof2-stats span:nth-child(1) { background: color-mix(in srgb, var(--primary) 12%, var(--panel)); }
+.hof2-stats span:nth-child(1) b { color: var(--primary); }
+.hof2-stats span:nth-child(2) { background: color-mix(in srgb, #ff7a2f 13%, var(--panel)); }
+.hof2-stats span:nth-child(2) b { color: #e2611a; }
+.hof2-stats span:nth-child(3) { background: color-mix(in srgb, #ddff00 30%, var(--panel)); }
+.hof2-stats span:nth-child(4) { background: color-mix(in srgb, #ff4fa3 11%, var(--panel)); }
+.hof2-stats span:nth-child(4) b { color: #d6338a; }
+:root[data-theme="dark"] .hof2-stats span:nth-child(2) b { color: #ff9a5c; }
+:root[data-theme="dark"] .hof2-stats span:nth-child(3) b { color: #ddff00; }
+:root[data-theme="dark"] .hof2-stats span:nth-child(3) { background: color-mix(in srgb, #ddff00 12%, var(--panel)); }
+:root[data-theme="dark"] .hof2-stats span:nth-child(4) b { color: #ff7cc0; }
+.hof2-tabs { background: color-mix(in srgb, var(--primary) 8%, var(--panel)); }
+.hof2-tab.on { background: var(--primary); color: #fff; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--primary) 70%, transparent); }
+.hof2-tab.on i { background: #ddff00; color: #1e1e1e; }
+.hof2-for { border: 0; padding: 12px; gap: 8px; border-radius: 18px; background: color-mix(in srgb, var(--primary) 9%, var(--panel)); }
+.hof2-for-h b { font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.hof2-for-h b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ddff00; box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.hof2-for-p { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.hof2-for-p small { padding: 3px 9px; border-radius: 999px; background: var(--panel); color: var(--fg); font-weight: 600; font-size: 11.5px; }
+.hof2-sug { border-top: 0; padding: 8px 10px 8px 8px; border-radius: 14px; background: var(--panel); }
+.hof2-sug-i { width: 36px; height: 36px; border-radius: 11px; }
+.hof2-sug-i svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hof2-sug.feat .hof2-sug-i { background: var(--primary); color: #fff; }
+.hof2-sug.feat .hof2-sug-i svg { fill: #ddff00; stroke: #ddff00; }
+.hof2-sug.ms .hof2-sug-i { background: #ff7a2f; color: #fff; }
+.hof2-sug.love .hof2-sug-i { background: #ddff00; color: #1e1e1e; }
+.hof2-sug-go { background: var(--primary) !important; color: #fff !important; border-color: transparent !important; }
