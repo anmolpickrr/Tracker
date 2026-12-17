@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofcompact', date: '2026-12-18', kind: 'improved', who: 'all', title: 'A compact Hall of Fame',
+    what: 'The Hall of Fame pop-up is about a third smaller and uses the dashboard\'s own style: outlined cards, pill-shaped tabs and round outlined icons.',
+    does: 'It looks like the rest of the dashboard and takes up less of the screen.',
+    how: 'Open the Hall of Fame.'
+  },
+  {
     id: '2026-12-18-hofsize', date: '2026-12-18', kind: 'improved', who: 'all', title: 'Hall of Fame sized like the rest of the dashboard',
     what: 'The Hall of Fame pop-up is narrower, its character is smaller, and its corners now match the dashboard\'s cards.',
     does: 'It feels lighter and lines up with the rest of the UI.',
