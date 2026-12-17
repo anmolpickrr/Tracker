@@ -179,7 +179,7 @@ window.CO_HOFINIT = function (api) {
     const featured = new Set(list.map((m) => m.name)), rows = [], pills = [];
     if (lead) {
       const lastWk = S2.weekStats(CO.addDays(mon, -7), CO.addDays(mon, -1)).people || [], thisWk = S2.weekStats(mon, t).people || [];
-      if (list.length < 3 && S2.award) {
+      if (false) { // "Feature X?" suggestion hidden: nobody is named here until they are featured
         const pick = [...ok].filter((n) => !featured.has(n)).map((n) => ({ n, lw: q(lastWk, n), tw: q(thisWk, n) })).filter((x) => x.lw + x.tw > 0).sort((a, b) => b.lw - a.lw || b.tw - a.tw)[0];
         if (pick) rows.push(sugRow('feat', 'star', 'Feature ' + first(pick.n) + '?', pick.lw ? pick.lw + ' delivered last week' + (pick.tw ? ' · ' + pick.tw + ' this week' : '') : pick.tw + ' delivered this week', btn('Feature', 'co-btn sm hof2-sug-go', () => { popClose(); S2.award({ who: pick.n }); })));
       }

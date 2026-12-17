@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-18-hofnosug', date: '2026-12-18', kind: 'fixed', who: 'admin', title: 'No more "Feature X?" suggestions',
+    what: '"For you" no longer suggests anyone to feature.',
+    does: 'Only people you or Sagun have featured are ever named there.',
+    how: 'Use + Feature to feature someone.'
+  },
+  {
     id: '2026-12-18-hofforyou2', date: '2026-12-18', kind: 'fixed', who: 'admin', title: '"For you" milestones only for featured people',
     what: 'Team milestones in "For you" now list only people who are currently featured.',
     does: 'No one appears there unless you or Sagun have featured them. The "Feature X?" suggestion is still only for people with Hall of Fame access.',
