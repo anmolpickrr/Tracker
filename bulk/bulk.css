@@ -427,3 +427,55 @@ dialog.dlg.mid{width:min(820px,calc(100vw - 32px))}
 .onb-hero .lnk{margin-top:6px}
 @media (max-width:860px){.walk{right:12px;bottom:12px}}
 .walk{transition:right .5s var(--ease)}.drawer.on~.walk{right:calc(min(540px,100vw - 24px) + 36px)}@media (max-width:1000px){.drawer.on~.walk{right:12px;bottom:auto;top:12px}}
+
+/* ===== layout stability: nothing lifts, scales or jumps on hover or re-render ===== */
+button.kpi:hover,.day:hover,.card:hover{transform:none}
+.day.over,.col.over{transform:none}
+.btn:active,.ib:active{transform:none}
+.body,.sideb,.smain,.plist,.flist,.db,.ssum{scrollbar-gutter:stable}
+.seg button.on{color:var(--bg)}
+.seg .seg-ind{will-change:transform}
+/* KPI grid: hero + 3 columns; with two rows the hero is tall, so rows never wrap unevenly */
+.kpis{grid-template-columns:minmax(250px,1.5fr) repeat(3,minmax(0,1fr));grid-auto-rows:minmax(112px,auto)}
+.kpis.two .hero{grid-row:span 2}
+.kpi{min-height:112px;min-width:0}.kpi .l{min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kpi .l .d{flex:none}
+.kpi .s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi.hero .dots{max-width:none}
+/* calendar: identical day boxes */
+.day{height:132px;min-height:0}.tls{overflow:hidden}.tl.more{color:var(--muted);font-size:11px;padding-left:13px}
+/* header rows keep their height whatever they hold */
+.head{min-height:76px}.hrow{min-height:52px}.fbar{min-height:34px}
+/* sidebar actions: one consistent list style */
+.rail-act .btn{border:1px solid transparent;background:none;box-shadow:none;padding:8px 10px;border-radius:12px;font-weight:500;color:var(--fg-2)}
+.rail-act .btn:hover{background:var(--panel-2);border-color:var(--line)}
+.rail-act .btn svg{color:var(--muted)}
+.rail-act #newP{color:var(--fg)}.rail-act #newP svg{color:var(--primary)}
+:root[data-theme=dark] .rail-act #newP svg{color:#b3a3ff}
+/* dark-theme legibility */
+:root[data-theme=dark]{--muted:#a19e97;--line:#363533;--line-2:#2e2d2b}
+:root[data-theme=dark] .btn{background:var(--raised)}
+:root[data-theme=dark] .btn.ghost{background:none}
+:root[data-theme=dark] .chip{background:var(--panel-2)}
+:root[data-theme=dark] .chip.on{background:var(--fg)}
+:root[data-theme=dark] .inp,:root[data-theme=dark] .sel,:root[data-theme=dark] .search input{background:var(--sunken);border-color:var(--line)}
+:root[data-theme=dark] .sel{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a19e97' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E")}
+:root[data-theme=dark] .sel option{background:#2b2b2a;color:#f0eee9}
+:root[data-theme=dark] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.85)}
+:root[data-theme=dark] .seg{background:#2c2c2b}
+:root[data-theme=dark] .vseg{background:#2c2c2b}
+:root[data-theme=dark] .vseg button.on{background:#3a3937}
+:root[data-theme=dark] .tbl th{background:#232322}
+:root[data-theme=dark] .day.today{border-color:var(--fg)}
+:root[data-theme=dark] .pill.st{background:color-mix(in srgb,var(--c) 22%,var(--panel));color:color-mix(in srgb,var(--c) 55%,#fff)}
+:root[data-theme=dark] .tip{background:#f0eee9;color:#1e1e1e}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .hero,.kpis.two .hero{grid-column:span 2;grid-row:auto}}
+@media (max-width:860px){.day{height:68px}}
+:root[data-theme=dark] .sel{background-repeat:no-repeat;background-position:right 10px center;background-size:16px}
+:root[data-theme=dark] .sel.sm{background-position:right 8px center}
+.plist{scrollbar-gutter:auto}
+.kpi .l{white-space:normal;align-items:flex-start;line-height:1.35;min-height:34px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kpi .l .d{display:inline-block;margin:5px 7px 0 0;vertical-align:top}
+.kpi .v{padding-top:6px}
+.kpi.hero{display:flex;flex-direction:column}.kpi.hero .s{margin-top:auto}
+.flist{scrollbar-gutter:auto;overflow-y:auto}.fhead{padding-right:24px}
+:root[data-theme=dark] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.7}
