@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -222,6 +222,7 @@ function doGet(e) {
   // Public: tells the dashboard whether to show Google sign-in. Contains no data.
   // Visiting the web app's own address opens the dashboard, served by Apps Script (works with "Anyone within" the
   // organisation: Google signs people in, no "Anyone" access needed). The data API below is unchanged.
+  if (p.page === 'bulk' && !p.mode && !p.key) return bulkPage_(); // Bulk deliveries view (added; see bulk_)
   if (!p.mode && !p.key && !p.fresh) return appPage_(p.page);
   if (p.mode === 'config') return json_({ ok: true, api: 5, auth: authOn_(), clientId: authOn_() ? CONFIG.access.clientId : '', domains: CONFIG.access.domains });
   if (authOn_()) return json_({ ok: false, error: 'signin_required' });
@@ -443,6 +444,7 @@ function doPost(e) {
       return json_(out);
     }
     if (body.action === 'feed') return json_(feed_(user));
+    if (/^bulk[A-Z]/.test(body.action)) return json_(bulk_(body, user));
     if (body.action === 'brief') { const r = brief_(body, user); if (!r.ok) issueLog_('Creative brief', 'Brief could not open', r.error + ' (task ' + clean_(body.id) + ')', user.email); return json_(r); }
     if (body.action === 'issues') return json_(issuesList_());
     if (body.action === 'issueReport') return json_(issueReport_(body, user));
@@ -2237,6 +2239,124 @@ function testRead() {
     const s = o.sources[k];
     Logger.log(k + ': ' + (s.error ? 'ERROR ' + s.error : s.rows.length + ' rows from "' + s.file + '" / ' + s.tab));
   });
+}
+
+/* ================= Bulk deliveries (bulk/ page) =================
+   Added for the Bulk deliveries view. Nothing above is changed by it: it reads tasks through the normal `data` action,
+   updates them through `updateTask`, and keeps its own records only in the dashboard's own sheet (tab "Bulk projects").
+   New requests are added as rows to the newest External (paid) tab, using the columns that already exist. */
+const BULK_HEAD = ['Project ID', 'Brand', 'From', 'To', 'Config', 'Created by', 'Created on', 'Updated by', 'Updated on', 'Deleted'];
+function bulkPage_() {
+  const C = CacheService.getScriptCache(); let html = C.get('bulkpage') || '';
+  if (!html || !C.get('bulkpage-fresh')) {
+    try { const r = UrlFetchApp.fetch(PAGES_URL + 'bulk/index.html?t=' + Date.now(), { muteHttpExceptions: true }); if (r.getResponseCode() === 200) { html = r.getContentText(); try { C.put('bulkpage', html, 21600); C.put('bulkpage-fresh', '1', 300); } catch (e) { /* fetched each visit */ } } } catch (e) { /* keep the stored copy */ }
+  }
+  if (!html) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:40px">Bulk deliveries could not be loaded from GitHub Pages. Reload in a minute.</p>');
+  let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
+  html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, '')
+    .replace(/<head>/i, '<head><base href="' + PAGES_URL + 'bulk/" target="_top"><script>window.CO_GAS=1;window.CO_GAS_URL=' + JSON.stringify(url) + ';</script>');
+  return HtmlService.createHtmlOutput(html).setTitle('Bulk deliveries').addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+function bulkSheet_() {
+  const ss = accessBook_(); let sh = ss.getSheetByName('Bulk projects');
+  if (!sh) { sh = ss.insertSheet('Bulk projects'); sh.appendRow(BULK_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function bulkList_() {
+  if (!hasAccessBook_()) return [];
+  const sh = bulkSheet_(); if (sh.getLastRow() < 2) return [];
+  const d = function (v) { return v instanceof Date ? Utilities.formatDate(v, IST, 'yyyy-MM-dd') : clean_(v); };
+  return sh.getRange(2, 1, sh.getLastRow() - 1, BULK_HEAD.length).getValues()
+    .filter(function (r) { return r[0] && String(r[9]) !== 'TRUE' && r[9] !== true; })
+    .map(function (r) { let cfg = {}; try { cfg = JSON.parse(r[4] || '{}'); } catch (e) { cfg = {}; } return { pid: String(r[0]), brand: String(r[1]), from: d(r[2]), to: d(r[3]), cfg: cfg, updatedBy: String(r[7]), updated: d(r[8]) }; });
+}
+function bulkSlug_(brand) { const s = clean_(brand).replace(/[^A-Za-z0-9]/g, ''); return (s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()).slice(0, 14) || 'Brand'; }
+function bulk_(body, user) {
+  const a = body.action, adm = isAdminUser_(user);
+  if (a === 'bulkProjects') return { ok: true, projects: bulkList_() };
+  if (a === 'bulkHistory') return bulkHistory_(body);
+  if (a === 'bulkNote') { // a comment or change request on tasks, kept in the audit log with the task's other changes
+    const text = clean_(body.text).slice(0, 1000), ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 500).map(clean_).filter(String);
+    if (!text || !ids.length) return { ok: false, error: 'Write a note first' };
+    audit_(ids.map(function (id) { return { who: user.email, role: user.role, action: 'Bulk note', record: id, field: body.kind === 'changes' ? 'Change request' : 'Note', after: safe_(text), via: 'Bulk' }; }));
+    return { ok: true };
+  }
+  if (!adm) return { ok: false, error: 'Only admins can change bulk projects' };
+  if (!hasAccessBook_()) return { ok: false, error: 'The dashboard sheet is not set up (run setup)' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (a === 'bulkProjectSave' || a === 'bulkProjectDelete') {
+      const p = body.p || {}, sh = bulkSheet_(), now = new Date();
+      const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+      let pid = clean_(p.pid), at = pid ? rows.indexOf(pid) : -1;
+      if (a === 'bulkProjectDelete') { if (at < 0) return { ok: false, error: 'Project not found' }; sh.getRange(at + 2, 8, 1, 3).setValues([[user.email, now, true]]); audit_([{ who: user.email, role: user.role, action: 'Bulk project deleted', record: pid, via: 'Bulk' }]); return { ok: true, projects: bulkList_() }; }
+      const brand = clean_(p.brand).slice(0, 80), from = clean_(p.from), to = clean_(p.to);
+      if (!brand || !plain_(brand)) return { ok: false, error: 'Brand is required' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return { ok: false, error: 'Pick a valid project period' };
+      const cfg = JSON.stringify(p.cfg || {}); if (cfg.length > 45000) return { ok: false, error: 'Project setup is too large' };
+      if (at < 0) {
+        const base = 'SRAID-' + bulkSlug_(brand); let n = 1; while (rows.indexOf(base + (n < 10 ? '0' : '') + n) >= 0) n++;
+        pid = base + (n < 10 ? '0' : '') + n;
+        sh.appendRow([pid, brand, from, to, cfg, user.email, now, user.email, now, false].map(function (v, i) { return i === 2 || i === 3 || i === 6 || i === 8 || i === 9 ? v : safe_(v); }));
+        audit_([{ who: user.email, role: user.role, action: 'Bulk project created', record: pid, details: brand + ' ' + from + ' to ' + to, via: 'Bulk' }]);
+      } else {
+        sh.getRange(at + 2, 2, 1, 4).setValues([[safe_(brand), from, to, cfg]]); sh.getRange(at + 2, 8, 1, 2).setValues([[user.email, now]]);
+        audit_([{ who: user.email, role: user.role, action: 'Bulk project updated', record: pid, details: brand + ' ' + from + ' to ' + to, via: 'Bulk' }]);
+      }
+      return { ok: true, pid: pid, projects: bulkList_() };
+    }
+    if (a === 'bulkCreate') return bulkCreate_(body, user);
+    return { ok: false, error: 'unknown_action' };
+  } finally { lock.releaseLock(); }
+}
+/* Adds request rows to the newest External tab. Only existing columns are filled; IDs continue the SRAP sequence. */
+function bulkCreate_(body, user) {
+  const list = Array.isArray(body.rows) ? body.rows.slice(0, 300) : [];
+  if (!list.length) return { ok: false, error: 'Nothing to add' };
+  const keys = Object.keys(CONFIG.sources).filter(function (k) { return kindOf_(k) === 'paid' && !CONFIG.sources[k].optional; });
+  if (!keys.length) return { ok: false, error: 'No External (paid) sheet in CONFIG' };
+  let max = 0;
+  keys.forEach(function (k) { try { const sh = openTab_(CONFIG.sources[k]); if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getDisplayValues().forEach(function (r) { const m = String(r[0]).trim().toUpperCase().match(/^SRAP(\d+)/); if (m) max = Math.max(max, Number(m[1])); }); } catch (e) { /* a tab that cannot open is skipped */ } });
+  const sheet = openTab_(CONFIG.sources[keys[0]]);
+  const head = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0].map(function (h) { return clean_(h).toLowerCase(); });
+  const c = taskColumns_('paid', head);
+  const any = function () { for (let i = 0; i < arguments.length; i++) { const k = head.indexOf(arguments[i]); if (k >= 0) return k; } return -1; };
+  const find = function (re) { for (let i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
+  const cReq = any('req. date', 'request date', 'requested on', 'date'), cBrand = any('brands', 'brand'), cType = any('creative type', 'type'), cTopic = find(/sku|topic/);
+  if (cBrand < 0 || cType < 0 || c.eta < 0 || c.status < 0) return { ok: false, error: 'The External tab needs Brand, Creative Type, Design ETA and Design Status columns' };
+  const last = sheet.getLastRow(), ref = Math.max(2, last);
+  const tbp = statusValue_(sheet, sheet.getRange(ref, c.status + 1), c.status, 'To be picked');
+  let cDone = ''; if (c.cstatus >= 0) { const o = listOptions_(sheet.getRange(ref, c.cstatus + 1)).map(String); cDone = o.filter(function (x) { return /^(done|completed|approved)$/i.test(x.trim()); })[0] || 'DONE'; }
+  const toDate = function (s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : ''; };
+  const today = new Date(), ids = [], out = [];
+  list.forEach(function (r) {
+    const eta = toDate(r.date); if (!eta || !clean_(r.brand) || !clean_(r.type)) return;
+    const row = new Array(head.length).fill(''), id = 'SRAP' + (++max);
+    row[c.id] = id; if (cReq >= 0) row[cReq] = today; row[cBrand] = safe_(clean_(r.brand).slice(0, 80)); row[cType] = safe_(clean_(r.type).slice(0, 60));
+    if (cTopic >= 0) row[cTopic] = safe_(clean_(r.topic).slice(0, 120)); row[c.eta] = eta; row[c.status] = tbp;
+    if (c.designer >= 0 && r.designer) row[c.designer] = safe_(clean_(r.designer).slice(0, 60));
+    if (c.qty >= 0) row[c.qty] = 1;
+    if (c.cstatus >= 0 && !r.script) row[c.cstatus] = cDone;
+    ids.push(id); out.push(row);
+  });
+  if (!out.length) return { ok: false, error: 'No valid rows to add' };
+  sheet.getRange(last + 1, 1, out.length, head.length).setValues(out);
+  audit_([{ who: user.email, role: user.role, action: 'Bulk requests added', sheet: sheet.getParent().getName(), tab: sheet.getName(), record: ids[0] + (ids.length > 1 ? ' – ' + ids[ids.length - 1] : ''), details: ids.length + ' requests for ' + clean_(list[0].brand) + (body.pid ? ' (' + clean_(body.pid) + ')' : ''), via: 'Bulk' }]);
+  bumpVersion_();
+  return { ok: true, ids: ids };
+}
+/* Status, link, date and owner changes for the given task IDs, from the audit log (newest 20,000 entries). */
+function bulkHistory_(body) {
+  if (!hasAccessBook_()) return { ok: true, events: [] };
+  const want = {}; (Array.isArray(body.ids) ? body.ids.slice(0, 5000) : []).forEach(function (id) { want[clean_(id)] = 1; });
+  const sh = accessBook_().getSheetByName('Audit'); if (!sh || sh.getLastRow() < 2) return { ok: true, events: [] };
+  const last = sh.getLastRow(), first = Math.max(2, last - 19999);
+  const v = sh.getRange(first, 1, last - first + 1, AUDIT_HEAD.length).getValues(), out = [];
+  for (let i = 0; i < v.length; i++) {
+    const r = v[i], id = clean_(r[6]); if (!want[id]) continue;
+    out.push({ at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), who: String(r[1]), action: String(r[3]), field: String(r[8]), before: String(r[9]), after: String(r[10]), id: id });
+  }
+  return { ok: true, events: out };
 }
 
 /* ==== BEGIN data.js (generated: copied from assets/data.js by tools/inline-data.js; do not edit here) ==== */

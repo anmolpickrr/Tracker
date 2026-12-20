@@ -1,29 +1,22 @@
 # Bulk deliveries
 
-Lives at `/Tracker/bulk/`. It's a separate app inside the Tracker repo and shares no code, data or deployments with the main dashboard. It plans and tracks monthly, quarterly or yearly bulk orders for each brand. Clients sign in and review only their own brands.
+A separate view of Tracker for brands with monthly, quarterly or yearly bulk orders.
+It reads and writes the **same requests** as Tracker, so counts and updates stay in sync. Nothing is copied.
 
-## Files
-| File | What it holds |
-|---|---|
-| `domain.js` | Stages, groups, who can do what, the event reducer, plan generation and parsing of plans pasted from Sheets. This is the single source of truth. |
-| `store.js` | The data layer: **demo** (IndexedDB on the device) or **live** (Supabase), both behind the same interface. |
-| `app.js`, `bulk.css` | The single-view UI: calendar, board, table, the side panel for a day or a delivery, brand setup and the activity feed. |
-| `db/schema.sql` | Supabase tables, read-only row-level security and the functions all writes go through. It mirrors `domain.js`. |
-| `config.js` | The Supabase URL and **anon** key only. Keep the `PASTE_` placeholders to stay in demo mode. |
+- **Live (synced):** open your Tracker web app link with `?page=bulk` added.
+  https://anmolpickrr.github.io/Tracker/bulk/ forwards you there.
+- **Demo:** https://anmolpickrr.github.io/Tracker/bulk/?demo uses fictional data saved only in your browser. Use *View as* to switch between lead, team member and client.
 
-## How the numbers stay correct
-Every action adds an event to a log that is never edited. A delivery's stage, its revision counts and its first-shared, approved and final dates are all **derived** from that log, by `BD.reduce` in the page and `bulk_step`/`bulk_fold` in the database. Nobody types them in. Undo deletes the event and rebuilds the delivery from what's left. The calendar, KPIs, exports and history all read from the same records.
+## How it works
+- **Bulk projects** live in a "Bulk projects" tab in the dashboard's own sheet (not the request sheets). Each has a project ID such as `SRAID-Novamobile01`, plus a brand, a period and a plan. SRA IDs are unchanged.
+- **Requests** are Tracker's own rows. A request belongs to a project when the brand matches and its ETA (or request date) falls within the period.
+- **Create requests** adds rows that are planned but missing to the newest External sheet tab. It uses existing columns only, so they appear in Tracker straight away.
+- **Status changes, links and ETAs** go through Tracker's `updateTask`, with the same permissions and audit.
+- **Revision history** is read from the Audit tab, so edits made directly in the sheet are not counted.
 
-## Going live (free Supabase plan, about 10 minutes)
-1. Create a project at supabase.com (free plan).
-2. Open **SQL editor**, paste in all of `db/schema.sql` and run it.
-3. Add yourself as admin. Edit the last line of the schema and run:
-   `insert into bulk_people (id, email, name, role) values ('u-head', '<your email>', 'Creative Head', 'admin');`
-   Add teammates (`role 'team'`) and client reviewers (`role 'client'`) the same way. Then tick them per brand under **Brand setup** to choose who works on or reviews each brand.
-4. Under **Authentication → URL configuration**, set the Site URL to `https://anmolpickrr.github.io/Tracker/bulk/`.
-5. Paste the project URL and the **anon public** key into `bulk/config.js`. Never use the service_role key.
+## Server additions (`apps-script/Code.gs`)
+Additions only:
+- the `?page=bulk` route;
+- `bulk*` actions, listed in `NEEDS`.
 
-People sign in with a one-time email link and need no password. Anyone not in `bulk_people` sees "doesn't have access".
-
-## Release
-Bump `?v=` in `bulk/index.html`. Before you commit, run the secrets check from the main README.
+Tracker's own actions are untouched. The second deployment needs the file pasted again by hand.
