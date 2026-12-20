@@ -153,6 +153,14 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Delivery alarms (21 Dec 2026, ze):**
+
+- **Settings:** server `ALARM_DEFAULTS`, stored as `SETTINGS.alarms`: `contentExt 15:30, contentInt 18:00, creativeExt 18:00, creativeInt 19:00, lead 15, days Mon–Fri, tone vintage|school|chime|digital, volume 10–100, style full|banner, always ['Sagun','Abhist']`. Validated by `alarmsClean_`, saved through `saveSettings` (owner) and sent to everyone in `ver`.
+- **Engine (app.js `AL`):** checks every 15 s in IST. It rings `lead` minutes before each deadline, once per deadline per day (`co.al.<date>.<key>`), and catches up if a page opens inside the window. It only rings when the person holds work for that deadline that is due today or late. Creative work comes from the Designer column, and content work from Content Owner via `CT`. The owner and the `always` names get all four alarms with the team's numbers.
+- **Sound and screen:** a Web Audio bell (no files) rings for up to 2 minutes, with the vintage alarm-clock overlay or a banner, the list of due tasks, Snooze 5 min (until the deadline) and I'm on it. A system notification shows when the tab is hidden, and the tab title flashes.
+- **Permissions:** browsers need one click before sound plays, so sound and the notification permission start on the first click. A muted alarm says 'Tap anywhere to hear the alarm'.
+- **Header and controls:** the header chip (`alarm-next`) counts down to the next deadline. The owner's controls are under Access → Delivery alarms, with a Test button.
+
 **Stand-up work order (21 Dec 2026, zd):** Each Stand-up card shows ready work as one numbered queue (`queueBlock`, `sequence` in app.js), banded Start here (1), Next (2–3) and Later (4+). Awaiting-content tasks are listed separately and aren't numbered.
 
 - **Automatic order:** tier overdue, then today, then Changes requested, then WIP, then the rest. Overdue is sorted by ETA ascending. Otherwise the order is priority (P0 first), then ETA.

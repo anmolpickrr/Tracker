@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-alarms', date: '2026-12-21', kind: 'new', who: 'all', title: 'Delivery alarms',
+    what: 'A vintage alarm clock now rings on your dashboard before each delivery deadline: content at 3:30 PM (External) and 6:00 PM (Internal), creative at 6:00 PM (External) and 7:00 PM (Internal), Monday to Friday, India time.',
+    does: 'It rings 15 minutes before a deadline when you have work for it that is due today or late, and lists those tasks. There is nothing to set up. You can snooze it for 5 minutes or answer it with "I\'m on it", but it can\'t be turned off. A chip in the header counts down to your next deadline.',
+    how: 'Let the dashboard play sound and show notifications when your browser asks (the first click on the page). Click the header chip to see your next deadline.'
+  },
+  {
     id: '2026-12-21-workorder', date: '2026-12-21', kind: 'new', who: 'all', title: 'A clear work order on every Stand-up card',
     what: 'Each person\'s ready tasks are now one numbered queue: Start here, Next and Later. Tasks still with the content team wait in their own list below.',
     does: 'The automatic order puts overdue work first (most late first), then due today, changes requested, WIP and the rest, with P0 before P1 and the earliest ETA first. Leads, and each person for their own card, can drag to set a different order, and everyone sees the same order. New tasks join it where they belong.',

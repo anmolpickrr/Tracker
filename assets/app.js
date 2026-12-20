@@ -4139,6 +4139,7 @@
       const el = e.target.closest('[data-uid]'); if (el) openEditor(el.dataset.uid);
     };
     document.querySelector('.co').addEventListener('click', openFrom);
+    window.CO_openTask = openEditor; // used by the delivery alarm card
     // Read-only hook for the reconciliation checks (the same rows this page already shows; nothing new is exposed).
   window.CO_rows = () => (CO.rows() || []).map((r) => Object.assign({}, r));
   // Static cards (their content is drawn inside them): Overview charts and lists, Team and Reports sections.
@@ -6442,6 +6443,7 @@
     $s('st-morning').value = s2.morning; $s('st-evening').value = s2.evening; $s('st-email').checked = !!s2.email; $s('st-presence').checked = s2.presence !== false; $s('st-model').value = s2.model || 'auto';
     $s('st-chat').value = ''; $s('st-chat').placeholder = s2.chat ? 'Connected. Paste a new link to replace it, or clear below.' : 'https://chat.googleapis.com/v1/spaces/…';
     $s('st-chat-clear').hidden = !s2.chat;
+    if (AL.fill) AL.fill();
   }
   document.getElementById('st-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -6453,6 +6455,177 @@
   document.getElementById('st-chat-clear').addEventListener('click', async () => {
     try { const r = await post({ action: 'saveSettings', chat: '' }); ST.s = r.settings; fillSettings(); toast('Google Chat reminders turned off.'); } catch (err) { toast('Not saved: ' + err.message, true); }
   });
+
+  /* ================= Delivery alarms =================
+     Four daily deadlines (IST): content and creative, each External and Internal. Settings come from the web app
+     ("ver", every 30 s), so the owner's changes reach everyone. Each person gets the alarms for work they hold that is
+     due today or late; the owner and the "always" names get all four with the team's numbers. The alarm rings `lead`
+     minutes before the deadline, once per deadline per day (a page opened during that window catches up), and cannot be
+     switched off by team members: they can only snooze it (5 minutes, until the deadline) or answer it. The sound is a
+     vintage alarm clock made live with Web Audio (no audio files). */
+  const AL = { tick: 0, cur: null, ctx: null, ring: null, snooze: {}, asked: false };
+  const AL_DEF = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'] };
+  const AL_KINDS = [['contentExt', 'Content', 'External'], ['contentInt', 'Content', 'Internal'], ['creativeExt', 'Creative', 'External'], ['creativeInt', 'Creative', 'Internal']];
+  const alCfg = () => Object.assign({}, AL_DEF, (S.verBody && S.verBody.alarms) || {}, AL.preview || {});
+  const alMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; };
+  const alNow = () => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()); const g = (k) => (p.find((x) => x.type === k) || {}).value; return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: +g('hour') * 60 + +g('minute'), sec: +g('second') }; };
+  const alFmt = (t) => { const m = alMin(t); if (m == null) return t; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
+  const alFirst = (n) => String(n || '').toLowerCase().trim().split(/[\s@._-]+/)[0];
+  function alSpecial() {
+    if (!A.user) return false; if (isOwner()) return true;
+    const mine = [alFirst(A.user.name), alFirst(A.user.email), alFirst(myDesigner())].filter(Boolean);
+    return (alCfg().always || []).some((n) => mine.includes(alFirst(n)));
+  }
+  // the tasks behind one deadline: mine (due today or late, not delivered), or the whole team's for the special accounts
+  function alTasks(kind, cls) {
+    const rs = CO.rows() || [], t = CO.today(), me = myDesigner(), team = alSpecial();
+    const due = (r) => r.eta && r.eta <= t && CO.cls(r) === cls;
+    if (kind === 'Creative') return rs.filter((r) => r.open && !r.private && due(r) && (team || (me && r.list.includes(me))));
+    if (team) return rs.filter((r) => !r.private && due(r) && CT.state(r) === 'open');
+    return me ? CT.of(me, rs).open.filter(due) : [];
+  }
+  function alList() {
+    const c = alCfg(), n = alNow(), out = [];
+    if (A.mode !== 'auth' || !A.user || !S.tasks || !(c.days || []).includes(n.day)) return out;
+    AL_KINDS.forEach(([k, kind, cls]) => { const at = alMin(c[k]); if (at == null) return; const tasks = alTasks(kind, cls); if (!tasks.length && !alSpecial()) return; out.push({ k, kind, cls, at, time: c[k], ring: at - c.lead, tasks }); });
+    return out.sort((a, b) => a.at - b.at);
+  }
+  const alKey = (k) => 'co.al.' + CO.today() + '.' + k;
+  const alDone = (k) => { try { return !!localStorage.getItem(alKey(k)); } catch (e) { return !!AL['d' + k]; } };
+  const alMark = (k) => { AL['d' + k] = 1; try { localStorage.setItem(alKey(k), '1'); } catch (e) { /* this tab remembers */ } };
+  function alCheck() {
+    if (AL.cur) { alPaint(); return; }
+    const n = alNow(), list = alList();
+    for (const a of list) {
+      const sn = AL.snooze[a.k];
+      if (n.min >= a.ring && n.min < a.at && (!alDone(a.k) || (sn && Date.now() >= sn))) { delete AL.snooze[a.k]; alMark(a.k); alFire(a); break; }
+    }
+    dash.draw('alarm-next');
+  }
+  setInterval(alCheck, 15000); setTimeout(alCheck, 4000);
+  // permissions: sound and system notifications start on the first click or key press (browsers require one)
+  const alUnlock = () => {
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !AL.ctx) AL.ctx = new AC(); if (AL.ctx && AL.ctx.state === 'suspended') AL.ctx.resume(); } catch (e) { /* no audio */ }
+    if (!AL.asked && 'Notification' in window && Notification.permission === 'default' && A.mode === 'auth') { AL.asked = true; try { Notification.requestPermission(); } catch (e) { /* not supported */ } }
+    if (AL.cur && AL.cur.muted) { AL.cur.muted = false; alSound(true); alPaint(); }
+  };
+  ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, alUnlock, { passive: true }));
+
+  /* ---------- the sound ---------- */
+  function alSound(on) {
+    if (AL.ring) { clearInterval(AL.ring.iv); try { AL.ring.g.gain.setTargetAtTime(0.0001, AL.ctx.currentTime, 0.05); setTimeout(((g) => () => g.disconnect())(AL.ring.g), 400); } catch (e) { /* stopped */ } AL.ring = null; }
+    if (!on) return true;
+    const c = alCfg(), ctx = AL.ctx; if (!ctx || ctx.state !== 'running') return false;
+    const g = ctx.createGain(); g.gain.value = Math.pow(c.volume / 100, 1.4) * 0.9; const comp = ctx.createDynamicsCompressor(); g.connect(comp); comp.connect(ctx.destination);
+    // one strike of a small brass bell: a few inharmonic partials and a metallic tick
+    const strike = (t, f, amp, dec) => {
+      [[1, 1], [2.32, .5], [4.25, .28], [6.63, .14]].forEach(([r, a]) => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'sine'; o.frequency.value = f * r; e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(amp * a, t + 0.002); e.gain.exponentialRampToValueAtTime(0.0001, t + dec / r * 1.6); o.connect(e); e.connect(g); o.start(t); o.stop(t + dec * 1.7); });
+      const len = Math.floor(ctx.sampleRate * 0.012), nb = ctx.createBuffer(1, len, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const ns = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), ne = ctx.createGain(); hp.type = 'highpass'; hp.frequency.value = 3500; ne.gain.value = amp * 0.35; ns.buffer = nb; ns.connect(hp); hp.connect(ne); ne.connect(g); ns.start(t);
+    };
+    const beep = (t, f, dur, amp) => { const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'square'; o.frequency.value = f; e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(amp, t + 0.005); e.gain.setValueAtTime(amp, t + dur - 0.01); e.gain.exponentialRampToValueAtTime(0.0001, t + dur); const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4000; o.connect(lp); lp.connect(e); e.connect(g); o.start(t); o.stop(t + dur + 0.02); };
+    // each tone is a pattern that repeats: [length of one cycle in seconds, function scheduling one cycle at t]
+    const P = {
+      vintage: [3, (t) => { for (let i = 0; i < 36; i++) strike(t + i * 0.058, i % 2 ? 2093 : 1865, 0.55, 0.32); }], // brrring: the hammer between two bells, ~17 strikes a second, then a breath
+      school: [2.6, (t) => { for (let i = 0; i < 22; i++) strike(t + i * 0.085, 988, 0.6, 0.6); }],
+      chime: [2.4, (t) => { strike(t, 1319, 0.7, 1.4); strike(t + 0.42, 1047, 0.7, 1.6); strike(t + 0.84, 784, 0.7, 2); }],
+      digital: [1.6, (t) => { for (let i = 0; i < 4; i++) beep(t + i * 0.14, 2048, 0.08, 0.22); }]
+    };
+    const [len, play] = P[c.tone] || P.vintage;
+    let next = ctx.currentTime + 0.05; const sched = () => { while (next < ctx.currentTime + 0.6) { play(next); next += len; } };
+    sched(); AL.ring = { g, iv: setInterval(sched, 200) };
+    return true;
+  }
+
+  /* ---------- the alarm clock ---------- */
+  const AL_CLOCK = '<svg class="al-clock" viewBox="0 0 120 130" aria-hidden="true"><g class="al-bells"><path class="al-bell l" d="M22 30a20 20 0 0 1 30-14z"/><path class="al-bell r" d="M98 30a20 20 0 0 0-30-14z"/><path class="al-ham" d="M60 8v14"/><circle class="al-hamh" cx="60" cy="7" r="3.5"/></g><path class="al-leg" d="M30 112l-8 12M90 112l8 12"/><circle class="al-rim" cx="60" cy="70" r="44"/><circle class="al-face" cx="60" cy="70" r="37"/><g class="al-ticks"></g><path class="al-hh" d="M60 70V48"/><path class="al-mh" d="M60 70V38"/><circle class="al-pin" cx="60" cy="70" r="3.5"/><g class="al-waves"><path d="M8 40q-6 12 0 24"/><path d="M112 40q6 12 0 24"/><path d="M1 34q-8 18 0 36"/><path d="M119 34q8 18 0 36"/></g></svg>';
+  function alClock(time) {
+    const w = document.createElement('div'); w.innerHTML = AL_CLOCK; const svg = w.firstChild, m = alMin(time) || 0;
+    const tk = svg.querySelector('.al-ticks'); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('x1', 60 + Math.sin(a) * 31); l.setAttribute('y1', 70 - Math.cos(a) * 31); l.setAttribute('x2', 60 + Math.sin(a) * (i % 3 ? 34 : 35.5)); l.setAttribute('y2', 70 - Math.cos(a) * (i % 3 ? 34 : 35.5)); if (!(i % 3)) l.setAttribute('class', 'q'); tk.append(l); }
+    svg.querySelector('.al-hh').style.transform = 'rotate(' + ((m % 720) / 2) + 'deg)'; svg.querySelector('.al-mh').style.transform = 'rotate(' + ((m % 60) * 6) + 'deg)';
+    return svg;
+  }
+  function alFire(a, test) {
+    AL.cur = Object.assign({}, a, { test: !!test, at0: Date.now() });
+    const ok = alSound(true); AL.cur.muted = !ok;
+    alPaint(true);
+    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) { /* none */ }
+    if (!test && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+      try { const nt = new Notification('⏰ ' + a.kind + ' delivery · ' + a.cls + ' · due ' + alFmt(a.time), { body: a.tasks.length ? a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') + ' to deliver: ' + a.tasks.slice(0, 3).map((r) => r.brand + ' ' + (r.id || '')).join(', ') : 'Check the team\'s deliveries.', tag: 'co-alarm-' + a.k, requireInteraction: true, icon: 'assets/favicon.png' }); nt.onclick = () => { focus(); nt.close(); }; } catch (e) { /* not allowed here */ }
+    }
+    clearInterval(AL.title); const t0 = document.title; let f = 0; AL.title = setInterval(() => { document.title = (f++ % 2) ? t0 : '⏰ ' + a.kind + ' due ' + alFmt(a.time); if (!AL.cur) { clearInterval(AL.title); document.title = t0; } }, 1000);
+    // keeps ringing for two minutes at most; the card stays until answered
+    clearTimeout(AL.stopT); AL.stopT = setTimeout(() => { alSound(false); if (AL.cur) { AL.cur.quiet = true; alPaint(); } }, 120000);
+  }
+  function alStop(snooze) {
+    const a = AL.cur; if (!a) return; alSound(false); clearTimeout(AL.stopT); AL.cur = null;
+    if (snooze && !a.test) { const n = alNow(); if (n.min + 5 < a.at) AL.snooze[a.k] = Date.now() + 5 * 60000; }
+    const el = document.getElementById('al-pop'); if (el) { el.classList.remove('in'); setTimeout(() => el.remove(), 250); }
+    dash.draw('alarm-next');
+  }
+  function alPaint(first) {
+    const a = AL.cur; if (!a) return; const c = alCfg();
+    let el = document.getElementById('al-pop');
+    if (!el || first) {
+      if (el) el.remove(); el = document.createElement('div'); el.id = 'al-pop'; el.className = 'al-pop ' + (c.style === 'banner' ? 'banner' : 'full'); el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-live', 'assertive'); el.setAttribute('aria-label', a.kind + ' delivery alarm');
+      const card = document.createElement('div'); card.className = 'al-card'; card.style.setProperty('--al', a.kind === 'Content' ? '#ff5a26' : 'var(--primary)');
+      const stage = document.createElement('div'); stage.className = 'al-stage'; stage.append(alClock(a.time));
+      const body = document.createElement('div'); body.className = 'al-body';
+      const tag = document.createElement('div'); tag.className = 'al-tags'; [a.kind, a.cls].forEach((x) => { const s0 = document.createElement('span'); s0.textContent = x; tag.append(s0); }); if (a.test) { const s0 = document.createElement('span'); s0.className = 'test'; s0.textContent = 'Test'; tag.append(s0); }
+      const h = document.createElement('h2'); h.textContent = a.kind + ' delivery due at ' + alFmt(a.time);
+      const cd = document.createElement('p'); cd.className = 'al-cd';
+      const ul = document.createElement('ul'); ul.className = 'al-list';
+      const team = alSpecial(), rows = a.tasks || [];
+      if (rows.length) {
+        const sub = document.createElement('p'); sub.className = 'al-sub'; sub.textContent = (team ? 'Still open across the team: ' : 'Yours to deliver: ') + rows.length + (rows.length === 1 ? ' task' : ' tasks'); body.append(tag, h, cd, sub);
+        rows.slice(0, 5).forEach((r) => { const li = document.createElement('li'); li.dataset.uid = r.uid; li.tabIndex = 0; const b = document.createElement('b'); b.textContent = r.brand; const sp = document.createElement('span'); sp.textContent = ' · ' + CO.topicText(r); const m = document.createElement('small'); const dd = CO.diffDays(CO.today(), r.eta); m.textContent = [r.id, team && r.list && r.list.length ? r.list.join(', ') : (kindOwner(r, a.kind)), dd < 0 ? (-dd) + 'd late' : 'due today'].filter(Boolean).join(' · '); li.append(b, sp, m); li.addEventListener('click', () => { alStop(true); if (window.CO_openTask) window.CO_openTask(r.uid); }); li.addEventListener('keydown', (e) => { if (e.key === 'Enter') li.click(); }); ul.append(li); });
+        if (rows.length > 5) { const li = document.createElement('li'); li.className = 'more'; li.textContent = '+ ' + (rows.length - 5) + ' more'; ul.append(li); }
+        body.append(ul);
+      } else { const sub = document.createElement('p'); sub.className = 'al-sub'; sub.textContent = team ? 'Nothing open for this deadline. All clear.' : 'Check your deliveries for this deadline.'; body.append(tag, h, cd, sub); }
+      const act = document.createElement('div'); act.className = 'al-act';
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'co-btn'; go.textContent = team ? 'Open tasks' : 'Open my work'; go.addEventListener('click', () => { alStop(true); dash.setParams({ tab: team ? 'tasks' : 'mine' }); });
+      const sz = document.createElement('button'); sz.type = 'button'; sz.className = 'co-btn al-snz'; sz.textContent = 'Snooze 5 min'; sz.addEventListener('click', () => alStop(true));
+      const okb = document.createElement('button'); okb.type = 'button'; okb.className = 'co-btn primary al-ok'; okb.textContent = 'I\'m on it'; okb.addEventListener('click', () => alStop(false));
+      act.append(go, sz, okb); body.append(act);
+      const mute = document.createElement('p'); mute.className = 'al-tap'; mute.textContent = 'Tap anywhere to hear the alarm'; body.append(mute);
+      card.append(stage, body); el.append(card); document.body.append(el);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); alStop(true); } });
+      requestAnimationFrame(() => { el.classList.add('in'); okb.focus({ preventScroll: true }); });
+    }
+    const n = alNow(), left = Math.max(0, (a.at - n.min) * 60 - n.sec);
+    el.querySelector('.al-cd').textContent = left > 0 ? 'In ' + Math.floor(left / 60) + ' min ' + String(left % 60).padStart(2, '0') + ' s' : 'Due now';
+    el.classList.toggle('muted', !!a.muted); el.classList.toggle('quiet', !!a.quiet || !!a.muted);
+    const sn = el.querySelector('.al-snz'); if (sn) sn.hidden = !a.test && n.min + 5 >= a.at;
+    clearTimeout(AL.cdT); AL.cdT = setTimeout(() => { if (AL.cur === a) alPaint(); }, 1000);
+  }
+  const kindOwner = (r, kind) => (kind === 'Content' ? r.owner : '') || '';
+  // the next deadline in the header: hidden when nothing is left today; pulses during the alarm window
+  dash.draw('alarm-next', (el) => {
+    el.replaceChildren(); const n = alNow(), list = alList().filter((a) => a.at > n.min); if (!list.length) return;
+    const a = list[0], mins = a.at - n.min, b = document.createElement('button'); b.type = 'button'; b.className = 'al-next' + (n.min >= a.ring ? ' hot' : '');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.2 1.6M5 5l2.5-2M19 5l-2.5-2M8 20l-1.5 2M16 20l1.5 2"/></svg>';
+    const t = document.createElement('span'); t.innerHTML = ''; const k = document.createElement('small'); k.textContent = a.kind + ' · ' + (a.cls === 'External' ? 'Ext' : 'Int'); const v = document.createElement('b'); v.textContent = mins >= 60 ? alFmt(a.time) : 'in ' + mins + ' min'; t.append(k, v); b.append(t);
+    b.title = 'Next delivery deadline: ' + a.kind + ' (' + a.cls + ') at ' + alFmt(a.time) + (a.tasks.length ? ', ' + a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') : '') + '. The alarm rings ' + alCfg().lead + ' minutes before.' + (list.length > 1 ? '\nThen: ' + list.slice(1).map((x) => x.kind + ' ' + x.cls + ' ' + alFmt(x.time)).join(', ') : '');
+    b.addEventListener('click', () => { alUnlock(); alFire(a, true); AL.cur.quiet = true; alSound(false); alPaint(); });
+    el.append(b);
+  });
+
+  /* ---------- the owner's controls (Access page) ---------- */
+  (() => {
+    const f = document.getElementById('al-form'); if (!f) return;
+    const $a = (id) => document.getElementById('al-' + id), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    DAYS.forEach((d, i) => { const l = document.createElement('label'); l.className = 'al-day'; const c = document.createElement('input'); c.type = 'checkbox'; c.value = i; l.append(c, document.createTextNode(d)); $a('days').append(l); });
+    const read = () => ({ contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
+    const fill = () => { const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); ['contentExt', 'contentInt', 'creativeExt', 'creativeInt', 'lead', 'tone', 'volume', 'style'].forEach((k) => { $a(k).value = c[k]; }); $a('always').value = (c.always || []).join(', '); $a('vol-o').textContent = c.volume + '%'; $a('days').querySelectorAll('input').forEach((x) => { x.checked = (c.days || []).includes(+x.value); }); };
+    AL.fill = fill; setTimeout(fill, 0);
+    $a('volume').addEventListener('input', () => { $a('vol-o').textContent = $a('volume').value + '%'; });
+    $a('test').addEventListener('click', () => { alUnlock(); AL.preview = read(); const n = alNow(), c = AL.preview, a = { k: 'creativeExt', kind: 'Creative', cls: 'External', time: c.creativeExt, at: alMin(c.creativeExt), tasks: alTasks('Creative', 'External') }; alFire(a, true); setTimeout(() => { AL.preview = null; }, 200); void n; });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { const r = await post({ action: 'saveSettings', alarms: read() }); ST.s = r.settings; if (S.verBody) S.verBody.alarms = Object.assign({}, AL_DEF, r.settings.alarms || {}); fill(); dash.draw('alarm-next'); toast('Delivery alarms saved. Everyone\'s dashboard picks them up within a minute.'); }
+      catch (err) { toast('Not saved: ' + err.message, true); }
+    });
+  })();
 
   /* ================= Team activity feed (for the bell) ================= */
   const FD = { entries: [], at: 0 };

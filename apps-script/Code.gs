@@ -99,6 +99,23 @@ const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', stu
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
+/* Delivery alarms (Dec 2026): the four daily deadlines (IST), how early the alarm rings, the days, and the sound and
+   style. Set by the owner on the Access page; every signed-in page reads them from "ver", so a change reaches everyone
+   within a minute. The owner and the names in `always` get all four alarms whatever they are assigned. */
+const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'] };
+const ALARM_TONES = ['vintage', 'school', 'chime', 'digital'];
+function alarms_() { const a = settings_().alarms || {}; return Object.assign({}, ALARM_DEFAULTS, a); }
+function alarmsClean_(a, cur) {
+  const n = Object.assign({}, cur);
+  ['contentExt', 'contentInt', 'creativeExt', 'creativeInt'].forEach(function (k) { if (a[k] != null) { if (hhmm_(a[k]) == null) throw new Error('Alarm times look like 18:00'); n[k] = String(a[k]); } });
+  if (a.lead != null) { const l = Math.round(Number(a.lead)); if (!(l >= 5 && l <= 60)) throw new Error('Ring between 5 and 60 minutes before'); n.lead = l; }
+  if (a.days != null) { const d = (Array.isArray(a.days) ? a.days : []).map(Number).filter(function (x) { return x >= 0 && x <= 6; }); if (!d.length) throw new Error('Pick at least one day'); n.days = d.filter(function (x, i) { return d.indexOf(x) === i; }).sort(); }
+  if (a.tone != null) { if (ALARM_TONES.indexOf(String(a.tone)) < 0) throw new Error('Unknown ringtone'); n.tone = String(a.tone); }
+  if (a.volume != null) { const v = Math.round(Number(a.volume)); if (!(v >= 10 && v <= 100)) throw new Error('Volume is 10 to 100'); n.volume = v; }
+  if (a.style != null) { if (['full', 'banner'].indexOf(String(a.style)) < 0) throw new Error('Unknown alarm style'); n.style = String(a.style); }
+  if (a.always != null) n.always = (Array.isArray(a.always) ? a.always : String(a.always).split(',')).map(function (x) { return clean_(x).slice(0, 40); }).filter(Boolean).slice(0, 20);
+  return n;
+}
 function settings_() {
   const cfg = (typeof CONFIG !== 'undefined' && CONFIG.reminders) || {};
   const fromCfg = {}; ['morning', 'evening'].forEach(function (k) { if (cfg[k] != null) fromCfg[k] = typeof cfg[k] === 'number' ? (cfg[k] < 10 ? '0' : '') + cfg[k] + ':00' : String(cfg[k]); });
@@ -438,7 +455,7 @@ function doPost(e) {
     }
     if (body.action === 'ver') {
       const set = settings_();
-      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, presenceOn: set.presence, assist: assistStatus_() };
+      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: Object.assign({}, ALARM_DEFAULTS, set.alarms || {}), presenceOn: set.presence, assist: assistStatus_() };
       if (set.presence) presenceBeat_(user, body.at);
       if (isAdminUser_(user)) { out.pending = users_().list.filter(function (u) { return u.status === 'Pending'; }).length; if (set.presence) out.presence = presenceList_(); }
       return json_(out);
@@ -460,7 +477,7 @@ function doPost(e) {
     if (body.action === 'folderFiles') return json_(folderFiles_(body));
     if (body.action === 'packages') return json_(pkgList_());
     if (body.action === 'pricing') return json_(pricingGet_());
-    if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '' }) }); }
+    if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '', alarms: Object.assign({}, ALARM_DEFAULTS, st.alarms || {}) }) }); }
     if (body.action === 'data') { const pm = permsOf_(user), age = Math.max(30, Math.min(900, Number(body.maxAge) || 0)) || 0; return text_(privateText_(pm.scope === 'own' ? ownDataText_(user, !!body.fresh, body.maxAge ? age : 0) : dataText_(!!body.fresh, body.maxAge ? age : 0), user)); }
     if (body.action === 'health') return json_(health_());
     if (body.action === 'users') { let all = null; try { all = JSON.parse(dataText_(false)); } catch (e) { all = null; } return json_({ ok: true, users: users_().list.map(function (u) { return publicUser_(u, all); }), you: user.email, owners: owners_() }); }
@@ -2134,6 +2151,7 @@ function saveSettings_(b, u) {
   ['morning', 'evening'].forEach(function (k) { if (b[k] != null) { if (hhmm_(b[k]) == null) throw new Error('Times look like 10:00'); next[k] = String(b[k]); } });
   if (b.email != null) next.email = !!b.email;
   if (b.presence != null) next.presence = !!b.presence;
+  if (b.alarms != null) { const before = JSON.stringify(Object.assign({}, ALARM_DEFAULTS, cur.alarms || {})); next.alarms = alarmsClean_(b.alarms, Object.assign({}, ALARM_DEFAULTS, cur.alarms || {})); if (JSON.stringify(next.alarms) !== before) changes.push({ action: 'Settings changed', record: 'Delivery alarms', field: 'alarms', before: before, after: JSON.stringify(next.alarms) }); }
   if (b.model != null) { if (!ASSIST_MODELS[b.model]) throw new Error('Unknown assistant model'); next.model = b.model; }
   if (b.chat != null) {
     const c = String(b.chat).trim();
@@ -2142,7 +2160,7 @@ function saveSettings_(b, u) {
   }
   ['morning', 'evening', 'email', 'presence', 'model'].forEach(function (k) { if (String(cur[k]) !== String(next[k])) changes.push({ action: 'Settings changed', record: k === 'model' ? 'Fasty' : 'Reminders', field: k, before: String(cur[k]), after: String(next[k]) }); });
   if (cur.chat !== next.chat) changes.push({ action: 'Settings changed', record: 'Reminders', field: 'Google Chat', before: cur.chat ? 'set' : 'off', after: next.chat ? 'set' : 'off' });
-  PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify({ morning: next.morning, evening: next.evening, email: next.email, presence: next.presence, chat: next.chat, model: next.model }));
+  PropertiesService.getScriptProperties().setProperty('SETTINGS', JSON.stringify({ morning: next.morning, evening: next.evening, email: next.email, presence: next.presence, chat: next.chat, model: next.model, alarms: next.alarms }));
   return { ok: true, settings: Object.assign({}, next, { chat: next.chat ? 'set' : '' }), changes: changes };
 }
 /* Google Chat: one message to the team space at the briefing times (arrives as a phone notification in the Chat app). */

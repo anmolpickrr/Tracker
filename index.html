@@ -2,19 +2,19 @@
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
-<meta name="co-build" content="20261221zd">
+<meta name="co-build" content="20261221ze">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Creative Ops Tracker</title>
 <meta name="description" content="Creative Ops: daily stand-up, workload, deliveries and monthly reports from the creative requirement sheets.">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com; connect-src 'self' https://itunes.apple.com https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/ https://www.googleapis.com; frame-src https://accounts.google.com/gsi/ https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com https://open.spotify.com blob:; media-src data: blob: https://*.itunes.apple.com https://*.mzstatic.com; form-action 'none'; base-uri 'none'; object-src 'none'">
-<link rel="icon" href="assets/favicon.svg?v=20261221zd" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg?v=20261221ze" type="image/svg+xml">
 <meta name="theme-color" content="#0f0f0f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Outfit:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">
-<link rel="stylesheet" href="assets/style.css?v=20261221zd">
-<script src="assets/theme.js?v=20261221zd"></script>
+<link rel="stylesheet" href="assets/style.css?v=20261221ze">
+<script src="assets/theme.js?v=20261221ze"></script>
 <style>/* shown before the stylesheet arrives, so opening never shows a blank page */
 #boot{position:fixed;inset:0;z-index:90;display:grid;place-items:center;align-content:center;gap:14px;background:#f4f3f0;color:#1e1e1e;font:500 14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 @media (prefers-color-scheme:dark){#boot{background:#121212;color:#f0eee9}}
@@ -69,6 +69,7 @@
         <p data-draw="page-sub"></p>
       </div>
       <div class="top-side">
+        <span data-draw="alarm-next"></span>
         <span data-draw="presence-mini"></span>
         <div class="hof" data-draw="hof" aria-label="Hall of Fame"></div>
         <button class="clock" id="clock" type="button" title="India Standard Time. Click to switch 12/24-hour.">
@@ -548,6 +549,30 @@
       <p class="co-note">In Google Chat: open the team space → Apps &amp; integrations → Webhooks → Add webhook, then paste the link here.</p>
       <div class="co-dialog-actions"><button class="co-link" type="button" id="st-chat-clear" hidden>Turn off Google Chat</button><button class="co-btn primary" type="submit">Save settings</button></div>
     </form>
+    <form class="co-card st-card al-form" id="al-form" autocomplete="off" data-owner-only>
+      <div class="co-card-head"><div><h2 class="co-h2">Delivery alarms</h2><p class="co-note">An alarm rings on everyone's dashboard before each delivery deadline (India Standard Time). Each person gets the alarms for the work they hold; you and the people below get all four. Changes reach everyone within a minute.</p></div><button class="co-btn" type="button" id="al-test">Test alarm</button></div>
+      <div class="al-grid">
+        <fieldset class="al-kind"><legend>Content</legend>
+          <label class="co-field">External<input class="co-input" id="al-contentExt" type="time" required></label>
+          <label class="co-field">Internal<input class="co-input" id="al-contentInt" type="time" required></label>
+        </fieldset>
+        <fieldset class="al-kind"><legend>Creative</legend>
+          <label class="co-field">External<input class="co-input" id="al-creativeExt" type="time" required></label>
+          <label class="co-field">Internal<input class="co-input" id="al-creativeInt" type="time" required></label>
+        </fieldset>
+      </div>
+      <div class="st-grid">
+        <label class="co-field">Ring this many minutes before<input class="co-input" id="al-lead" type="number" min="5" max="60" step="1" required></label>
+        <div class="co-field"><span>Days</span><div class="al-days" id="al-days"></div></div>
+      </div>
+      <div class="st-grid">
+        <label class="co-field">Ringtone<select class="co-select" id="al-tone"><option value="vintage">Vintage twin-bell alarm clock</option><option value="school">Old school bell</option><option value="chime">Desk chime</option><option value="digital">Digital beeps</option></select></label>
+        <label class="co-field">Volume <output id="al-vol-o"></output><input id="al-volume" type="range" min="10" max="100" step="5"></label>
+      </div>
+      <label class="co-field">Notification style<select class="co-select" id="al-style"><option value="full">Full alarm clock in the middle of the screen</option><option value="banner">Banner across the top</option></select></label>
+      <label class="co-field">Always ring for (besides you), comma-separated names<input class="co-input" id="al-always" type="text" placeholder="Sagun, Abhist"></label>
+      <div class="co-dialog-actions"><button class="co-btn primary" type="submit">Save alarms</button></div>
+    </form>
   </section>
 
   <footer class="co-foot"><span data-draw="foot">—</span></footer>
@@ -764,13 +789,13 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/motion@11.11.17/dist/motion.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.2/lib/anime.min.js" defer></script>
-<script src="assets/config.js?v=20261221zd"></script>
-<script src="assets/data.js?v=20261221zd"></script>
-<script src="assets/whatsnew.js?v=20261221zd"></script>
-<script src="assets/sound.js?v=20261221zd"></script>
-<script src="assets/chars.js?v=20261221zd"></script>
-<script src="assets/studio.js?v=20261221zd"></script>
-<script src="assets/hof.js?v=20261221zd"></script>
-<script src="assets/app.js?v=20261221zd"></script>
+<script src="assets/config.js?v=20261221ze"></script>
+<script src="assets/data.js?v=20261221ze"></script>
+<script src="assets/whatsnew.js?v=20261221ze"></script>
+<script src="assets/sound.js?v=20261221ze"></script>
+<script src="assets/chars.js?v=20261221ze"></script>
+<script src="assets/studio.js?v=20261221ze"></script>
+<script src="assets/hof.js?v=20261221ze"></script>
+<script src="assets/app.js?v=20261221ze"></script>
 </body>
 </html>
