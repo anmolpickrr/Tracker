@@ -28,6 +28,10 @@
     moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     left: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>',
     right: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>',
+    shield: '<svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+    users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>',
+    brief: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
+    key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>',
     help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     filter: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
@@ -66,6 +70,8 @@
     teamload: ['Team load', 'Open requests, due today and late per person, for this project and month.'],
     queue: ['My queue', 'Your requests for today and anything late, in the order to do them.'],
     theme: ['Day / night', 'Switch between light and dark.'],
+    views: ['View as', 'Preview the dashboard as an admin, a team member or a client brand. You see only what they see and can do only what they can.'],
+    access: ['Views and access', 'What each role can see and do, with a one-click preview of each.'],
     tour: ['Guided tour', 'A short walkthrough of this view for your role.'],
     rail: ['Collapse sidebar', 'Hide the project list to give the calendar more room.'],
     side: ['Collapse panel', 'Hide the activity panel. Bring it back with the button on the right edge.'],
@@ -179,12 +185,11 @@
     if (!api) return landing();
     document.body.innerHTML = `<div class="boot">${LOGO('boot')}<p>Opening Bulk deliveries…</p></div>`;
     try {
-      S.me = await api.init(); S.role = S.me.role;
-      if (S.role === 'member') F.mine = LS.get('mine', true);
+      S.me = await api.init(); S.role = S.realRole = S.me.role; S.realMe = Object.assign({}, S.me);
       const [d, ps] = await Promise.all([api.data(), api.projects()]);
-      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps });
-      if (client()) S.projects = S.projects.filter(p => BK.norm(p.brand) === BK.norm(S.me.clientBrand));
+      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps });
       if (!P()) S.pid = (S.projects[0] || {}).pid || '';
+      applyView(canSwitch() ? LS.get('preview', null) : null, true);
     } catch (e) { return fatal(e.message || String(e)); }
     shell(); render(); loadEvents();
     if (!LS.get('toured.' + S.role, 0)) setTimeout(() => Tour.start(), 900);
@@ -231,6 +236,56 @@
     try { S.ev = await api.history(ids.slice(-5000)); S.evFor = p.pid; SUM = summaries(); renderSide(); if (S.view === 'table') renderBody(); } catch (e) { /* history is optional */ }
   }
 
+  /* ---------- views: admin, team member, client ---------- */
+  const ROLES = {
+    lead: { label: 'Admin', icon: 'shield', who: 'Leads and admins', desc: 'Every project, setup and weekly plans, creating requests in Tracker, every status change, team load.' },
+    member: { label: 'Team', icon: 'users', who: 'Designers, editors, writers', desc: 'Their own requests first (Only mine): start work, submit links for review, notes, My queue.' },
+    client: { label: 'Client', icon: 'brief', who: 'Brand reviewers', desc: 'Only their brand. Shared creatives to approve or send back with comments; internal stages stay hidden.' }
+  };
+  const canSwitch = () => S.realRole === 'lead';
+  function setProjects(list) {
+    S.all = list || [];
+    S.projects = client() ? S.all.filter(p => BK.norm(p.brand) === BK.norm(S.me.clientBrand)) : S.all;
+    if (!P()) S.pid = (S.projects[0] || {}).pid || '';
+  }
+  function applyView(v, quiet) {
+    if (!canSwitch() || !v || !ROLES[v.role]) v = { role: S.realRole };
+    S.role = v.role; S.me = Object.assign({}, S.realMe);
+    if (v.role === 'member' && canSwitch()) S.me.name = v.person && S.team.includes(v.person) ? v.person : (S.team.includes(S.realMe.name) ? S.realMe.name : S.team[0] || S.realMe.name);
+    if (v.role === 'client') { const p = S.all.find(x => x.pid === v.pid) || P() || S.all[0]; S.me.clientBrand = p ? p.brand : ''; v.pid = p ? p.pid : ''; S.me.name = (p ? p.brand : 'Brand') + ' reviewer'; }
+    if (v.role === 'member') v.person = S.me.name;
+    S.preview = v.role !== S.realRole ? v : null;
+    F.mine = S.role === 'member' ? LS.get('mine', true) : false; F.lanes.clear(); S.sel.clear();
+    setProjects(S.all); if (v.role === 'client' && v.pid) S.pid = v.pid;
+    LS.set('preview', S.preview);
+    if (quiet) return;
+    D.close(); shell(); render(); loadEvents();
+    toast(S.preview ? `Viewing as ${viewName()}` : 'Back to your own view');
+  }
+  const viewName = () => S.role === 'lead' ? 'Admin' : S.role === 'member' ? `Team · ${S.me.name}` : `Client · ${S.me.clientBrand || 'no brand'}`;
+  function viewSwitch() {
+    if (!canSwitch()) return `<button class="vbadge" id="accessBtn" data-tip="access">${ICON[ROLES[S.role].icon]}<span><small>Your view</small><b>${ROLES[S.role].label}</b></span></button>`;
+    const sub = S.role === 'member' ? `<select class="sel sm" id="vPerson" aria-label="Team member">${S.team.map(n => `<option ${n === S.me.name ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`
+      : S.role === 'client' ? `<select class="sel sm" id="vBrand" aria-label="Client brand">${S.all.map(p => `<option value="${esc(p.pid)}" ${p.brand === S.me.clientBrand ? 'selected' : ''}>${esc(p.brand)}</option>`).join('') || '<option>No projects yet</option>'}</select>` : '';
+    return `<div class="vsw" data-tip="views"><div class="vhead"><span>View as</span><button class="lnk" id="accessBtn" data-tip="access">${ICON.key}<span>Access</span></button></div>
+      <div class="vseg" role="radiogroup" aria-label="View as">${Object.entries(ROLES).map(([k, r]) => `<button role="radio" aria-checked="${S.role === k}" class="${S.role === k ? 'on' : ''}" data-vr="${k}" title="${r.label}">${ICON[r.icon]}<span>${r.label}</span></button>`).join('')}</div>${sub}</div>`;
+  }
+  function accessDlg() {
+    const Y = '<i class="yes">✓</i>', NO = '<i class="no">–</i>', O = t => `<span class="part">${t}</span>`;
+    const rows = [['See projects', 'All', 'All', O('Own brand')], ['Create and edit projects and weekly plans', Y, NO, NO], ['Create requests in Tracker', Y, NO, NO], ['Calendar, board and table', Y, Y, O('Shared and approved')], ['Start work, submit links, add notes', Y, O('Own requests'), NO], ['Approve scripts, share with client, send back', Y, NO, NO], ['Approve or request changes', Y, NO, Y], ['Team load', Y, NO, NO], ['Activity and revision history', Y, Y, O('Own brand')]];
+    const html = `<div class="dwrap">${dhead('Bulk deliveries', 'Views and access', 'Each role gets a view made for them. Tracker’s own permissions still apply to every change.')}
+      <div class="db"><div class="rcards">${Object.entries(ROLES).map(([k, r]) => `<div class="rcard ${S.role === k ? 'on' : ''}"><span class="ric">${ICON[r.icon]}</span><b>${r.label}</b><small>${r.who}</small><p>${r.desc}</p>${canSwitch() ? `<button type="button" class="btn sm ${S.role === k ? '' : 'pri'}" data-pv="${k}" ${S.role === k ? 'disabled' : ''}>${S.role === k ? 'Current view' : 'Preview'}</button>` : S.role === k ? '<span class="pill">Your view</span>' : ''}</div>`).join('')}</div>
+      <div class="tblw"><table class="tbl amx"><thead><tr><th>Can…</th><th>Admin</th><th>Team</th><th>Client</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>
+      <p class="hint">Who is an admin or a team member comes from Tracker’s Settings, so access is managed in one place. Clients will sign in through the client portal (next phase); until then, admins can preview exactly what a brand will see.</p></div>
+      <div class="df"><span class="grow"></span><button type="button" class="btn" data-close>Close</button></div></div>`;
+    modal(html, { cls: 'mid', onClick: e => { const b = e.target.closest('[data-pv]'); if (!b) return; $('#dlg').close(); applyView({ role: b.dataset.pv }); } });
+  }
+  function pvBanner() {
+    const el = $('#pvb'); if (!el) return;
+    el.innerHTML = S.preview ? `<div class="pvb">${ICON[ROLES[S.role].icon]}<span>Previewing as <b>${esc(viewName())}</b>. You see only what they see; changes still save as you.</span><span class="grow"></span><button class="btn sm" id="pvExit">Back to Admin</button></div>` : '';
+    if ($('#pvExit')) $('#pvExit').onclick = () => applyView(null);
+  }
+
   /* ---------- shell ---------- */
   function shell() {
     const railMin = LS.get('railMin', false), sideMin = LS.get('sideMin', false);
@@ -243,18 +298,21 @@
         <nav class="plist" id="plist" data-tip="projects"></nav>
         ${lead() ? `<div class="rail-act"><button class="btn sm" id="newP" data-tip="newp">${ICON.plus}<span>New project</span></button><button class="btn sm ghost" id="findB" data-tip="find">${ICON.radar}<span>Find bulk brands</span></button></div>` : ''}
         <div class="me">
-          ${api.mode === 'demo' ? `<label class="fld">View as (demo)<select class="sel" id="as"><option value="lead">Creative Head · lead</option><option value="member">Riya · team member</option><option value="client">Nova Mobile · client</option></select></label>` : ''}
-          <div class="who"><span class="av">${esc((S.me.name || '?')[0])}</span><span><b>${esc(S.me.name)}</b><small>${{ lead: 'Lead · full access', member: 'Team member', client: 'Client reviewer' }[S.role]}</small></span></div>
+          ${viewSwitch()}
+          <div class="who"><span class="av">${esc((S.me.name || '?')[0])}</span><span><b>${esc(S.me.name)}</b><small>${S.preview ? 'Previewing · ' + ROLES[S.role].label : { lead: 'Admin · full access', member: 'Team member', client: 'Client reviewer' }[S.role]}</small></span></div>
           <div class="row"><button class="theme" id="themeBtn" data-tip="theme" aria-label="Switch day or night"><span class="knob">${ICON.sun}${ICON.moon}</span></button><span class="grow"></span><button class="ib" id="tourBtn" data-tip="tour" aria-label="Guided tour">${ICON.help}</button></div>
         </div>
       </aside>
-      <main class="main"><header class="head" id="head"></header><div class="body" id="body"></div></main>
+      <main class="main"><div id="pvb"></div><header class="head" id="head"></header><div class="body" id="body"></div></main>
       <aside class="side" id="side" aria-label="Activity"></aside>
       <button class="side-open" id="sideOpen" aria-label="Show panel" data-tip="side">${ICON.right}</button>
     </div>
     <div class="scrim" id="scrim"></div><section class="drawer" id="drawer" role="dialog" aria-label="Details"></section>
     <dialog class="dlg" id="dlg"></dialog><div class="toast" id="toast" role="status"></div>`;
-    if ($('#as')) { $('#as').value = S.role; $('#as').onchange = e => { localStorage.setItem('bulk.as', e.target.value); location.reload(); }; }
+    $$('[data-vr]').forEach(b => b.onclick = () => { if (b.dataset.vr !== S.role) applyView({ role: b.dataset.vr }); });
+    if ($('#vPerson')) $('#vPerson').onchange = e => applyView({ role: 'member', person: e.target.value });
+    if ($('#vBrand')) $('#vBrand').onchange = e => applyView({ role: 'client', pid: e.target.value });
+    if ($('#accessBtn')) $('#accessBtn').onclick = accessDlg;
     $('#pq').oninput = renderRail;
     $('#railBtn').onclick = () => { const m = $('#app').classList.toggle('rail-min'); LS.set('railMin', m); };
     $('#sideOpen').onclick = () => { $('#app').classList.remove('side-min'); LS.set('sideMin', false); };
@@ -270,7 +328,7 @@
       if (D.open && D.uid && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); D.step(e.key === 'ArrowDown' ? 1 : -1); }
     };
   }
-  function render(quiet) { renderRail(); renderHead(); renderBody(); renderSide(); if (D.open && quiet) D.refresh(); }
+  function render(quiet) { pvBanner(); renderRail(); renderHead(); renderBody(); renderSide(); if (D.open && quiet) D.refresh(); }
   function syncPill() { const s = $('#sync'); if (s) { s.className = 'pill sync ' + S.sync; s.innerHTML = `<i></i>${api.mode === 'demo' ? 'Demo data' : S.sync === 'live' ? 'Synced with Tracker' : 'Delayed'}`; } }
 
   function renderRail() {
@@ -706,7 +764,7 @@
       if (t2.closest('[data-pastebtn]')) { const b = $('.paste', dlg); b.hidden = !b.hidden; if (!b.hidden) $('#paste', dlg).focus(); return; }
       if (t2.closest('[data-paste]')) { read(); const pat = parsePaste($('#paste', dlg).value, p.cfg.types); if (pat) { p.cfg.pattern = pat; draw(); toast('Weekly plan filled from the sheet'); } else err('No column matched a creative type. Check the type names match the sheet headers.'); return; }
       if (t2.closest('[data-learn]')) { read(); const a = BK.addDays(t, -56); const pat = BK.learnPattern(S.tasks, p.brand, a, t); if (!pat.some(r => Object.keys(r).some(k => k !== '_f'))) return err(`No requests for ${p.brand} in the last 8 weeks.`); p.cfg.pattern = pat; const seen = new Set(p.cfg.types.map(x => x.name).filter(Boolean)); p.cfg.types = p.cfg.types.filter(x => x.name); pat.forEach(r => Object.keys(r).forEach(k => { if (k !== '_f' && !seen.has(k)) { seen.add(k); p.cfg.types.push({ name: k, script: false, owner: '' }); } })); draw(); toast('Plan learnt from the last 8 weeks of requests'); return; }
-      if (t2.closest('[data-del]')) { const ok = await confirmBox(`Delete ${p.pid}?`, '<p>Its requests stay in Tracker. Only the project and its plan are removed.</p>', 'Delete project', true); if (!ok) return draw(); try { const r = await api.deleteProject(p.pid); S.projects = r.projects || []; S.pid = (S.projects[0] || {}).pid || ''; LS.set('pid', S.pid); render(); toast('Project deleted'); } catch (er) { toast(er.message, true); } return; }
+      if (t2.closest('[data-del]')) { const ok = await confirmBox(`Delete ${p.pid}?`, '<p>Its requests stay in Tracker. Only the project and its plan are removed.</p>', 'Delete project', true); if (!ok) return draw(); try { const r = await api.deleteProject(p.pid); setProjects(r.projects || []); S.pid = (S.projects[0] || {}).pid || ''; LS.set('pid', S.pid); render(); toast('Project deleted'); } catch (er) { toast(er.message, true); } return; }
       const ok = t2.closest('[data-ok]'); if (!ok || saving) return;
       read();
       if (!p.brand) return err('Pick the brand first.'), $('[name="brand"]', dlg).focus();
@@ -717,7 +775,7 @@
       saving = true; busy(ok, true, isNew ? 'Creating…' : 'Saving…');
       try {
         const r = await api.saveProject(p);
-        S.projects = r.projects || (await api.projects()); S.pid = r.pid || p.pid; LS.set('pid', S.pid);
+        setProjects(r.projects || (await api.projects())); S.pid = r.pid || p.pid; LS.set('pid', S.pid);
         if (S.month < p.from.slice(0, 7) || S.month > p.to.slice(0, 7)) S.month = p.from.slice(0, 7);
         dlg.close(); render(); loadEvents(); toast(isNew ? `Project ${S.pid} created` : 'Project saved');
         const miss = BK.missing(P(), projTasks(), today()).length; if (miss && isNew) setTimeout(() => createMissing(), 700);

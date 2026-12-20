@@ -156,7 +156,7 @@
   const Demo = {
     mode: 'demo', T: [], P: [], E: [], seq: 4100,
     init() {
-      const as = localStorage.getItem('bulk.as') || 'lead';
+      const as = 'lead'; // roles are previewed with View as, as in the live app
       this.build();
       return { name: as === 'lead' ? 'Creative Head' : as === 'client' ? 'Nova reviewer' : 'Riya', email: as + '@demo', role: as, perms: {}, clientBrand: as === 'client' ? 'Nova Mobile' : '' };
     },
