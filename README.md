@@ -153,6 +153,13 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Stand-up work order (21 Dec 2026, zd):** Each Stand-up card shows ready work as one numbered queue (`queueBlock`, `sequence` in app.js), banded Start here (1), Next (2–3) and Later (4+). Awaiting-content tasks are listed separately and aren't numbered.
+
+- **Automatic order:** tier overdue, then today, then Changes requested, then WIP, then the rest. Overdue is sorted by ETA ascending. Otherwise the order is priority (P0 first), then ETA.
+- **Custom order:** saved per person by the new server action `suOrder` (Viewer) in the Studio sheet tab **Order** (`Person, Order, By, At`, holding a JSON list of task uids). Task sheets are never touched. Leads (Admin, owner, `assign` or `scope: all`) can set anyone's order; others can set only their own. New tasks merge in at their automatic position, and Reset clears the order.
+- **Drag:** rewritten with pointer events (`suPointer`), replacing native HTML5 drag-and-drop. A floating copy follows the pointer, with a placeholder gap and auto-scroll inside cards and the page. Esc cancels, the click after a drag is swallowed, and redraws are deferred while dragging. Touch drags from the grip. The same card reorders; another card reassigns (leads, through the existing `TASK_SAVE`). Alt+↑/↓ moves an item with the keyboard. Every move has an Undo toast.
+- **Fallback:** without sign-in, or on a server without `suOrder` (Shiprocket until the paste), the automatic order still shows and reordering is hidden.
+
 **Changes tab always shown (18 Dec 2026, zc):** The Changes tab now shows even when its count is 0.
 
 **Creatives Changes tab (18 Dec 2026, zb):** Added a status tab, `changes` (`r.stage === 'Changes requested'`), to `CG_ST`. In progress now leaves those creatives out.

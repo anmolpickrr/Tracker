@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
+const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -456,6 +456,7 @@ function doPost(e) {
     if (body.action === 'speak') return json_(speak_(user, body));
     if (body.action === 'history') return json_({ ok: true, days: history_() });
     if (body.action === 'dayplan') return json_(dayPlanGet_(user, body));
+    if (body.action === 'suOrder') return json_(suOrder_(body, user));
     if (body.action === 'folderFiles') return json_(folderFiles_(body));
     if (body.action === 'packages') return json_(pkgList_());
     if (body.action === 'pricing') return json_(pricingGet_());
@@ -3500,6 +3501,30 @@ function profileSave_(b, u) {
   const row = [u.email, who || String(cur[1] || '') || clean_(u.name).slice(0, 80), ch, img, safe_(String(b.tagline != null ? b.tagline : cur[4] || '').slice(0, 80)), new Date(), String(cur[6] || ''), snapId];
   if (i >= 0) sh.getRange(i + 2, 1, 1, PROF_HEAD.length).setValues([row]); else sh.appendRow(row);
   return { ok: true, profile: { email: u.email, who: row[1], char: parseJson_(ch, null), img: img, tagline: row[4], snap: snapId }, changes: [{ action: 'Character updated', sheet: 'Profiles', record: u.email, details: img && img !== String(cur[3] || '') ? 'new picture' : '' }] };
+}
+/* Stand-up task order: the sequence each person should work in. Kept in the dashboard's own Studio sheet ("Order" tab),
+   never in the task sheets. One row per person: the creative IDs (task uids) in order. Leads (Admins, the owner, people
+   who can reassign or who see the whole team) can set anyone's order; everyone else only their own. Reading is open to
+   everyone signed in, because the order is what the team follows. */
+const ORDER_HEAD = ['Person', 'Order', 'By', 'At'];
+function suOrder_(b, u) {
+  const read = function () {
+    const out = {}; studioRows_('Order', ORDER_HEAD).rows.forEach(function (r) { if (r[0]) out[String(r[0])] = { order: parseJson_(r[1], []) || [], by: String(r[2] || ''), at: iso_(r[3]) }; });
+    return out;
+  };
+  if (!b.set) return { ok: true, orders: read() };
+  const who = clean_(b.who).slice(0, 80);
+  if (!who) return { ok: false, error: 'Pick a person.' };
+  const p = permsOf_(u), lead = isAdminUser_(u) || !!p.assign || p.scope === 'all';
+  if (!lead && displayName_(u) !== who) return { ok: false, error: 'You can only change the order of your own tasks.' };
+  const order = (Array.isArray(b.order) ? b.order : []).map(function (x) { return String(x || '').slice(0, 80); }).filter(Boolean).slice(0, 300);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const O = studioRows_('Order', ORDER_HEAD), i = O.rows.findIndex(function (r) { return String(r[0]) === who; });
+    const row = [safe_(who), order.length ? JSON.stringify(order) : '', displayName_(u) || u.email, new Date()];
+    if (i >= 0) O.sh.getRange(i + 2, 1, 1, ORDER_HEAD.length).setValues([row]); else O.sh.appendRow(row);
+  } finally { lock.releaseLock(); }
+  return { ok: true, orders: read() };
 }
 const AWARD_TAGS = ['best-performer', 'best-creative', 'top-contributor', 'rising-star', 'client-favourite', 'speed-star', 'team-player', 'idea-machine', 'custom'];
 function awardSave_(b, u) {

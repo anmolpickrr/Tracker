@@ -5832,3 +5832,42 @@ body:has(#np:not([hidden])) .wn-pop { opacity: 0; pointer-events: none; transfor
 @media (max-width: 520px) { .hof2-hero { grid-template-columns: 96px minmax(0, 1fr); } }
 .hof2 .hof2-wrap, .hof2 .hof2-track, .hof2 .hof2-card { margin-top: 0; padding-top: 0; } .hof2-faces { margin-bottom: -4px; }
 .pm-mini.slim { cursor: default; }
+
+/* Stand-up work order: one numbered queue per person, with Start here / Next / Later bands, and pointer drag. */
+.su-q { gap: 2px; }
+.su-q-h { display: flex; align-items: center; gap: 8px; margin: 2px 0 4px; }
+.su-q-h h3 { margin: 0; font: 600 12px/1.4 var(--font-body); color: var(--muted); }
+.su-q-tag { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--primary-soft, rgba(96, 55, 215, .12)); color: var(--primary-text, var(--primary)); }
+.su-q-tag.auto { background: var(--sunken); color: var(--muted); font-weight: 500; }
+.su-q-reset { margin-left: auto; border: 0; background: none; padding: 2px 6px; border-radius: 999px; font: inherit; font-size: 11.5px; color: var(--muted); cursor: pointer; }
+.su-q-reset:hover { background: var(--sunken); color: var(--fg); }
+.su-q-list { display: grid; gap: 2px; }
+.su-band { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: var(--muted); padding: 6px 0 2px; display: flex; align-items: center; gap: 6px; }
+.su-band::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.su-band.b-now { color: var(--primary-text, var(--primary)); padding-top: 0; }
+.su-item.qi { position: relative; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; padding-right: 26px; }
+.su-item.qi .su-n { grid-row: 1 / span 2; align-self: center; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--line); color: var(--fg-2); background: var(--panel); }
+.su-item.qi .meta, .su-item.qi .su-chip { grid-column: 2 / -1; }
+.su-item.q-now { background: color-mix(in srgb, var(--primary) 7%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
+.su-item.q-now .su-n { background: var(--primary); border-color: var(--primary); color: #fff; }
+.su-item.q-next .su-n { border-color: color-mix(in srgb, var(--primary) 45%, var(--line)); color: var(--primary-text, var(--primary)); }
+.su-item.q-later { opacity: .92; }
+.su-item.q-chg .su-n::after, .su-item.q-wip .su-n::after { content: ''; position: absolute; }
+.su-wait h3 { color: var(--muted); }
+.su-wait .su-item { opacity: .85; }
+/* the grip: always there on touch, on hover with a mouse */
+.su-grip { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 18px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); opacity: 0; transition: opacity .15s; touch-action: none; cursor: grab; }
+.su-grip svg { width: 10px; height: 15px; fill: currentColor; }
+.su-item.dnd { padding-right: 26px; cursor: grab; }
+.su-item.dnd:hover .su-grip, .su-item.dnd:focus-visible .su-grip { opacity: 1; }
+@media (hover: none) { .su-grip { opacity: .7; } }
+.su-item.dnd { user-select: none; -webkit-user-select: none; }
+.su-item.lifted { display: none !important; }
+.su-ph { border: 1.5px dashed color-mix(in srgb, var(--primary) 55%, var(--line)); border-radius: 12px; background: color-mix(in srgb, var(--primary) 5%, transparent); margin-inline: -12px; transition: height .12s ease; }
+.su-float { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; background: var(--panel) !important; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--primary), 0 18px 40px -14px color-mix(in srgb, var(--primary) 55%, transparent); opacity: .97; will-change: transform; }
+.su-float .su-grip { opacity: 1; color: var(--primary); }
+body.su-dragging, body.su-dragging * { cursor: grabbing !important; }
+body.su-dragging .su.drop-ok:not(.drag-from) { outline: 1.5px dashed color-mix(in srgb, var(--primary) 35%, transparent); outline-offset: -1px; }
+body.su-dragging .su.drop-on { outline: 2px solid var(--primary); background: color-mix(in srgb, var(--primary) 5%, var(--panel)); }
+body.su-dragging .su.drop-no { opacity: .6; }
+@media (prefers-reduced-motion: reduce) { .su-ph { transition: none; } }

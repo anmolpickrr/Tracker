@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-workorder', date: '2026-12-21', kind: 'new', who: 'all', title: 'A clear work order on every Stand-up card',
+    what: 'Each person\'s ready tasks are now one numbered queue: Start here, Next and Later. Tasks still with the content team wait in their own list below.',
+    does: 'The automatic order puts overdue work first (most late first), then due today, changes requested, WIP and the rest, with P0 before P1 and the earliest ETA first. Leads, and each person for their own card, can drag to set a different order, and everyone sees the same order. New tasks join it where they belong.',
+    how: 'Stand-up → drag a task by its grip, or press Alt + ↑ / ↓. Drop it on someone else\'s card to reassign it (leads). Esc cancels a drag, Undo reverses a move, and Reset goes back to the automatic order.'
+  },
+  {
     id: '2026-12-18-cgchanges', date: '2026-12-18', kind: 'new', who: 'all', title: 'A Changes tab in Creatives',
     what: 'Creatives now has a Changes tab for work where changes were requested.',
     does: 'Those creatives no longer sit inside In progress, so you can see revisions at a glance. The tab is always there, even when nothing needs changes.',

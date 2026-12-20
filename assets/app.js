@@ -2353,8 +2353,163 @@
     }
     // a card with more tasks below fades at the bottom until scrolled to the end
     const suFade = (card) => { const f = () => card.classList.toggle('more-below', card.scrollHeight - card.scrollTop - card.clientHeight > 4); card.addEventListener('scroll', f, { passive: true }); requestAnimationFrame(f); };
+    /* ---------- Work order (sequence) ----------
+       Each card lists the person's ready tasks as one numbered queue: 1 = start here, 2-3 = next, the rest later.
+       Automatic order: overdue (most late first), due today, changes requested (the client is waiting), WIP, then
+       everything else; within each, priority (P0 first) then ETA. A lead, or the person themselves, can drag to set
+       their own sequence; it is saved for the whole team (Studio sheet "Order" tab; the task sheets are never touched).
+       New tasks join the saved order where the automatic order would put them. */
+    const SQ = { orders: null, at: 0, busy: false, off: false };
+    async function sqLoad(force) {
+      if (A.mode !== 'auth') { SQ.off = true; return; } // the shared order needs sign-in
+      if (SQ.busy || (!force && Date.now() - SQ.at < 60000)) return;
+      SQ.busy = true; SQ.at = Date.now();
+      try { const b = await callApi({ action: 'suOrder' }, true); if (b && b.ok) { SQ.orders = b.orders || {}; SQ.off = false; } else if (b && /unknown_action/.test(b.error || '')) SQ.off = true; } catch (e) { /* keeps the automatic order */ }
+      SQ.busy = false;
+      if (SU.pd && SU.pd.on) SU.redraw = true; else if (curTab() === 'standup') dash.draw('standup');
+    }
+    const PRI = (p) => { const m = String(p || '').match(/p\s*(\d)/i); return m ? +m[1] : 5; };
+    const isLead = () => A.mode === 'key' || isOwner() || isAdmin() || perm('assign') || (pageOk('standup') && !!(A.user && A.user.perms && A.user.perms.scope === 'all'));
+    const canReorder = (name) => !SQ.off && name !== 'Unassigned' && (isLead() || (A.user && myDesigner() === name));
+    function sequence(c) {
+      const t = CO.today(), tier = new Map();
+      const ready = c.all.filter((r) => !r.awaiting);
+      ready.forEach((r) => { const d = r.due; tier.set(r.uid, d === 'overdue' ? 0 : d === 'today' ? 1 : r.stage === 'Changes requested' ? 2 : r.stage === 'WIP' ? 3 : 4); });
+      const cmp = (a, b) => tier.get(a.uid) - tier.get(b.uid) || (tier.get(a.uid) === 0 ? (a.eta || '').localeCompare(b.eta || '') : 0) || PRI(a.priority) - PRI(b.priority) || (a.eta || '9999').localeCompare(b.eta || '9999') || String(a.id).localeCompare(String(b.id)); // overdue: most late first
+      const saved = SQ.orders && SQ.orders[c.name], ids = saved && saved.order && saved.order.length ? saved.order : null;
+      if (!ids) return { list: ready.slice().sort(cmp), custom: null, tier, t };
+      const pos = new Map(ids.map((u, i) => [u, i]));
+      const known = ready.filter((r) => pos.has(r.uid)).sort((a, b) => pos.get(a.uid) - pos.get(b.uid));
+      const list = known.slice();
+      ready.filter((r) => !pos.has(r.uid)).sort(cmp).forEach((r) => { const i = list.findIndex((k) => cmp(r, k) < 0); if (i < 0) list.push(r); else list.splice(i, 0, r); });
+      return { list, custom: saved, tier, t };
+    }
+    async function saveOrder(who, ids, label) {
+      const prev = SQ.orders && SQ.orders[who] ? SQ.orders[who] : null;
+      SQ.orders = Object.assign({}, SQ.orders || {}, { [who]: { order: ids, by: (A.user && (myDesigner() || A.user.name)) || 'You', at: new Date().toISOString() } });
+      dash.draw('standup');
+      try {
+        const b = await callApi({ action: 'suOrder', set: true, who, order: ids }, true);
+        if (!b || !b.ok) throw new Error((b && b.error) || 'not saved');
+        SQ.orders = b.orders || SQ.orders; SQ.at = Date.now();
+        toast(label || (ids.length ? 'Order saved for ' + who.split(' ')[0] : 'Back to the automatic order'), false, { label: 'Undo', fn: () => saveOrder(who, prev ? prev.order : [], 'Order restored') });
+      } catch (er) {
+        SQ.orders = Object.assign({}, SQ.orders, { [who]: prev }); if (!prev) delete SQ.orders[who];
+        dash.draw('standup'); toast('Could not save the order: ' + er.message, true);
+      }
+    }
+    function queueBlock(c) {
+      const q = sequence(c); if (!q.list.length) return null;
+      const box = document.createElement('div'); box.className = 'su-sec su-q';
+      const h = document.createElement('div'); h.className = 'su-q-h';
+      const ht = document.createElement('h3'); ht.textContent = 'Work order · ' + q.list.length; h.append(ht);
+      if (q.custom) {
+        const tag = document.createElement('span'); tag.className = 'su-q-tag'; tag.textContent = 'Set by ' + String(q.custom.by || '').split(' ')[0]; tag.title = 'Custom order' + (q.custom.at ? ', ' + CO.istDateTime(q.custom.at) : '') + '. New tasks join it by due date and priority.'; h.append(tag);
+        if (canReorder(c.name)) { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'su-q-reset'; rb.textContent = 'Reset'; rb.title = 'Go back to the automatic order (due date, then priority)'; rb.addEventListener('click', () => saveOrder(c.name, [])); h.append(rb); }
+      } else { const tag = document.createElement('span'); tag.className = 'su-q-tag auto'; tag.textContent = 'Auto'; tag.title = 'Overdue first, then due today, changes, WIP and the rest; P0 before P1; earliest ETA first.' + (canReorder(c.name) ? ' Drag to set your own order.' : ''); h.append(tag); }
+      box.append(h);
+      const ul = document.createElement('div'); ul.className = 'su-q-list'; ul.dataset.who = c.name;
+      const band = (txt, cls) => { const b = document.createElement('div'); b.className = 'su-band ' + cls; b.textContent = txt; ul.append(b); };
+      q.list.forEach((r, i) => {
+        if (i === 0) band('Start here', 'b-now'); else if (i === 1) band('Next', 'b-next'); else if (i === 3) band('Later', 'b-later');
+        const d = line(r); d.classList.add('qi', i === 0 ? 'q-now' : i < 3 ? 'q-next' : 'q-later');
+        const n = document.createElement('span'); n.className = 'su-n'; n.textContent = i + 1; d.prepend(n);
+        const tr = q.tier.get(r.uid); if (tr === 2) d.classList.add('q-chg'); if (tr === 3) d.classList.add('q-wip');
+        ul.append(d);
+      });
+      box.append(ul);
+      if (canReorder(c.name)) ul.addEventListener('keydown', (e) => {
+        if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+        const it = e.target.closest('.su-item[data-uid]'); if (!it) return; e.preventDefault(); e.stopPropagation();
+        const ids = q.list.map((r) => r.uid), i = ids.indexOf(it.dataset.uid), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+        if (i < 0 || j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j], ids[i]]; SU.focus = it.dataset.uid; SU.blink = { uid: it.dataset.uid, at: Date.now() };
+        saveOrder(c.name, ids, 'Moved to #' + (j + 1));
+      });
+      return box;
+    }
+    /* Pointer-based drag (mouse, pen and touch; touch drags from the grip). The task lifts into a floating copy, a gap
+       opens where it will land, the card and page scroll near their edges, Esc cancels. Inside the same card it
+       reorders; onto another person's card it reassigns (leads only). Redraws wait until the drop. */
+    function suPointer(root, reassign) {
+      if (root._suPtr) return; root._suPtr = true;
+      root.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const it = e.target.closest('.su-item.dnd'); if (!it || e.target.closest('button, a, input, select')) return;
+        if (e.pointerType !== 'mouse' && !e.target.closest('.su-grip')) return;
+        const card = it.closest('.su'); if (!card || !card._c) return;
+        const st = { it, card, c: card._c, uid: it.dataset.uid, kind: it.dataset.kind, inQ: !!it.closest('.su-q-list'), x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
+        SU.pd = st;
+        if (e.pointerType !== 'mouse') { e.preventDefault(); begin(st); }
+        const move = (ev) => { if (ev.pointerId !== st.id) return; st.x = ev.clientX; st.y = ev.clientY; if (!st.on) { if (Math.hypot(st.x - st.x0, st.y - st.y0) < 5) return; begin(st); } ev.preventDefault(); track(st); };
+        const up = (ev) => { if (ev.pointerId !== st.id) return; done(); if (st.on) finish(st, false); else SU.pd = null; };
+        const cancel = () => { done(); if (st.on) finish(st, true); else SU.pd = null; };
+        const key = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); cancel(); } };
+        const done = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('keydown', key, true); };
+        addEventListener('pointermove', move, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('keydown', key, true);
+      });
+      function begin(st) {
+        st.on = true; const r = st.it.getBoundingClientRect(); st.dx = st.x0 - r.left; st.dy = st.y0 - r.top;
+        const f = st.it.cloneNode(true); f.classList.add('su-float'); f.classList.remove('saved', 'moving', 'lifted'); f.removeAttribute('tabindex'); f.style.width = r.width + 'px'; f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; document.body.append(f); st.f = f;
+        const ph = document.createElement('div'); ph.className = 'su-ph'; ph.style.height = r.height + 'px'; st.it.after(ph); st.ph = ph; st.home = { parent: ph.parentNode, next: ph.nextSibling };
+        st.it.classList.add('lifted'); document.body.classList.add('su-dragging'); st.card.classList.add('drag-from');
+        const loop = () => { if (!st.on) return; autoScroll(st); st.raf = requestAnimationFrame(loop); }; st.raf = requestAnimationFrame(loop);
+        track(st);
+      }
+      function cardAt(x, y) { const el = document.elementFromPoint(x, y); return el ? el.closest('[data-draw="standup"] .su') : null; }
+      function track(st) {
+        st.f.style.transform = 'translate(' + (st.x - st.x0) + 'px,' + (st.y - st.y0) + 'px) rotate(.6deg)';
+        const tc = cardAt(st.x, st.y);
+        document.querySelectorAll('.su.drop-on, .su.drop-no').forEach((x) => { if (x !== tc) x.classList.remove('drop-on', 'drop-no'); });
+        st.tc = tc; st.mode = '';
+        if (tc === st.card && st.inQ && canReorder(st.c.name)) {
+          const list = tc.querySelector('.su-q-list'); const sibs = [...list.querySelectorAll('.su-item:not(.lifted)')];
+          const before = sibs.find((s0) => { const b = s0.getBoundingClientRect(); return st.y < b.top + b.height / 2; });
+          if (before) { if (st.ph.nextSibling !== before) { const prevBand = before.previousElementSibling && before.previousElementSibling.classList.contains('su-band') && before !== sibs[0] ? before.previousElementSibling : null; list.insertBefore(st.ph, prevBand || before); } } else if (sibs.length) { const last = sibs[sibs.length - 1]; if (last.nextSibling !== st.ph) last.after(st.ph); }
+          st.ph.hidden = false; st.mode = 'order';
+        } else if (tc && tc !== st.card && tc.classList.contains('drop-ok') && isLead()) {
+          st.ph.hidden = true; tc.classList.add('drop-on'); st.mode = 'move';
+        } else {
+          st.ph.hidden = false; if (st.ph.parentNode !== st.home.parent) st.home.parent.insertBefore(st.ph, st.home.next && st.home.next.parentNode === st.home.parent ? st.home.next : null);
+          if (tc && tc !== st.card) tc.classList.add('drop-no');
+        }
+      }
+      function autoScroll(st) {
+        const E = 56, sp = (d) => Math.ceil((E - d) / 4);
+        const sc = st.tc && st.tc.scrollHeight > st.tc.clientHeight + 2 ? st.tc : null;
+        if (sc) { const b = sc.getBoundingClientRect(); if (st.y < b.top + E && sc.scrollTop > 0) { sc.scrollTop -= sp(st.y - b.top); track(st); } else if (st.y > b.bottom - E) { sc.scrollTop += sp(b.bottom - st.y); track(st); } }
+        if (st.y < E) scrollBy(0, -sp(st.y)); else if (st.y > innerHeight - E) scrollBy(0, sp(innerHeight - st.y));
+      }
+      function finish(st, cancelled) {
+        cancelAnimationFrame(st.raf); st.on = false;
+        const list = st.ph.parentNode && st.ph.parentNode.classList.contains('su-q-list') ? st.ph.parentNode : null;
+        let ids = null;
+        if (!cancelled && st.mode === 'order' && list && !st.ph.hidden) {
+          ids = []; [...list.children].forEach((n) => { if (n === st.ph) ids.push(st.uid); else if (n.classList.contains('su-item') && n !== st.it && n.dataset.uid) ids.push(n.dataset.uid); });
+        }
+        const fx = st.f; st.ph.remove(); st.it.classList.remove('lifted');
+        document.body.classList.remove('su-dragging'); document.querySelectorAll('.su.drop-on, .su.drag-from, .su.drop-no').forEach((x) => x.classList.remove('drop-on', 'drag-from', 'drop-no'));
+        // the click that ends a drag must not open the task
+        const eat = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 60);
+        const was = st.c && SU.cards ? sequence(st.c).list.map((r) => r.uid) : [];
+        SU.pd = null;
+        if (ids && ids.join('|') !== was.join('|')) {
+          fx.remove(); SU.blink = { uid: st.uid, at: Date.now() };
+          saveOrder(st.c.name, ids, 'Moved to #' + (ids.indexOf(st.uid) + 1) + ' for ' + st.c.name.split(' ')[0]);
+        } else if (!cancelled && st.mode === 'move' && st.tc && st.tc._c) {
+          fx.remove(); reassign({ uid: st.uid, kind: st.kind, from: st.c.name }, st.tc, st.tc._c, st.x, st.y);
+        } else {
+          // back home: the floating copy glides to where the task is
+          const r = st.it.getBoundingClientRect();
+          if (!RM() && fx.animate) { fx.animate([{ transform: fx.style.transform }, { transform: 'translate(' + (r.left - parseFloat(fx.style.left)) + 'px,' + (r.top - parseFloat(fx.style.top)) + 'px)' }], { duration: 180, easing: 'ease-out' }).onfinish = () => fx.remove(); } else fx.remove();
+        }
+        if (SU.redraw) { SU.redraw = false; dash.draw('standup'); }
+      }
+    }
     dash.draw('standup', (el) => {
+      if (SU.pd && SU.pd.on) { SU.redraw = true; return; } // never redraw under a drag
       if (CO.notReady(el, 'box')) return;
+      sqLoad();
       const rs = CO.rows(), t = CO.today(), wkAgo = CO.addDays(t, -6);
       const people = new Map();
       CO.team().byKey.forEach((m) => { if (m.status === 'Active' && !EF.hidden(m.name)) people.set(m.name, []); });
@@ -2402,47 +2557,15 @@
       const canMove = () => A.mode === 'key' || isOwner() || isAdmin() || perm('assign') || (pageOk('standup') && !!(A.user && A.user.perms && A.user.perms.scope === 'all'));
       SU.moving = SU.moving || new Set();
       const blinkOn = (n) => { const B = SU.blink, el0 = B ? Date.now() - B.at : 9e9; if (el0 > 2400) return; n.classList.add('saved'); n.style.animationDelay = (-el0) + 'ms'; clearTimeout(n._bt); n._bt = setTimeout(() => { n.classList.remove('saved'); n.style.animationDelay = ''; }, 2400 - el0); };
-      const suDnD = (card, c) => {
-        if (!canMove()) return;
-        const target = c.name === 'Unassigned' ? '' : c.name;
-        // Every task on a card can be dragged: design and editing work (Designer column) and content tasks on a
-        // writer's card (Content Owner column). Everyone's card takes a drop, except people marked Inactive.
-        card.querySelectorAll('.su-item[data-uid]').forEach((it) => {
-          const kind = it.closest('.su-ct-list') ? 'owner' : 'designer';
-          if (SU.moving && SU.moving.has(it.dataset.uid)) it.classList.add('moving');
-          if (SU.blink && SU.blink.uid === it.dataset.uid) blinkOn(it);
-          it.draggable = true; it.classList.add('dnd'); it.dataset.kind = kind;
-          it.addEventListener('dragstart', (e) => {
-            SU.drag = { uid: it.dataset.uid, kind, from: c.name }; e.dataTransfer.effectAllowed = 'move';
-            try { e.dataTransfer.setData('text/plain', it.dataset.uid); const g = it.cloneNode(true); g.classList.add('su-ghost'); g.style.width = it.offsetWidth + 'px'; document.body.append(g); e.dataTransfer.setDragImage(g, 24, 18); setTimeout(() => g.remove(), 0); } catch (x) { /* default image */ }
-            requestAnimationFrame(() => { it.classList.add('dragging'); document.body.classList.add('su-dragging'); card.classList.add('drag-from'); });
-          });
-          it.addEventListener('dragend', () => { it.classList.remove('dragging'); document.body.classList.remove('su-dragging'); document.querySelectorAll('.su.drop-on, .su.drag-from, .su.drop-no').forEach((x) => x.classList.remove('drop-on', 'drag-from', 'drop-no')); SU.drag = null; });
-          // the drop animation: the moved task lands on its new card from where it was dropped, and the card glows once
-          if (SU.land && SU.land.uid === it.dataset.uid && SU.land.to === c.name && Date.now() - SU.land.at < 8000) {
-            const L = SU.land; SU.land = null;
-            requestAnimationFrame(() => {
-              const r0 = it.getBoundingClientRect(), dx = L.x - (r0.left + r0.width / 2), dy = L.y - (r0.top + r0.height / 2);
-              if (!RM()) { it.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.96)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
-              
-            });
-          }
-        });
-        if (/– Inactive User$/.test(c.name)) return;
-        card.classList.add('drop-ok'); if (c.content) card.dataset.writer = '1';
-        card.addEventListener('dragover', (e) => { if (!SU.drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; card.classList.add('drop-on'); });
-        card.addEventListener('dragleave', (e) => { if (!card.contains(e.relatedTarget)) card.classList.remove('drop-on'); });
-        card.addEventListener('drop', async (e) => {
-          e.preventDefault(); card.classList.remove('drop-on');
-          const D = SU.drag; SU.drag = null;
-          document.body.classList.remove('su-dragging'); document.querySelectorAll('.su-item.dragging').forEach((x) => x.classList.remove('dragging')); // the dragged line may be redrawn before dragend
-          if (!D) return;
+      // reassign: drop a task on someone else's card (the same save as the task editor's Designer / Content Owner field)
+      const reassign = async (D, card, c, x, y) => {
+          const target = c.name === 'Unassigned' ? '' : c.name;
           const r = (S.tasks || []).find((x) => x.uid === D.uid); if (!r || !TASK_SAVE) return;
           // a content task dropped on a writer's card changes its Content Owner; every other drop changes the Designer
           const field = D.kind === 'owner' && card.dataset.writer === '1' ? 'owner' : 'designer', cur = field === 'owner' ? [String(r.owner || '').trim()].filter(Boolean) : (r.list && r.list.length ? r.list : String(r.designers || '').split(/\s*\+\s*/)).filter(Boolean), was = cur.join(', ');
           if ((cur.length === 1 && cur[0] === target) || (!target && !was)) return;
           const label = (r.id || r.brand) + ' · ' + CO.topicText(r), what = field === 'owner' ? 'content' : 'task';
-          SU.land = { uid: D.uid, to: c.name, x: e.clientX, y: e.clientY, at: Date.now() };
+          SU.land = { uid: D.uid, to: c.name, x, y, at: Date.now() };
           try {
             SU.moving.add(D.uid);
             try { await TASK_SAVE(r, { [field]: target }, field === 'designer' ? { designer: was } : { owner: was }); } finally { SU.moving.delete(D.uid); }
@@ -2451,7 +2574,28 @@
             requestAnimationFrame(() => document.querySelectorAll('[data-draw="standup"] .su-item[data-uid="' + CSS.escape(D.uid) + '"]').forEach(blinkOn));
             toast(label + (target ? ' · ' + what + ' moved to ' + target.split(' ')[0] : ' · unassigned'), false, { label: 'Undo', fn: async () => { const now = (S.tasks || []).find((x) => x.uid === D.uid); if (now) { SU.land = { uid: D.uid, to: D.from, x: innerWidth / 2, y: innerHeight / 2, at: Date.now() }; try { await TASK_SAVE(now, { [field]: was }, { [field]: target }); toast('Moved back to ' + (was || 'Unassigned')); } catch (er) { toast(er.message, true); } } } });
           } catch (er) { SU.land = null; toast('Could not move ' + label + ': ' + er.message, true); }
+      };
+      const suDnD = (card, c) => {
+        card._c = c;
+        const mayOrder = canReorder(c.name), mayMove = canMove();
+        if (!mayOrder && !mayMove) return;
+        card.querySelectorAll('.su-item[data-uid]').forEach((it) => {
+          const kind = it.closest('.su-ct-list') ? 'owner' : 'designer', inQ = !!it.closest('.su-q-list');
+          if (SU.moving && SU.moving.has(it.dataset.uid)) it.classList.add('moving');
+          if (SU.blink && SU.blink.uid === it.dataset.uid) blinkOn(it);
+          if (!mayMove && !inQ) return; // team members reorder their own queue only
+          it.classList.add('dnd'); it.dataset.kind = kind;
+          const g = document.createElement('span'); g.className = 'su-grip'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<svg viewBox="0 0 12 18"><circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/><circle cx="3" cy="9" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="3" cy="15" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg>'; it.append(g);
+          if (inQ) it.title = 'Drag to change the order' + (mayMove ? ', or onto someone\'s card to reassign' : '') + ' · Alt + ↑ / ↓ moves it with the keyboard';
+          if (SU.land && SU.land.uid === it.dataset.uid && SU.land.to === c.name && Date.now() - SU.land.at < 8000) {
+            const L = SU.land; SU.land = null;
+            requestAnimationFrame(() => {
+              const r0 = it.getBoundingClientRect(), dx = L.x - (r0.left + r0.width / 2), dy = L.y - (r0.top + r0.height / 2);
+              if (!RM()) it.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.96)', opacity: .6 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+            });
+          }
         });
+        if (mayMove && !/– Inactive User$/.test(c.name)) { card.classList.add('drop-ok'); if (c.content) card.dataset.writer = '1'; }
       };
       cards.forEach((c) => {
         const cOnly = c.content && CT.contentOnly(c.name) && !c.all.length;
@@ -2474,13 +2618,16 @@
         if (stats.childNodes.length) card.append(stats);
         // tasks still with the content team join the day they are due (overdue, today) or wait in their own list
         const awLater = c.await.filter((r) => !r.eta || r.eta > t);
-        [section('Overdue', c.overdue), section('Due today', c.today), section('WIP', c.wip), section('Changes requested', c.changes), section('Up next', c.next), section('Waiting on content', awLater)].forEach((s) => { if (s) card.append(s); });
+        { const q = queueBlock(c); if (q) card.append(q); }
+        { const w = section('Waiting on content · can\'t start yet', c.await); if (w) { w.classList.add('su-wait'); card.append(w); } }
         const onlyContent = c.content && CT.contentOnly(c.name) && !c.all.length && !c.review.length && !c.done.length;
         if (!c.all.length && !onlyContent) { const f = document.createElement('p'); f.className = 'su-free'; const adm0 = A.mode !== 'auth' || isAdmin(); f.textContent = (c.review.length ? 'No open design work, ' + c.review.length + ' with reviewers.' : 'No open design work.') + (adm0 ? ' Free to take new tasks.' : ''); card.append(f); }
         if (c.done.length) { const d = document.createElement('p'); d.className = 'su-done'; const nd = CO.sumQty(c.done); d.textContent = CO.num(nd) + (nd === 1 ? ' creative' : ' creatives') + ' delivered in the last 7 days (by ETA)'; card.append(d); }
         if (c.content) card.append(contentBlock(c.content, c.name));
         el.append(card); suFade(card); suDnD(card, c);
       });
+      suPointer(el, reassign);
+      if (SU.focus) { const f = el.querySelector('.su-item[data-uid="' + CSS.escape(SU.focus) + '"]'); SU.focus = null; if (f) f.focus({ preventScroll: true }); }
     });
   })();
 
