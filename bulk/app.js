@@ -239,7 +239,7 @@
       <aside class="rail" aria-label="Projects">
         <div class="rail-top"><a class="brandline" href="${BK.GAS ? (window.CO_GAS_URL || '#') : '../'}" target="_top" data-tip="Tracker|Open the main Tracker dashboard.">${LOGO('side')}<span><b>Bulk deliveries</b><small>Creative Ops</small></span></a><button class="ib" id="railBtn" data-tip="rail" aria-label="Collapse sidebar">${ICON.left}</button></div>
         <label class="search"><span>${ICON.search}</span><input id="pq" placeholder="Find a project" aria-label="Find a project"></label>
-        <div class="rail-h"><span>${client() ? 'Your brand' : 'Bulk projects'}</span><span class="num">${S.projects.length}</span></div>
+        <div class="rail-h"><span>${client() ? 'Your brand' : 'Bulk projects'}</span><span class="num" id="pcount">${S.projects.length}</span></div>
         <nav class="plist" id="plist" data-tip="projects"></nav>
         ${lead() ? `<div class="rail-act"><button class="btn sm" id="newP" data-tip="newp">${ICON.plus}<span>New project</span></button><button class="btn sm ghost" id="findB" data-tip="find">${ICON.radar}<span>Find bulk brands</span></button></div>` : ''}
         <div class="me">
@@ -275,11 +275,12 @@
 
   function renderRail() {
     const q = ($('#pq') && $('#pq').value || '').toLowerCase(), t = today();
+    if ($('#pcount')) $('#pcount').textContent = S.projects.length;
     $('#plist').innerHTML = S.projects.filter(p => (p.brand + ' ' + p.pid).toLowerCase().includes(q)).map((p, i) => {
       const L = S.tasks.filter(x => BK.inProject(x, p) && BK.counts(x)), pl = BK.planTotals(p, p.from, p.to).total, done = L.filter(BK.isDone).length, v = pct(done, Math.max(pl, L.length));
       const active = t >= p.from && t <= p.to;
       return `<button class="proj ${p.pid === S.pid ? 'on' : ''}" data-p="${esc(p.pid)}" title="${esc(p.brand)}"><span class="ring" style="--v:${v};--c:var(${TCOL[i % 8]})"><span>${esc(p.brand.slice(0, 2).toUpperCase())}</span></span><span class="pt"><b>${esc(p.brand)}</b><small class="num">${esc(p.pid)}</small><small>${dl(p.from)} – ${dl(p.to)}${active ? '' : ' · ' + (t < p.from ? 'upcoming' : 'ended')}</small></span><span class="pv num">${v}%</span></button>`;
-    }).join('') || `<p class="empty-s">${lead() ? 'No bulk projects yet. Use Find bulk brands or New project.' : 'You are not on a bulk project yet.'}</p>`;
+    }).join('') || `<p class="empty-s rail-empty">${lead() ? 'No projects yet.' : 'You are not on a bulk project yet.'}</p>`;
     $('#plist').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; S.pid = b.dataset.p; LS.set('pid', S.pid); S.sel.clear(); D.close(); const p = P(); if (S.month < p.from.slice(0, 7) || S.month > p.to.slice(0, 7)) S.month = today() >= p.from && today() <= p.to ? today().slice(0, 7) : p.from.slice(0, 7); render(); loadEvents(); };
   }
 
@@ -341,7 +342,18 @@
   /* ---------- body ---------- */
   function renderBody() {
     const b = $('#body'), p = P(); if (!b) return;
-    if (!p) { b.innerHTML = `<div class="empty big">${LOGO('e')}<h3>${lead() ? 'Start your first bulk project' : 'No bulk project yet'}</h3><p class="muted">${lead() ? 'Find brands with bulk orders in Tracker, or set one up yourself.' : 'You will see it here once you are added to one.'}</p>${lead() ? '<div class="row c"><button class="btn pri" data-go="find">Find bulk brands</button><button class="btn" data-go="new">New project</button></div>' : ''}</div>`; b.onclick = e => { const g = e.target.closest('[data-go]'); if (g) g.dataset.go === 'find' ? finder() : setup(null); }; return; }
+    if (!p) {
+      if (!lead()) { b.innerHTML = `<div class="onb"><div class="onb-hero">${LOGO('e')}<h2>No bulk project yet</h2><p>You will see your brand’s plan, deliveries and approvals here once a lead adds you to a project.</p></div></div>`; b.onclick = null; return; }
+      const t = today(), c = BK.bulkCandidates(S.tasks, BK.addDays(t, -30), t, 1).sort((a, z) => z.n - a.n).slice(0, 6), max = Math.max(1, ...c.map(x => x.n));
+      b.innerHTML = `<div class="onb fade">
+        <div class="onb-hero">${LOGO('e')}<h2>Plan and track bulk orders, day by day</h2><p>A bulk project groups one brand’s requests for a period, sets a daily plan per creative type and tracks scripts, creatives and client approvals against it. Requests stay in Tracker.</p>
+          <div class="row c"><button class="btn pri lg" data-go="find">${ICON.radar}<span>Find bulk brands</span></button><button class="btn lg" data-go="new">${ICON.plus}<span>New project</span></button></div></div>
+        <div class="onb-steps">${[['1', 'Pick a brand and period', 'Monthly, quarterly or yearly. Gets its own ID like SRAID-Brand01.'], ['2', 'Set the weekly plan', 'Requests per creative type for each weekday, or learnt from past requests.'], ['3', 'Create and track', 'Missing requests are added to Tracker. Watch progress, approvals and revisions here.']].map(([n, h, d]) => `<div class="ostep"><span class="sn">${n}</span><b>${h}</b><p>${d}</p></div>`).join('')}</div>
+        ${c.length ? `<div class="onb-list"><div class="row"><h3>Busiest brands, last 30 days</h3><span class="grow"></span><button class="btn sm ghost" data-go="find">See all</button></div>${c.map(x => `<div class="orow"><b>${esc(x.brand)}</b><div class="vbar"><i style="width:${x.n / max * 100}%"></i></div><span class="num muted cap">${N(x.n)} requests · ${x.perDay.toFixed(1)}/day</span><button class="btn sm" data-mk="${esc(x.brand)}">Set up</button></div>`).join('')}</div>` : ''}
+      </div>`;
+      b.onclick = e => { const g = e.target.closest('[data-go]'); if (g) return g.dataset.go === 'find' ? finder() : setup(null); const m = e.target.closest('[data-mk]'); if (m) { const brand = m.dataset.mk, pat = BK.learnPattern(S.tasks, brand, BK.addDays(today(), -30), today()), tys = [...new Set(pat.flatMap(r => Object.keys(r).filter(k => k !== '_f')))]; setup(null, { brand, cfg: { types: (tys.length ? tys : ['Static']).map(n => ({ name: n, script: false, owner: '' })), pattern: pat, langs: [], team: [], notes: '' } }); } };
+      return;
+    }
     const top = b.scrollTop;
     b.innerHTML = kpis() + `<section class="view fade">${S.view === 'cal' ? calendar() : S.view === 'board' ? board() : table()}</section>` + bulkBar([...S.sel]);
     b.scrollTop = top; b.onclick = onBody; b.onchange = onBodyChange;
@@ -505,7 +517,7 @@
       const types = [...new Set(Object.keys(plan).concat(Object.keys(byT)))], done = L.filter(BK.isDone).length;
       const focus = ((p.cfg.pattern || [])[BK.dow(d)] || {})._f;
       this.el().innerHTML = `<div class="dh"><div class="row"><span class="crumb">${esc(p.brand)} · ${esc(p.pid)}</span><span class="grow"></span>${!client() ? '<button class="btn sm ghost" data-wa>Copy WhatsApp update</button>' : ''}<button class="ib" data-x aria-label="Close">${ICON.x}</button></div>
-        <div class="row"><h2 class="title sm">${WD[BK.dow(d)]}, ${dl(d)}</h2><span class="grow"></span><span class="big num">${done}<small class="muted">/${Math.max(slots.length, L.length)} approved</small></span></div>
+        <div class="row"><h2 class="title sm">${WD[BK.dow(d)]}, ${dl(d)}</h2><span class="grow"></span><span class="bigv num">${done}<small class="muted">/${Math.max(slots.length, L.length)} approved</small></span></div>
         ${focus ? `<p class="muted">Focus: ${esc(focus)}</p>` : ''}
         <div class="chips">${BK.LANES.map(l => { const n = L.filter(t => BK.laneOf(t) === l.k).length; return n ? `<span class="pill st" style="--c:var(${l.c})"><i></i>${l.label} ${n}</span>` : ''; }).join('')}</div></div>
         <div class="db">${types.map(ty => { const l = byT[ty] || [], miss = Math.max(0, (plan[ty] || 0) - l.length); return `<section><div class="row sh"><i class="d" style="background:var(${typeColor(ty)})"></i><b>${esc(ty)}</b><span class="muted num">${l.filter(BK.isDone).length}/${Math.max(plan[ty] || 0, l.length)}</span><span class="grow"></span>${l.length && !client() ? `<label class="cap muted ck"><input type="checkbox" data-dall="${esc(ty)}"> Select all</label>` : ''}</div>
@@ -602,77 +614,117 @@
     return L.length ? `<div class="ilist">${L.slice(0, 60).map(x => `<button class="qrow" data-it="${esc(x.uid)}" style="--c:var(${typeColor(x.type)})"><span><b>${esc(x.type)}</b><small>${esc(x.id)} · ${esc(x.topic || '')}</small></span><span class="cap num ${BK.isLate(x, t) ? 'late' : 'muted'}">${x.eta < t ? 'late' : x.eta === t ? 'today' : 'tomorrow'}</span></button>`).join('')}</div>` : '<p class="empty-s">Nothing due today or tomorrow. Nice.</p>';
   }
 
+  /* ---------- dialogs: one helper, explicit buttons (no logic in close events, which fire late) ---------- */
+  function modal(html, o = {}) {
+    const dlg = $('#dlg'); dlg.className = 'dlg ' + (o.cls || ''); dlg.innerHTML = html;
+    dlg.onclick = e => { if (e.target === dlg || e.target.closest('[data-close]')) { if (o.onCancel) o.onCancel(); return dlg.close(); } if (o.onClick) o.onClick(e); };
+    dlg.oninput = o.onInput || null; dlg.onchange = o.onChange || null; dlg.onclose = null;
+    dlg.oncancel = () => { if (o.onCancel) o.onCancel(); };
+    dlg.onsubmit = e => { e.preventDefault(); const b = $('[data-ok]', dlg); if (b && !b.disabled) b.click(); };
+    if (!dlg.open) dlg.showModal(); return dlg;
+  }
+  const dhead = (crumb, title, sub) => `<div class="dh"><div class="row nowrap"><div class="grow"><span class="crumb">${crumb}</span><h3>${title}</h3>${sub ? `<p class="muted cap">${sub}</p>` : ''}</div><button type="button" class="ib" data-close aria-label="Close">${ICON.x}</button></div></div>`;
+  function busy(btn, on, label) { if (!btn) return; if (on) { btn.dataset.l = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${esc(label || 'Saving…')}`; } else { btn.disabled = false; if (btn.dataset.l) btn.innerHTML = btn.dataset.l; } }
+
   /* ---------- project setup ---------- */
   function setup(p0, prefill) {
-    const isNew = !p0, t = today(), brands = [...new Set(S.tasks.map(x => x.brand).filter(b => b && b !== 'No brand'))].sort(), types = [...new Set(S.tasks.map(x => x.type).filter(Boolean))].sort();
-    const p = JSON.parse(JSON.stringify(p0 || Object.assign({ pid: '', brand: '', from: t.slice(0, 7) + '-01', to: lastDay(t.slice(0, 7)), cfg: { types: [{ name: 'Static', script: false, owner: '' }], pattern: Array.from({ length: 7 }, () => ({})), langs: [], team: [], notes: '' } }, prefill || {})));
-    const dlg = $('#dlg');
+    const isNew = !p0, t = today();
+    const brands = [...new Set(S.tasks.map(x => x.brand).filter(b => b && b !== 'No brand'))].sort(), types = [...new Set(S.tasks.map(x => x.type).filter(Boolean))].sort();
+    const base = { pid: '', brand: '', from: t.slice(0, 7) + '-01', to: lastDay(t.slice(0, 7)), cfg: { types: [{ name: 'Static', script: false, owner: '' }], pattern: Array.from({ length: 7 }, () => ({})), langs: [], team: [], notes: '' } };
+    const p = JSON.parse(JSON.stringify(p0 || Object.assign(base, prefill || {})));
+    p.cfg = Object.assign({ types: [], pattern: [], langs: [], team: [], notes: '' }, p.cfg); while (p.cfg.pattern.length < 7) p.cfg.pattern.push({});
+    if (!p.cfg.types.length) p.cfg.types.push({ name: '', script: false, owner: '' });
+    let dlg, saving = false;
+    const col = i => `var(${TCOL[i % 8]})`;
+    const presets = [['m', 'This month'], ['q', 'This quarter'], ['n3', 'Next 3 months'], ['y', 'This year']];
+    const sumHtml = () => {
+      const tot = BK.planTotals(p, p.from, p.to), inP = p.brand ? S.tasks.filter(x => BK.inProject(x, p)) : [], have = inP.filter(BK.counts).length, miss = p.brand ? BK.missing(p, inP, t).length : 0;
+      return `<span class="eyebrow">Project totals</span><div class="bignum num">${N(tot.total)}</div><p class="sub">creatives planned · ${dl(p.from)} – ${dl(p.to)}</p>
+        <div class="sstats"><div><span>Working days</span><b class="num">${N(tot.days)}</b></div><div><span>Per day</span><b class="num">${tot.avg.toFixed(1)}</b></div><div><span>In Tracker</span><b class="num">${N(have)}</b></div><div><span>To create</span><b class="num">${N(miss)}</b></div></div>
+        <span class="eyebrow">By type</span>${Object.entries(tot.per).map(([k, v]) => { const i = Math.max(0, p.cfg.types.findIndex(x => x.name === k)); return `<div class="tb"><span><i class="d" style="background:${col(i)}"></i>${esc(k)}</span><b class="num">${N(v)}</b><div class="bar"><i style="width:${pct(v, tot.total)}%;background:${col(i)}"></i></div></div>`; }).join('') || '<p class="sub">Add numbers to the weekly plan to see totals.</p>'}
+        ${p.brand && !p.pid ? '' : ''}`;
+    };
+    const L = () => p.cfg.langs.length || 1;
     const draw = () => {
-      const tot = BK.planTotals(p, p.from, p.to), have = S.tasks.filter(x => BK.inProject(x, p) && BK.counts(x)).length, miss = p.brand ? BK.missing(p, S.tasks.filter(x => BK.inProject(x, p)), t).length : 0, L = p.cfg.langs.length || 1;
-      dlg.innerHTML = `<form method="dialog" id="sf" autocomplete="off"><div class="dh"><div class="row"><div><span class="crumb mono">${p.pid ? esc(p.pid) : 'Project ID is created when you save'}</span><h3>${isNew ? 'New bulk project' : 'Project setup'}</h3></div><span class="grow"></span><button class="ib" value="x" formnovalidate aria-label="Close">${ICON.x}</button></div></div>
-      <div class="db setup">
-        <div class="sgrid">
-          <div class="smain">
-            <section class="step"><h4><span>1</span>Brand and period</h4>
-              <div class="grid2"><label class="fld">Brand (as written in Tracker)<input class="inp" name="brand" list="brandList" value="${esc(p.brand)}" required ${isNew ? '' : 'readonly'}><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
-              <label class="fld">Languages <span class="opt">each planned item is made in every language</span><input class="inp" name="langs" value="${esc(p.cfg.langs.join(', '))}" placeholder="Hindi, Tamil, Telugu"></label>
-              <label class="fld">From<input class="inp" type="date" name="from" value="${p.from}" required></label><label class="fld">To<input class="inp" type="date" name="to" value="${p.to}" required></label></div>
-              <div class="chips presets">${[['m', 'This month'], ['q', 'This quarter'], ['n3', 'Next 3 months'], ['y', 'This year']].map(([k, l]) => `<button type="button" class="chip" data-pre="${k}">${l}</button>`).join('')}</div></section>
-            <section class="step"><h4><span>2</span>Creative types</h4><p class="muted cap">Use the type names from Tracker so requests match. Turn on Script for types that need a script or brief approved first.</p>
-              <datalist id="typeList">${types.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-              ${p.cfg.types.map((ty, i) => `<div class="trow"><i class="sw" style="background:var(${TCOL[i % 8]})"></i><input class="inp" data-tn="${i}" list="typeList" value="${esc(ty.name)}" placeholder="Creative type" aria-label="Creative type"><label class="switch sm"><input type="checkbox" data-ts="${i}" ${ty.script ? 'checked' : ''}><i></i>Script</label><select class="sel" data-to="${i}" aria-label="Default owner"><option value="">Default owner</option>${S.team.map(n => `<option ${n === ty.owner ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="ib" data-tdel="${i}" aria-label="Remove type">${ICON.x}</button></div>`).join('')}
-              <button type="button" class="btn sm ghost" data-tadd>${ICON.plus}<span>Add type</span></button></section>
-            <section class="step"><h4><span>3</span>Weekly plan</h4><p class="muted cap">Requests per type for each weekday${L > 1 ? `, before × ${L} languages` : ''}.</p>
-              <div class="patw"><table class="pat"><thead><tr><th></th><th>Focus / product</th>${p.cfg.types.map((ty, i) => `<th><i class="d" style="background:var(${TCOL[i % 8]})"></i>${esc(ty.name || '—')}</th>`).join('')}<th>Day total</th></tr></thead><tbody>
-              ${WD.map((w, di) => { const r = p.cfg.pattern[di] || {}; const n = p.cfg.types.reduce((a, ty) => a + (+(r[ty.name] || {}).q || 0), 0) * L; return `<tr><th>${w}</th><td><input class="inp xs" data-pf="${di}" value="${esc(r._f || '')}" aria-label="${w} focus"></td>${p.cfg.types.map(ty => `<td><input class="inp xs q num" type="number" min="0" max="500" data-pq="${di}|${esc(ty.name)}" value="${(r[ty.name] || {}).q || ''}" placeholder="0" aria-label="${w} ${esc(ty.name)}"></td>`).join('')}<td class="num tot">${n || '—'}</td></tr>`; }).join('')}</tbody></table></div>
-              <div class="row"><details class="paste"><summary>Paste from Google Sheets</summary><p class="muted cap">Copy your weekly table (Day, focus and one column per creative type) and paste it. Cells like “1 (City 300)” become a quantity and product.</p><textarea class="inp" id="paste" rows="3"></textarea><button type="button" class="btn sm" data-paste>Fill plan</button></details>${p.brand ? '<button type="button" class="btn sm ghost" data-learn>Learn from past requests</button>' : ''}</div></section>
-            <section class="step"><h4><span>4</span>Team and notes</h4><div class="chips wrap">${S.team.map(n => `<label class="chip ck"><input type="checkbox" data-tm="${esc(n)}" ${p.cfg.team.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('') || '<span class="muted cap">Team names come from Tracker’s team list.</span>'}</div><label class="fld">Notes<textarea class="inp" name="notes" rows="2">${esc(p.cfg.notes || '')}</textarea></label></section>
-          </div>
-          <aside class="ssum"><h5>Project totals</h5><div class="bignum num">${N(tot.total)}</div><p class="muted cap">creatives planned, ${dl(p.from)} – ${dl(p.to)}</p>
-            <dl><div><dt>Working days</dt><dd class="num">${N(tot.days)}</dd></div><div><dt>Per working day</dt><dd class="num">${tot.avg.toFixed(1)}</dd></div><div><dt>Already in Tracker</dt><dd class="num">${N(have)}</dd></div><div><dt>Still to create</dt><dd class="num">${N(miss)}</dd></div></dl>
-            <h5>By type</h5>${Object.entries(tot.per).map(([k, v], i) => `<div class="tb"><span><i class="d" style="background:var(${TCOL[p.cfg.types.findIndex(x => x.name === k) % 8]})"></i>${esc(k)}</span><b class="num">${N(v)}</b><div class="bar"><i style="width:${pct(v, tot.total)}%;background:var(${TCOL[p.cfg.types.findIndex(x => x.name === k) % 8]})"></i></div></div>`).join('') || '<p class="muted cap">Fill the weekly plan to see totals.</p>'}</aside>
-        </div>
-      </div>
-      <div class="df">${!isNew ? '<button type="button" class="btn ghost warn" data-del>Delete project</button>' : ''}<span class="grow"></span><button class="btn" value="x" formnovalidate>Cancel</button><button class="btn pri" value="save">${isNew ? 'Create project' : 'Save'}</button></div></form>`;
+      const sc = dlg ? ($('.smain', dlg) || {}).scrollTop : 0;
+      const html = `<div class="dwrap">${dhead(p.pid ? `<span class="pid mono">${esc(p.pid)}</span>` : 'New bulk project', isNew ? (p.brand ? `Set up ${esc(p.brand)}` : 'New bulk project') : 'Project setup', isNew ? 'A project ID like SRAID-Brand01 is created when you save. Requests stay in Tracker.' : '')}
+      <div class="sbody"><div class="smain">
+        <section class="step"><header><span class="sn">1</span><div><h4>Brand and period</h4><p>Requests for this brand with a Design ETA in the period count towards the project.</p></div></header>
+          <div class="g2"><label class="fld">Brand<input class="inp" name="brand" list="brandList" value="${esc(p.brand)}" placeholder="Type to search Tracker brands" ${isNew ? '' : 'readonly'}><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
+          <label class="fld"><span>Languages <em>· optional, each plan item is made in every language</em></span><input class="inp" name="langs" value="${esc(p.cfg.langs.join(', '))}" placeholder="e.g. Hindi, Tamil"></label></div>
+          <div class="g2 period"><label class="fld">From<input class="inp" type="date" name="from" value="${p.from}"></label><label class="fld">To<input class="inp" type="date" name="to" value="${p.to}"></label></div>
+          <div class="chips">${presets.map(([k, l]) => `<button type="button" class="chip" data-pre="${k}">${l}</button>`).join('')}</div></section>
+        <section class="step"><header><span class="sn">2</span><div><h4>Creative types</h4><p>Use Tracker’s type names so requests match. Script means a script or brief is approved first.</p></div></header>
+          <datalist id="typeList">${types.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+          <div class="trows">${p.cfg.types.map((ty, i) => `<div class="trow"><i class="sw" style="background:${col(i)}"></i><input class="inp" data-tn="${i}" list="typeList" value="${esc(ty.name)}" placeholder="Creative type" aria-label="Creative type"><label class="switch sm" data-tip="Needs a script|Turn on if the client approves a script or brief before design starts."><input type="checkbox" data-ts="${i}" ${ty.script ? 'checked' : ''}><i></i>Script</label><select class="sel" data-to="${i}" aria-label="Default owner"><option value="">No default owner</option>${S.team.map(n => `<option ${n === ty.owner ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="ib" data-tdel="${i}" aria-label="Remove type" ${p.cfg.types.length < 2 ? 'disabled' : ''}>${ICON.x}</button></div>`).join('')}</div>
+          <button type="button" class="btn sm ghost add" data-tadd>${ICON.plus}<span>Add creative type</span></button></section>
+        <section class="step"><header><span class="sn">3</span><div><h4>Weekly plan</h4><p>Requests per type on each weekday${L() > 1 ? `, before × ${L()} languages` : ''}. Leave a day empty for no deliveries.</p></div>
+          <div class="hact">${p.brand ? '<button type="button" class="btn sm" data-learn data-tip="Learn from past requests|Fills the plan from this brand’s last 8 weeks in Tracker.">Learn from Tracker</button>' : ''}<button type="button" class="btn sm" data-pastebtn>Paste from Sheets</button></div></header>
+          <div class="paste" hidden><textarea class="inp" id="paste" rows="3" placeholder="Paste a table: Day, Focus, then one column per creative type. Cells like “2 (City 300)” become quantity and product."></textarea><div class="row"><span class="grow"></span><button type="button" class="btn sm pri" data-paste>Fill plan</button></div></div>
+          <div class="patw"><table class="pat"><thead><tr><th></th>${WD.map(w => `<th>${w}</th>`).join('')}<th class="r">Week</th></tr></thead><tbody>
+            ${p.cfg.types.map((ty, i) => `<tr><th><i class="d" style="background:${col(i)}"></i>${esc(ty.name || 'Untitled')}</th>${WD.map((w, di) => `<td><input class="cell num" type="number" min="0" max="500" inputmode="numeric" data-pq="${di}|${esc(ty.name)}" value="${(p.cfg.pattern[di][ty.name] || {}).q || ''}" placeholder="–" aria-label="${w} ${esc(ty.name)}"></td>`).join('')}<td class="r num" data-tt="${i}"></td></tr>`).join('')}
+            <tr class="foc"><th>Focus</th>${WD.map((w, di) => `<td><input class="cell txt" data-pf="${di}" value="${esc(p.cfg.pattern[di]._f || '')}" placeholder="—" title="${w} focus or product" aria-label="${w} focus"></td>`).join('')}<td></td></tr>
+            <tr class="tot"><th>Per day</th>${WD.map((w, di) => `<td class="num" data-dt="${di}"></td>`).join('')}<td class="r num" data-wt></td></tr></tbody></table></div></section>
+        <section class="step"><header><span class="sn">4</span><div><h4>Team and notes</h4><p>People working on this brand. They see it first in their list.</p></div><div class="hact"><span class="cap muted num" id="tmc"></span></div></header>
+          <div class="people">${S.team.map(n => `<label class="person"><input type="checkbox" data-tm="${esc(n)}" ${p.cfg.team.includes(n) ? 'checked' : ''}><span class="av xs">${esc(n[0] || '?')}</span>${esc(n)}</label>`).join('') || '<span class="muted cap">Team names come from Tracker’s team list.</span>'}</div>
+          <label class="fld"><span>Notes <em>· optional</em></span><textarea class="inp" name="notes" rows="2" placeholder="Brand guidelines, approvers, anything the team should know">${esc(p.cfg.notes || '')}</textarea></label></section>
+      </div><aside class="ssum" id="ssum">${sumHtml()}</aside></div>
+      <div class="df">${!isNew ? '<button type="button" class="btn ghost warn" data-del>Delete project</button>' : ''}<span class="ferr" id="ferr" role="alert"></span><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn pri" data-ok>${isNew ? 'Create project' : 'Save changes'}</button></div></div>`;
+      dlg = modal(html, { cls: 'wide', onClick: click, onInput: input, onChange: change });
+      const m = $('.smain', dlg); if (m) m.scrollTop = sc || 0; totals();
     };
     const read = () => {
-      const f = $('#sf'); if (!f) return;
-      p.brand = f.brand.value.trim(); p.from = f.from.value; p.to = f.to.value; p.cfg.notes = f.notes.value.trim();
-      p.cfg.langs = f.langs.value.split(',').map(s => s.trim()).filter(Boolean);
+      const v = n => (($(`[name="${n}"]`, dlg) || {}).value || '').trim();
+      p.brand = v('brand'); p.from = v('from'); p.to = v('to'); p.cfg.notes = v('notes');
+      p.cfg.langs = v('langs').split(',').map(s => s.trim()).filter(Boolean);
       const renames = {};
-      $$('[data-tn]', dlg).forEach(x => { const ty = p.cfg.types[x.dataset.tn], nv = x.value.trim(); if (ty.name !== nv) renames[ty.name] = nv; ty.name = nv; });
-      if (Object.keys(renames).length) p.cfg.pattern.forEach(r => Object.keys(renames).forEach(o => { if (r[o]) { r[renames[o]] = r[o]; delete r[o]; } }));
+      $$('[data-tn]', dlg).forEach(x => { const ty = p.cfg.types[x.dataset.tn], nv = x.value.trim(); if (ty.name !== nv && ty.name) renames[ty.name] = nv; ty.name = nv; });
+      $$('[data-pq]', dlg).forEach(x => { const [di, ty] = x.dataset.pq.split('|'); const r = p.cfg.pattern[di]; const q = Math.max(0, Math.round(+x.value || 0)); if (q) r[ty] = Object.assign(r[ty] || {}, { q }); else delete r[ty]; });
+      if (Object.keys(renames).length) p.cfg.pattern.forEach(r => Object.keys(renames).forEach(o => { if (r[o]) { if (renames[o]) r[renames[o]] = r[o]; delete r[o]; } }));
       $$('[data-ts]', dlg).forEach(x => p.cfg.types[x.dataset.ts].script = x.checked);
       $$('[data-to]', dlg).forEach(x => p.cfg.types[x.dataset.to].owner = x.value);
-      $$('[data-pf]', dlg).forEach(x => { (p.cfg.pattern[x.dataset.pf] = p.cfg.pattern[x.dataset.pf] || {})._f = x.value; });
-      $$('[data-pq]', dlg).forEach(x => { const [di, ty] = x.dataset.pq.split('|'); const r = p.cfg.pattern[di] = p.cfg.pattern[di] || {}; const q = +x.value || 0; if (q) r[ty] = Object.assign(r[ty] || {}, { q }); else delete r[ty]; });
+      $$('[data-pf]', dlg).forEach(x => { const s = x.value.trim(); if (s) p.cfg.pattern[x.dataset.pf]._f = s; else delete p.cfg.pattern[x.dataset.pf]._f; });
       p.cfg.team = $$('[data-tm]:checked', dlg).map(x => x.dataset.tm);
     };
-    const redraw = keepSel => { const a = document.activeElement, sel = a && (a.dataset.pq || a.name || a.dataset.tn) ? (a.dataset.pq ? `[data-pq="${a.dataset.pq}"]` : a.name ? `[name="${a.name}"]` : `[data-tn="${a.dataset.tn}"]`) : null, pos = a && a.selectionStart; draw(); if (keepSel && sel) { const el = $(sel, dlg); if (el) { el.focus(); try { if (pos != null) el.setSelectionRange(pos, pos); } catch (e) { /* number inputs */ } } } };
-    draw();
-    let tm; dlg.oninput = e => { if (e.target.dataset.pq || ['langs', 'from', 'to'].includes(e.target.name) || e.target.dataset.tn) { clearTimeout(tm); tm = setTimeout(() => { read(); redraw(true); }, e.target.dataset.tn ? 500 : 120); } };
-    dlg.onclick = e => {
+    const totals = () => {
+      const q = (di, n) => +(p.cfg.pattern[di][n] || {}).q || 0; let wk = 0;
+      p.cfg.types.forEach((ty, i) => { const s = WD.reduce((a, w, di) => a + q(di, ty.name), 0) * L(); const c = $(`[data-tt="${i}"]`, dlg); if (c) c.textContent = s || '–'; });
+      WD.forEach((w, di) => { const s = p.cfg.types.reduce((a, ty) => a + q(di, ty.name), 0) * L(); wk += s; const c = $(`[data-dt="${di}"]`, dlg); if (c) c.textContent = s || '–'; });
+      const w = $('[data-wt]', dlg); if (w) w.textContent = wk || '–';
+      const s = $('#ssum', dlg); if (s) s.innerHTML = sumHtml();
+      const tc = $('#tmc', dlg); if (tc) tc.textContent = p.cfg.team.length ? `${p.cfg.team.length} selected` : '';
+      err('');
+    };
+    const err = m => { const e = $('#ferr', dlg); if (e) e.textContent = m; };
+    function input(e) { const d = e.target.dataset; if (d.tn) return; read(); totals(); }
+    function change(e) { if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
+    async function click(e) {
       const t2 = e.target;
-      if (t2.closest('[data-tadd]')) { read(); p.cfg.types.push({ name: '', script: false, owner: '' }); draw(); const ins = $$('[data-tn]', dlg); ins[ins.length - 1].focus(); }
-      const del = t2.closest('[data-tdel]'); if (del) { read(); if (p.cfg.types.length > 1) { const [x] = p.cfg.types.splice(+del.dataset.tdel, 1); p.cfg.pattern.forEach(r => delete r[x.name]); } draw(); }
-      const pre = t2.closest('[data-pre]'); if (pre) { read(); const [y, m] = t.split('-').map(Number), k = pre.dataset.pre; const ms = k === 'q' ? Math.floor((m - 1) / 3) * 3 + 1 : k === 'y' ? 1 : m; const len = k === 'm' ? 1 : k === 'y' ? 12 : 3; p.from = `${y}-${String(ms).padStart(2, '0')}-01`; p.to = new Date(Date.UTC(y, ms - 1 + len, 0)).toISOString().slice(0, 10); draw(); }
-      if (t2.closest('[data-paste]')) { read(); const pat = parsePaste($('#paste').value, p.cfg.types); if (pat) { p.cfg.pattern = pat; draw(); toast('Weekly plan filled from the sheet'); } else toast('No column matched a creative type. Check the type names match the sheet headers.', true); }
-      if (t2.closest('[data-learn]')) { read(); const a = BK.addDays(t, -56); p.cfg.pattern = BK.learnPattern(S.tasks, p.brand, a, t); const seen = new Set(p.cfg.types.map(x => x.name)); p.cfg.pattern.forEach(r => Object.keys(r).forEach(k => { if (k !== '_f' && !seen.has(k)) { seen.add(k); p.cfg.types.push({ name: k, script: false, owner: '' }); } })); draw(); toast('Plan learnt from the last 8 weeks of requests'); }
-      if (t2.closest('[data-del]')) { if (confirm(`Delete ${p.pid}? Its requests stay in Tracker; only the project and plan are removed.`)) { dlg.close('x'); api.deleteProject(p.pid).then(r => { S.projects = r.projects; S.pid = (S.projects[0] || {}).pid || ''; render(); toast('Project deleted'); }).catch(er => toast(er.message, true)); } }
-    };
-    dlg.onclose = async () => {
-      const v = dlg.returnValue; dlg.oninput = dlg.onclick = dlg.onclose = null;
-      if (v !== 'save') return;
-      if (!p.brand || p.cfg.types.some(x => !x.name) || p.to < p.from) return toast('Brand, a valid period and every type name are needed', true);
+      if (t2.closest('[data-tadd]')) { read(); p.cfg.types.push({ name: '', script: false, owner: '' }); draw(); const ins = $$('[data-tn]', dlg); ins[ins.length - 1].focus(); return; }
+      const del = t2.closest('[data-tdel]'); if (del) { read(); if (p.cfg.types.length > 1) { const [x] = p.cfg.types.splice(+del.dataset.tdel, 1); p.cfg.pattern.forEach(r => delete r[x.name]); } draw(); return; }
+      const pre = t2.closest('[data-pre]'); if (pre) { read(); const [y, m] = t.split('-').map(Number), k = pre.dataset.pre; const ms = k === 'q' ? Math.floor((m - 1) / 3) * 3 + 1 : k === 'y' ? 1 : m; const len = k === 'm' ? 1 : k === 'y' ? 12 : 3; p.from = `${y}-${String(ms).padStart(2, '0')}-01`; p.to = new Date(Date.UTC(y, ms - 1 + len, 0)).toISOString().slice(0, 10); $('[name="from"]', dlg).value = p.from; $('[name="to"]', dlg).value = p.to; $$('[data-pre]', dlg).forEach(b => b.classList.toggle('on', b === pre)); totals(); return; }
+      if (t2.closest('[data-pastebtn]')) { const b = $('.paste', dlg); b.hidden = !b.hidden; if (!b.hidden) $('#paste', dlg).focus(); return; }
+      if (t2.closest('[data-paste]')) { read(); const pat = parsePaste($('#paste', dlg).value, p.cfg.types); if (pat) { p.cfg.pattern = pat; draw(); toast('Weekly plan filled from the sheet'); } else err('No column matched a creative type. Check the type names match the sheet headers.'); return; }
+      if (t2.closest('[data-learn]')) { read(); const a = BK.addDays(t, -56); const pat = BK.learnPattern(S.tasks, p.brand, a, t); if (!pat.some(r => Object.keys(r).some(k => k !== '_f'))) return err(`No requests for ${p.brand} in the last 8 weeks.`); p.cfg.pattern = pat; const seen = new Set(p.cfg.types.map(x => x.name).filter(Boolean)); p.cfg.types = p.cfg.types.filter(x => x.name); pat.forEach(r => Object.keys(r).forEach(k => { if (k !== '_f' && !seen.has(k)) { seen.add(k); p.cfg.types.push({ name: k, script: false, owner: '' }); } })); draw(); toast('Plan learnt from the last 8 weeks of requests'); return; }
+      if (t2.closest('[data-del]')) { const ok = await confirmBox(`Delete ${p.pid}?`, '<p>Its requests stay in Tracker. Only the project and its plan are removed.</p>', 'Delete project', true); if (!ok) return draw(); try { const r = await api.deleteProject(p.pid); S.projects = r.projects || []; S.pid = (S.projects[0] || {}).pid || ''; LS.set('pid', S.pid); render(); toast('Project deleted'); } catch (er) { toast(er.message, true); } return; }
+      const ok = t2.closest('[data-ok]'); if (!ok || saving) return;
+      read();
+      if (!p.brand) return err('Pick the brand first.'), $('[name="brand"]', dlg).focus();
+      if (!p.from || !p.to || p.to < p.from) return err('Pick a valid period: the end date must be after the start.');
+      if (p.cfg.types.some(x => !x.name)) return err('Name every creative type, or remove the empty one.');
+      if (new Set(p.cfg.types.map(x => BK.norm(x.name))).size < p.cfg.types.length) return err('Each creative type can only be listed once.');
+      if (isNew && S.projects.some(x => BK.norm(x.brand) === BK.norm(p.brand) && x.from <= p.to && x.to >= p.from)) return err(`${p.brand} already has a project in this period.`);
+      saving = true; busy(ok, true, isNew ? 'Creating…' : 'Saving…');
       try {
-        const r = await api.saveProject(p); S.projects = r.projects || (await api.projects()); S.pid = r.pid || p.pid; LS.set('pid', S.pid);
+        const r = await api.saveProject(p);
+        S.projects = r.projects || (await api.projects()); S.pid = r.pid || p.pid; LS.set('pid', S.pid);
         if (S.month < p.from.slice(0, 7) || S.month > p.to.slice(0, 7)) S.month = p.from.slice(0, 7);
-        render(); loadEvents(); toast(isNew ? `Project ${S.pid} created` : 'Project saved');
-        const miss = BK.missing(P(), projTasks(), today()).length; if (miss && isNew) setTimeout(() => createMissing(), 600);
-      } catch (e) { toast(e.message, true); }
-    };
-    $('#sf', dlg).addEventListener('click', e => { if (e.target.value === 'save') read(); }, true);
-    dlg.showModal();
+        dlg.close(); render(); loadEvents(); toast(isNew ? `Project ${S.pid} created` : 'Project saved');
+        const miss = BK.missing(P(), projTasks(), today()).length; if (miss && isNew) setTimeout(() => createMissing(), 700);
+      } catch (er) { busy(ok, false); err(er.message || 'Could not save. Try again.'); }
+      finally { saving = false; }
+    }
+    draw();
   }
   function parsePaste(text, types) {
     const rows = text.trim().split(/\r?\n/).map(r => r.split('\t').map(c => c.trim())); if (rows.length < 2) return null;
@@ -685,11 +737,11 @@
 
   /* ---------- create planned requests in Tracker ---------- */
   async function createMissing(day, type) {
-    const p = P(); let list = BK.missing(p, projTasks(), today());
+    const p = P(); if (!p) return; let list = BK.missing(p, projTasks(), today());
     if (day) list = list.filter(s => s.date === day && (!type || s.type === type));
     if (!list.length) return toast('Every planned slot already has a request');
     const per = {}; list.forEach(s => (per[s.type] = (per[s.type] || 0) + 1));
-    const go = await confirmBox(`Create ${N(list.length)} request${list.length === 1 ? '' : 's'} in Tracker?`, `<p>They are added as new rows in the newest External sheet tab with new SRAP IDs, brand <b>${esc(p.brand)}</b>, the planned Design ETA, status To be picked and the type’s default owner. Your team sees them in Tracker straight away.</p><div class="chips wrap">${Object.entries(per).map(([k, v]) => `<span class="pill">${esc(k)} · ${v}</span>`).join('')}</div><p class="muted cap">${dl(list[0].date)} – ${dl(list[list.length - 1].date)}. Nothing else in the sheet changes.</p>`, 'Create requests');
+    const go = await confirmBox(`Create ${N(list.length)} request${list.length === 1 ? '' : 's'} in Tracker?`, `<p>New rows go into the newest External sheet tab with new SRAP IDs, brand <b>${esc(p.brand)}</b>, the planned Design ETA, status To be picked and each type’s default owner. Your team sees them in Tracker straight away.</p><div class="chips wrap">${Object.entries(per).map(([k, v]) => `<span class="pill">${esc(k)} · ${v}</span>`).join('')}</div><p class="muted cap">${dl(list[0].date)} – ${dl(list[list.length - 1].date)}. Nothing else in the sheet changes.</p>`, 'Create requests');
     if (!go) return;
     let made = 0; const prog = toast(`Creating 0 of ${list.length}…`, false, null, true);
     try { for (let i = 0; i < list.length; i += 300) { const r = await api.create(list.slice(i, i + 300), p.pid); made += (r.ids || []).length; prog(`Creating ${made} of ${list.length}…`); } toast(`${N(made)} requests created in Tracker`); }
@@ -699,33 +751,60 @@
 
   /* ---------- find bulk brands ---------- */
   function finder() {
-    const dlg = $('#dlg'), t = today(); let from = BK.addDays(t, -30), to = t, min = 3;
-    const draw = () => {
-      const rows = BK.bulkCandidates(S.tasks, from, to, min), known = new Set(S.projects.map(p => BK.norm(p.brand)));
-      dlg.innerHTML = `<form method="dialog"><div class="dh"><div class="row"><div><span class="crumb">From Tracker requests</span><h3>Find bulk brands</h3></div><span class="grow"></span><button class="ib" value="x" aria-label="Close">${ICON.x}</button></div>
-        <div class="row"><label class="fld">From<input class="inp" type="date" id="ff" value="${from}"></label><label class="fld">To<input class="inp" type="date" id="ft" value="${to}"></label><label class="fld">At least per active day<input class="inp num" type="number" min="1" id="fm" value="${min}" style="width:90px"></label></div></div>
-        <div class="db"><table class="tbl"><thead><tr><th>Brand</th><th>Requests</th><th>Active days</th><th>Per day</th><th>Approved</th><th>Types</th><th></th></tr></thead><tbody>
-        ${rows.map(b => `<tr><td><b>${esc(b.brand)}</b></td><td class="num">${N(b.n)}</td><td class="num">${b.activeDays}</td><td class="num">${b.perDay.toFixed(1)}</td><td class="num">${pct(b.done, b.n)}%</td><td class="clip">${Object.entries(b.types).sort((a, c) => c[1] - a[1]).slice(0, 4).map(([k, v]) => `${esc(k)} ${v}`).join(' · ')}</td><td>${known.has(BK.norm(b.brand)) ? '<span class="pill">Has a project</span>' : `<button type="button" class="btn sm vio" data-mkp="${esc(b.brand)}">Create project</button>`}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No brand reaches that volume in this period. Lower the number or widen the dates.</td></tr>'}</tbody></table></div></form>`;
+    const t = today(); let from = BK.addDays(t, -30), to = t, min = 1, q = '', sort = 'n';
+    const draw = (keep) => {
+      const known = new Map(S.projects.map(p => [BK.norm(p.brand), p]));
+      let rows = BK.bulkCandidates(S.tasks, from, to, min); if (q) rows = rows.filter(b => BK.norm(b.brand).includes(BK.norm(q)));
+      rows.sort((a, b) => sort === 'pd' ? b.perDay - a.perDay : sort === 'ap' ? pct(b.done, b.n) - pct(a.done, a.n) : b.n - a.n);
+      const max = Math.max(1, ...rows.map(b => b.n)), tot = rows.reduce((a, b) => a + b.n, 0);
+      const list = rows.slice(0, 200).map(b => { const pr = known.get(BK.norm(b.brand)), ap = pct(b.done, b.n); return `<div class="frow">
+          <div class="fb"><b>${esc(b.brand)}</b><div class="ft">${Object.entries(b.types).sort((a, c) => c[1] - a[1]).slice(0, 3).map(([k, v]) => `<span>${esc(k)} <em class="num">${v}</em></span>`).join('')}${Object.keys(b.types).length > 3 ? `<span class="muted">+${Object.keys(b.types).length - 3}</span>` : ''}</div></div>
+          <div class="fv"><div class="vbar"><i style="width:${b.n / max * 100}%"></i></div><span class="num"><b>${N(b.n)}</b> requests</span></div>
+          <div class="fs num"><b>${b.perDay.toFixed(1)}</b><span>per day · ${b.activeDays}d</span></div>
+          <div class="fs num"><b class="${ap >= 80 ? 'okc' : ap < 40 ? 'warnc' : ''}">${ap}%</b><span>approved</span></div>
+          <div class="fa">${pr ? `<button type="button" class="btn sm" data-open="${esc(pr.pid)}">Open project</button>` : `<button type="button" class="btn sm vio" data-mkp="${esc(b.brand)}">${ICON.plus}<span>Set up</span></button>`}</div></div>`; }).join('');
+      const html = `<div class="dwrap">${dhead('From Tracker requests', 'Find bulk brands', 'Brands with the most requests in a period. Set one up as a bulk project to plan and track it day by day.')}
+        <div class="fctl"><label class="search"><span>${ICON.search}</span><input id="fq" value="${esc(q)}" placeholder="Search brand" aria-label="Search brand"></label>
+          <div class="frange"><input class="inp" type="date" id="ff" value="${from}" aria-label="From"><span class="muted">→</span><input class="inp" type="date" id="ft" value="${to}" aria-label="To"></div>
+          <div class="chips">${[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([d, l]) => `<button type="button" class="chip ${BK.addDays(t, -d) === from && to === t ? 'on' : ''}" data-rng="${d}">${l}</button>`).join('')}</div>
+          <span class="grow"></span><select class="sel auto" id="fs" aria-label="Sort"><option value="n" ${sort === 'n' ? 'selected' : ''}>Most requests</option><option value="pd" ${sort === 'pd' ? 'selected' : ''}>Most per day</option><option value="ap" ${sort === 'ap' ? 'selected' : ''}>Highest approval</option></select>
+          <select class="sel auto" id="fm" aria-label="Minimum per day">${[1, 2, 3, 5, 10].map(n => `<option value="${n}" ${n === min ? 'selected' : ''}>${n}+ per active day</option>`).join('')}</select></div>
+        <div class="fhead"><span>Brand</span><span>Volume</span><span>Pace</span><span>Approval</span><span class="num">${N(rows.length)} brands · ${N(tot)} requests</span></div>
+        <div class="db flist">${list || `<div class="empty"><b>No brand matches</b><p class="muted cap">Widen the dates or lower the minimum per day.</p></div>`}</div></div>`;
+      const el = modal(html, { cls: 'wide', onClick: click, onChange: change, onInput: e => { if (e.target.id === 'fq') { clearTimeout(ft); ft = setTimeout(() => { q = e.target.value; draw(true); }, 180); } } });
+      if (keep) { const i = $('#fq', el); i.focus(); i.setSelectionRange(q.length, q.length); }
     };
+    let ft;
+    function change(e) { const id = e.target.id; if (id === 'ff') from = e.target.value; else if (id === 'ft') to = e.target.value; else if (id === 'fm') min = +e.target.value || 1; else if (id === 'fs') sort = e.target.value; else return; draw(); }
+    function click(e) {
+      const r = e.target.closest('[data-rng]'); if (r) { from = BK.addDays(t, -+r.dataset.rng); to = t; return draw(); }
+      const o = e.target.closest('[data-open]'); if (o) { S.pid = o.dataset.open; LS.set('pid', S.pid); $('#dlg').close(); render(); return; }
+      const b = e.target.closest('[data-mkp]'); if (!b) return;
+      const brand = b.dataset.mkp, pat = BK.learnPattern(S.tasks, brand, from, to), tys = [...new Set(pat.flatMap(r2 => Object.keys(r2).filter(k => k !== '_f')))];
+      setup(null, { brand, cfg: { types: (tys.length ? tys : ['Static']).map(n => ({ name: n, script: false, owner: '' })), pattern: pat, langs: [], team: [], notes: '' } });
+    }
     draw();
-    dlg.onchange = e => { if (e.target.id === 'ff') from = e.target.value; if (e.target.id === 'ft') to = e.target.value; if (e.target.id === 'fm') min = +e.target.value || 1; draw(); };
-    dlg.onclick = e => { const b = e.target.closest('[data-mkp]'); if (!b) return; const brand = b.dataset.mkp, pat = BK.learnPattern(S.tasks, brand, from, to), tys = [...new Set(pat.flatMap(r => Object.keys(r)))]; dlg.close('x'); dlg.onchange = dlg.onclick = null; setup(null, { brand, cfg: { types: tys.map(n => ({ name: n, script: false, owner: '' })), pattern: pat, langs: [], team: [], notes: '' } }); };
-    dlg.onclose = () => { dlg.onchange = dlg.onclick = dlg.onclose = null; };
-    dlg.showModal();
   }
 
   /* ---------- small helpers ---------- */
   function ask(title, label, kind) {
     return new Promise(res => {
-      const dlg = $('#dlg'); dlg.classList.add('narrow');
-      const f = kind === 'textarea' ? '<textarea class="inp" id="av" rows="4" required></textarea>' : kind === 'person' ? `<select class="sel" id="av"><option value="">Unassigned</option>${S.team.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : `<input class="inp" id="av" type="${kind}" required ${kind === 'url' ? 'placeholder="https://drive.google.com/…"' : ''}>`;
-      dlg.innerHTML = `<form method="dialog"><div class="dh"><h3>${esc(title)}</h3></div><div class="db"><label class="fld">${esc(label)}${f}</label></div><div class="df"><span class="grow"></span><button class="btn" value="x" formnovalidate>Cancel</button><button class="btn pri" value="ok">Confirm</button></div></form>`;
-      dlg.onclose = () => { dlg.classList.remove('narrow'); res(dlg.returnValue === 'ok' ? $('#av').value.trim() : null); dlg.onclose = null; };
-      dlg.showModal(); $('#av').focus();
+      const f = kind === 'textarea' ? '<textarea class="inp" id="av" rows="4"></textarea>' : kind === 'person' ? `<select class="sel" id="av"><option value="">Unassigned</option>${S.team.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : `<input class="inp" id="av" type="${kind}" ${kind === 'url' ? 'placeholder="https://drive.google.com/…"' : ''}>`;
+      let done = false; const fin = v => { if (done) return; done = true; res(v); };
+      const dlg = modal(`<form class="dwrap">${dhead('', esc(title))}<div class="db"><label class="fld">${esc(label)}${f}</label><span class="ferr" id="ferr"></span></div><div class="df"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn pri" data-ok>Confirm</button></div></form>`, {
+        cls: 'narrow', onCancel: () => fin(null),
+        onClick: e => { if (!e.target.closest('[data-ok]')) return; const v = $('#av', dlg).value.trim(); if (!v && kind !== 'person') { $('#ferr', dlg).textContent = 'This can’t be empty.'; return; } if (kind === 'url' && !/^https?:\/\//i.test(v)) { $('#ferr', dlg).textContent = 'Paste a full link starting with https://'; return; } fin(v); dlg.close(); }
+      });
+      $('#av', dlg).focus();
     });
   }
-  function confirmBox(title, html, okLabel) {
-    return new Promise(res => { const dlg = $('#dlg'); dlg.classList.add('narrow'); dlg.innerHTML = `<form method="dialog"><div class="dh"><h3>${esc(title)}</h3></div><div class="db">${html}</div><div class="df"><span class="grow"></span><button class="btn" value="x">Cancel</button><button class="btn pri" value="ok">${esc(okLabel)}</button></div></form>`; dlg.onclose = () => { dlg.classList.remove('narrow'); res(dlg.returnValue === 'ok'); dlg.onclose = null; }; dlg.showModal(); });
+  function confirmBox(title, html, okLabel, danger) {
+    return new Promise(res => {
+      let done = false; const fin = v => { if (done) return; done = true; res(v); };
+      const dlg = modal(`<div class="dwrap">${dhead('', esc(title))}<div class="db">${html}</div><div class="df"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn ${danger ? 'danger' : 'pri'}" data-ok>${esc(okLabel)}</button></div></div>`, {
+        cls: 'narrow', onCancel: () => fin(false), onClick: e => { if (e.target.closest('[data-ok]')) { fin(true); dlg.close(); } }
+      });
+    });
   }
   let tt;
   function toast(msg, bad, action, sticky) {
