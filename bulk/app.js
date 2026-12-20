@@ -33,6 +33,8 @@
     brief: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
     key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>',
     play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
     help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     filter: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
@@ -525,10 +527,16 @@
         <div class="cards">${col.slice(0, CAP).map(card).join('')}${col.length > CAP ? `<button class="btn sm ghost w" data-g2t="${l.k}">+ ${N(col.length - CAP)} more in table</button>` : ''}${col.length ? '' : '<div class="drop-hint">Drop here</div>'}</div></div>`;
     }).join('')}</div>`;
   }
-  const card = t => `<button class="card ${S.sel.has(t.uid) ? 'sel' : ''}" data-it="${esc(t.uid)}" data-drag="${esc(t.uid)}" style="--c:var(${typeColor(t.type)})">
-      <div class="r"><span class="num">${esc(t.id)}</span><span class="num ${BK.isLate(t, today()) ? 'late' : ''}">${dl(t.eta)}</span></div>
-      <b>${esc(t.type)}</b><span class="tp">${esc(t.topic || '—')}</span>
-      <div class="r"><span class="who"><span class="av xs">${esc((t.designers || '?')[0])}</span>${esc(t.designers || 'Unassigned')}</span>${(SUM[t.id] || {}).revs ? `<span class="rv num">R${SUM[t.id].revs}</span>` : ''}</div></button>`;
+  const card = t => {
+    const td = today(), late = BK.isLate(t, td), parts = String(t.topic || '').split(/\s*·\s*/), lang = parts.length > 1 ? parts.pop() : '', title = parts.join(' · ') || 'No topic';
+    const due = !t.eta ? '' : late ? `<span class="due late" title="Late: Design ETA ${dl(t.eta)}">${ICON.clock}${dl(t.eta)}</span>` : t.eta === td && !BK.isDone(t) ? `<span class="due today">${ICON.clock}Today</span>` : `<span class="due">${dl(t.eta)}</span>`;
+    const rv = (SUM[t.id] || {}).revs, who = t.designers || '';
+    return `<button class="card ${S.sel.has(t.uid) ? 'sel' : ''} ${late ? 'is-late' : ''}" data-it="${esc(t.uid)}" data-drag="${esc(t.uid)}" style="--c:var(${typeColor(t.type)})">
+      <div class="ch"><span class="ctype"><i></i>${esc(t.type)}</span>${due}</div>
+      <div class="ct" title="${esc(t.topic || '')}">${esc(title)}</div>
+      ${lang ? `<div class="ctags"><span>${esc(lang)}</span></div>` : ''}
+      <div class="cf"><span class="cwho">${who ? `<span class="av xs">${esc(who[0])}</span>${esc(who)}` : '<span class="av xs un">?</span><em>Unassigned</em>'}</span><span class="cmeta">${rv ? `<span class="rv num" title="${rv} revision${rv > 1 ? 's' : ''}">R${rv}</span>` : ''}${t.link ? `<span class="lk" title="Creative linked">${ICON.link}</span>` : ''}<span class="cid num">${esc(t.id)}</span></span></div></button>`;
+  };
 
   const COLS = [['id', 'SRA ID'], ['eta', 'Design ETA'], ['type', 'Type'], ['topic', 'Topic'], ['stage', 'Stage'], ['designers', 'Owner'], ['fs', 'First shared'], ['ap', 'Approved'], ['rv', 'Revisions']];
   function table() {
