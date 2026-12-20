@@ -2255,7 +2255,9 @@ function bulkPage_() {
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
   html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i, '')
     .replace(/<head>/i, '<head><base href="' + PAGES_URL + 'bulk/" target="_top"><script>window.CO_GAS=1;window.CO_GAS_URL=' + JSON.stringify(url) + ';</script>');
-  return HtmlService.createHtmlOutput(html).setTitle('Bulk deliveries').addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  const out = HtmlService.createHtmlOutput(html).setTitle('Bulk deliveries · Creative Ops Tracker').addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  try { out.setFaviconUrl(PAGES_URL + 'assets/favicon.png'); } catch (e) { /* optional */ }
+  return out;
 }
 function bulkSheet_() {
   const ss = accessBook_(); let sh = ss.getSheetByName('Bulk projects');

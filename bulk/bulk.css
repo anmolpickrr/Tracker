@@ -479,3 +479,4 @@ button.kpi:hover,.day:hover,.card:hover{transform:none}
 .kpi.hero{display:flex;flex-direction:column}.kpi.hero .s{margin-top:auto}
 .flist{scrollbar-gutter:auto;overflow-y:auto}.fhead{padding-right:24px}
 :root[data-theme=dark] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.7}
+.lnk{text-decoration:none}.lnk:hover span{text-decoration:underline}
