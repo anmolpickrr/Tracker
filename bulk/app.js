@@ -32,6 +32,7 @@
     users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>',
     brief: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>',
     key: '<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg>',
+    play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>',
     help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     filter: '<svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>',
@@ -72,6 +73,8 @@
     theme: ['Day / night', 'Switch between light and dark.'],
     views: ['View as', 'Preview the dashboard as an admin, a team member or a client brand. You see only what they see and can do only what they can.'],
     access: ['Views and access', 'What each role can see and do, with a one-click preview of each.'],
+    walk: ['Workflow walkthrough', 'Follow one sample request from plan to approved delivery, through the Admin, Team and Client views.'],
+    demo: ['Try the demo', 'A sample project with fictional brands and requests. Nothing you do there touches Tracker.'],
     tour: ['Guided tour', 'A short walkthrough of this view for your role.'],
     rail: ['Collapse sidebar', 'Hide the project list to give the calendar more room.'],
     side: ['Collapse panel', 'Hide the activity panel. Bring it back with the button on the right edge.'],
@@ -192,7 +195,8 @@
       applyView(canSwitch() ? LS.get('preview', null) : null, true);
     } catch (e) { return fatal(e.message || String(e)); }
     shell(); render(); loadEvents();
-    if (!LS.get('toured.' + S.role, 0)) setTimeout(() => Tour.start(), 900);
+    if (api.mode === 'demo' && (/[?&]walk\b/.test(location.search) || !LS.get('walked', 0))) setTimeout(() => Walk.start(), 700);
+    else if (!LS.get('toured.' + S.role, 0)) setTimeout(() => Tour.start(), 900);
     setInterval(poll, 45000);
   }
   function landing() {
@@ -259,7 +263,7 @@
     setProjects(S.all); if (v.role === 'client' && v.pid) S.pid = v.pid;
     LS.set('preview', S.preview);
     if (quiet) return;
-    D.close(); shell(); render(); loadEvents();
+    D.close(); shell(); render(); loadEvents(); if (Walk.on()) Walk.draw();
     toast(S.preview ? `Viewing as ${viewName()}` : 'Back to your own view');
   }
   const viewName = () => S.role === 'lead' ? 'Admin' : S.role === 'member' ? `Team · ${S.me.name}` : `Client · ${S.me.clientBrand || 'no brand'}`;
@@ -286,6 +290,60 @@
     if ($('#pvExit')) $('#pvExit').onclick = () => applyView(null);
   }
 
+  /* ---------- workflow walkthrough (demo): one sample request, from plan to approved delivery ---------- */
+  const Walk = {
+    i: 0, t: null, done: {},
+    steps: [
+      { role: 'lead', title: 'Welcome to the sample project', body: 'Nova Mobile has a monthly bulk order: statics, videos, UGC and motion graphics in 5 languages. You will follow one sample request, <b>Diwali offer · Hindi</b>, from plan to approved delivery, switching between the Admin, Team and Client views on the way.', go: 'Open the project', run() { Walk.home(); } },
+      { role: 'lead', title: '1 · The monthly plan', body: 'Setup holds the period, creative types, owners and the weekly plan (how many of each type, each weekday). The totals panel shows the month, per-day numbers and what is already in Tracker.', go: 'Open setup', run() { setup(P()); }, spot: '#setupBtn' },
+      { role: 'lead', title: '2 · Create the requests', body: 'Planned requests that are not in Tracker yet are created as rows in the External sheet, with SRAP IDs, ETA and owner. The calendar then shows <b>approved / planned</b> for every day and type.', go: 'Create the sample request', async run() { await Walk.make(); }, spot: '.cal' },
+      { role: 'member', title: '3 · Team: start work', body: 'Now you are <b>Riya</b>, the designer. Her view puts her own work first: My queue on the right, Only mine on. She opens the request and presses Start.', go: 'Start as Riya', async run() { await Walk.act('work'); } },
+      { role: 'member', title: '4 · Team: submit for review', body: 'When the creative is ready, Riya adds the Drive link. That moves it to <b>Internal review</b> in Tracker too, so nobody updates two places.', go: 'Submit the link', async run() { await Walk.act('review', { link: 'https://drive.google.com/demo/diwali-v1' }); } },
+      { role: 'lead', title: '5 · Admin: review and share', body: 'Back as the Creative Head. Internal review is the check before the client sees anything. It looks good, so it is shared with the client.', go: 'Share with client', async run() { await Walk.act('client'); } },
+      { role: 'client', title: '6 · Client: ask for changes', body: 'Now you are the <b>Nova Mobile</b> reviewer. Clients only see their brand and what was shared with them. They approve, or ask for changes with a comment. That comment is revision 1.', go: 'Request changes', async run() { await Walk.act('changes', { note: 'Make the offer price bigger and add the Diwali greeting.' }); } },
+      { role: 'member', title: '7 · Team: rework', body: 'Riya sees the request back in <b>Changes</b> with the client’s comment at the top of its history. She reworks it and submits version 2.', go: 'Submit version 2', async run() { await Walk.act('review', { link: 'https://drive.google.com/demo/diwali-v2' }); } },
+      { role: 'lead', title: '8 · Admin: share again', body: 'The Creative Head checks version 2 and shares it again.', go: 'Share version 2', async run() { await Walk.act('client'); } },
+      { role: 'client', title: '9 · Client: approve', body: 'The client approves. The request is <b>Delivered</b> in Tracker, and the day’s approved count goes up.', go: 'Approve', async run() { await Walk.act('done'); } },
+      { role: 'lead', title: '10 · Delivery tracking and history', body: 'The request’s history shows every step with who and when: first shared, 1 revision, approved. The Table view has Revisions, First shared and Approved columns for every request, ready to export.', go: 'Open the table', run() { S.view = 'table'; LS.set('view', 'table'); render(); D.showItem(Walk.t.uid); } },
+      { role: 'lead', title: 'You know the whole flow', body: 'Try it yourself: drag cards on the Board to change stage, drag a request onto another day in the calendar to change its ETA, select several to update them at once, and hover any control for a tip. Use <b>View as</b> in the sidebar to switch views at any time.', go: 'Finish', run() { Walk.close(); } }
+    ],
+    home() { const p = S.all.find(x => x.brand === 'Nova Mobile'); if (p) { S.pid = p.pid; LS.set('pid', p.pid); } S.month = today().slice(0, 7); S.view = 'cal'; render(); },
+    async make() {
+      if (!Walk.t) { const r = await api.create([{ brand: 'Nova Mobile', topic: 'Diwali offer · Hindi', type: 'Static', designer: 'Riya', date: today() }]); Walk.t = S.tasks.find(x => x.id === r.ids[0]); }
+      Walk.home(); D.showDay(today());
+    },
+    async act(k, extra) {
+      if (!Walk.t) await Walk.make();
+      const step = Walk.steps[Walk.i]; if (S.role !== step.role) Walk.view(step.role);
+      S.view = 'board'; render(); D.showItem(Walk.t.uid);
+      await new Promise(r => setTimeout(r, 450));
+      await act([Walk.t], k, extra || {});
+      D.showItem(Walk.t.uid);
+    },
+    view(role) { const p = S.all.find(x => x.brand === 'Nova Mobile'); applyView({ role, person: 'Riya', pid: p && p.pid }); Walk.draw(); },
+    on: () => !!$('#walk'),
+    start() { Walk.i = 0; Walk.done = {}; LS.set('walked', 1); if ($('.tour.on')) Tour.end(); Walk.draw(); },
+    close() { const el = $('#walk'); if (el) el.remove(); },
+    draw() {
+      let el = $('#walk'); if (!el) { el = document.createElement('section'); el.id = 'walk'; el.className = 'walk'; el.setAttribute('aria-label', 'Workflow walkthrough'); document.body.appendChild(el); }
+      const s = Walk.steps[Walk.i], R = ROLES[s.role], n = Walk.steps.length, did = Walk.done[Walk.i];
+      el.innerHTML = `<div class="wh"><span class="wrole">${ICON[R.icon]}${R.label} view</span><span class="grow"></span><span class="cap muted num">${Walk.i + 1} / ${n}</span><button class="ib" data-w="x" aria-label="Close walkthrough">${ICON.x}</button></div>
+        <div class="wbar"><i style="width:${(Walk.i + (did ? 1 : 0)) / n * 100}%"></i></div>
+        <h4>${s.title}</h4><p>${s.body}</p>
+        <div class="row"><button class="btn sm ghost" data-w="back" ${Walk.i ? '' : 'disabled'}>Back</button><span class="grow"></span>${did && Walk.i < n - 1 ? '<button class="btn sm pri" data-w="next">Next step</button>' : `<button class="btn sm vio" data-w="go">${ICON.play}<span>${s.go}</span></button>`}</div>`;
+      el.onclick = async e => {
+        const b = e.target.closest('[data-w]'); if (!b || b.disabled) return; const w = b.dataset.w;
+        if (w === 'x') return Walk.close();
+        if (w === 'back') { Walk.i--; return Walk.draw(); }
+        if (w === 'next') { Walk.i++; const nx = Walk.steps[Walk.i]; if (S.role !== nx.role) Walk.view(nx.role); return Walk.draw(); }
+        b.disabled = true;
+        try { if (S.role !== s.role) Walk.view(s.role); await s.run(); } catch (er) { toast(er.message || String(er), true); }
+        if (Walk.i === n - 1) return; Walk.done[Walk.i] = 1; Walk.draw();
+        if (s.spot) { const sp = $(s.spot); if (sp) { sp.classList.add('wspot'); setTimeout(() => sp.classList.remove('wspot'), 2200); } }
+      };
+    }
+  };
+
   /* ---------- shell ---------- */
   function shell() {
     const railMin = LS.get('railMin', false), sideMin = LS.get('sideMin', false);
@@ -300,7 +358,7 @@
         <div class="me">
           ${viewSwitch()}
           <div class="who"><span class="av">${esc((S.me.name || '?')[0])}</span><span><b>${esc(S.me.name)}</b><small>${S.preview ? 'Previewing · ' + ROLES[S.role].label : { lead: 'Admin · full access', member: 'Team member', client: 'Client reviewer' }[S.role]}</small></span></div>
-          <div class="row"><button class="theme" id="themeBtn" data-tip="theme" aria-label="Switch day or night"><span class="knob">${ICON.sun}${ICON.moon}</span></button><span class="grow"></span><button class="ib" id="tourBtn" data-tip="tour" aria-label="Guided tour">${ICON.help}</button></div>
+          <div class="row"><button class="theme" id="themeBtn" data-tip="theme" aria-label="Switch day or night"><span class="knob">${ICON.sun}${ICON.moon}</span></button><span class="grow"></span>${api.mode === 'demo' ? `<button class="ib" id="walkBtn" data-tip="walk" aria-label="Workflow walkthrough">${ICON.play}</button>` : `<a class="ib" href="./?demo&amp;walk" target="_blank" rel="noopener" data-tip="demo" aria-label="Try the demo">${ICON.play}</a>`}<button class="ib" id="tourBtn" data-tip="tour" aria-label="Guided tour">${ICON.help}</button></div>
         </div>
       </aside>
       <main class="main"><div id="pvb"></div><header class="head" id="head"></header><div class="body" id="body"></div></main>
@@ -318,6 +376,7 @@
     $('#sideOpen').onclick = () => { $('#app').classList.remove('side-min'); LS.set('sideMin', false); };
     $('#themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.classList.add('theming'); document.documentElement.dataset.theme = t; LS.set('theme', t); setTimeout(() => document.documentElement.classList.remove('theming'), 500); };
     $('#tourBtn').onclick = () => Tour.start();
+    if ($('#walkBtn')) $('#walkBtn').onclick = () => Walk.start();
     if ($('#newP')) $('#newP').onclick = () => setup(null);
     if ($('#findB')) $('#findB').onclick = finder;
     $('#scrim').onclick = () => D.close();
@@ -405,7 +464,7 @@
       const t = today(), c = BK.bulkCandidates(S.tasks, BK.addDays(t, -30), t, 1).sort((a, z) => z.n - a.n).slice(0, 6), max = Math.max(1, ...c.map(x => x.n));
       b.innerHTML = `<div class="onb fade">
         <div class="onb-hero">${LOGO('e')}<h2>Plan and track bulk orders, day by day</h2><p>A bulk project groups one brand’s requests for a period, sets a daily plan per creative type and tracks scripts, creatives and client approvals against it. Requests stay in Tracker.</p>
-          <div class="row c"><button class="btn pri lg" data-go="find">${ICON.radar}<span>Find bulk brands</span></button><button class="btn lg" data-go="new">${ICON.plus}<span>New project</span></button></div></div>
+          <div class="row c"><button class="btn pri lg" data-go="find">${ICON.radar}<span>Find bulk brands</span></button><button class="btn lg" data-go="new">${ICON.plus}<span>New project</span></button></div><a class="lnk" href="./?demo&amp;walk" target="_blank" rel="noopener">${ICON.play}<span>See a sample project and the full workflow</span></a></div>
         <div class="onb-steps">${[['1', 'Pick a brand and period', 'Monthly, quarterly or yearly. Gets its own ID like SRAID-Brand01.'], ['2', 'Set the weekly plan', 'Requests per creative type for each weekday, or learnt from past requests.'], ['3', 'Create and track', 'Missing requests are added to Tracker. Watch progress, approvals and revisions here.']].map(([n, h, d]) => `<div class="ostep"><span class="sn">${n}</span><b>${h}</b><p>${d}</p></div>`).join('')}</div>
         ${c.length ? `<div class="onb-list"><div class="row"><h3>Busiest brands, last 30 days</h3><span class="grow"></span><button class="btn sm ghost" data-go="find">See all</button></div>${c.map(x => `<div class="orow"><b>${esc(x.brand)}</b><div class="vbar"><i style="width:${x.n / max * 100}%"></i></div><span class="num muted cap">${N(x.n)} requests · ${x.perDay.toFixed(1)}/day</span><button class="btn sm" data-mk="${esc(x.brand)}">Set up</button></div>`).join('')}</div>` : ''}
       </div>`;

@@ -413,3 +413,17 @@ dialog.dlg.mid{width:min(820px,calc(100vw - 32px))}
 .amx td,.amx th{text-align:center}.amx td:first-child,.amx th:first-child{text-align:left}
 .amx i{font-style:normal;font-weight:600}.amx .yes{color:var(--ok)}.amx .no{color:var(--muted)}.amx .part{font-size:11.5px;color:var(--warn);font-weight:500}
 @media (max-width:860px){.rcards{grid-template-columns:1fr}.pvb{margin:10px 12px 0}.me{display:flex}.me .who,.me .row{display:none}}
+
+/* ===== workflow walkthrough ===== */
+.walk{position:fixed;right:24px;bottom:24px;z-index:40;width:min(380px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:14px 16px 14px;display:flex;flex-direction:column;gap:8px;animation:up .4s var(--spring)}
+.walk .wh{display:flex;align-items:center;gap:8px}
+.wrole{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--primary);background:var(--primary-soft);border-radius:999px;padding:3px 10px 3px 8px}.wrole svg{width:14px;height:14px}
+:root[data-theme=dark] .wrole{color:#c9bdff}
+.wbar{height:4px;border-radius:4px;background:var(--sunken);overflow:hidden}.wbar i{display:block;height:100%;background:var(--primary);border-radius:4px;transition:width .5s var(--ease)}
+.walk h4{margin:4px 0 0;font:600 16px var(--fd)}.walk p{margin:0 0 4px;font-size:13px;line-height:1.55;color:var(--fg-2)}
+.walk .btn svg{width:12px;height:12px;fill:currentColor;stroke:none}
+.wspot{animation:wspot 1s ease-in-out 2}
+@keyframes wspot{50%{box-shadow:0 0 0 4px var(--primary-soft),0 0 0 1px var(--primary)}}
+.onb-hero .lnk{margin-top:6px}
+@media (max-width:860px){.walk{right:12px;bottom:12px}}
+.walk{transition:right .5s var(--ease)}.drawer.on~.walk{right:calc(min(540px,100vw - 24px) + 36px)}@media (max-width:1000px){.drawer.on~.walk{right:12px;bottom:auto;top:12px}}
