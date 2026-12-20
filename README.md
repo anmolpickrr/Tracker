@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Notifications panel fix (21 Dec 2026, zf):** expanding Sounds & music no longer lets the notification list overlap the settings; the footer scrolls on its own.
+
 **Delivery alarms (21 Dec 2026, ze):**
 
 - **Settings:** server `ALARM_DEFAULTS`, stored as `SETTINGS.alarms`: `contentExt 15:30, contentInt 18:00, creativeExt 18:00, creativeInt 19:00, lead 15, days Mon–Fri, tone vintage|school|chime|digital, volume 10–100, style full|banner, always ['Sagun','Abhist']`. Validated by `alarmsClean_`, saved through `saveSettings` (owner) and sent to everyone in `ver`.

@@ -5940,3 +5940,7 @@ body.su-dragging .su.drop-no { opacity: .6; }
 .al-day:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
 #al-volume { width: 100%; accent-color: var(--primary); }
 @media (max-width: 640px) { .al-grid { grid-template-columns: 1fr; } }
+/* Notifications panel: keep the list in its own row; the settings footer scrolls instead of being overlapped (Dec 2026). */
+.np { grid-template-rows: auto minmax(7rem, 1fr) minmax(0, auto); }
+.np-list { min-height: 0; }
+.np-foot { min-height: 0; max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; background: var(--raised); position: relative; z-index: 1; }

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-np-overlap', date: '2026-12-21', kind: 'fixed', who: 'all', title: 'Notifications panel no longer overlaps',
+    what: 'Opening Sounds & music in the notifications panel made the notification list spill over the settings.',
+    does: 'The list keeps its own space and scrolls, and the settings below it scroll on their own.',
+    how: 'Open the bell and expand Sounds & music.'
+  },
+  {
     id: '2026-12-21-alarms', date: '2026-12-21', kind: 'new', who: 'all', title: 'Delivery alarms',
     what: 'A vintage alarm clock now rings on your dashboard before each delivery deadline: content at 3:30 PM (External) and 6:00 PM (Internal), creative at 6:00 PM (External) and 7:00 PM (Internal), Monday to Friday, India time.',
     does: 'It rings 15 minutes before a deadline when you have work for it that is due today or late, and lists those tasks. There is nothing to set up. You can snooze it for 5 minutes or answer it with "I\'m on it", but it can\'t be turned off. A chip in the header counts down to your next deadline.',
