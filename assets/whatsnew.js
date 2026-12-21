@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-order-sync', date: '2026-12-21', kind: 'improved', who: 'all', title: 'One work order for everyone',
+    what: 'The work order set on Stand-up now also orders tasks on the Overview and in My work.',
+    does: 'When anyone changes the order, every open dashboard shows the new order within about 10 seconds, with no refresh. If two people change the same person\'s order at once, the first change is kept and the other person is shown the latest.',
+    how: 'Drag tasks on a Stand-up card; Overview and My work follow.'
+  },
+  {
     id: '2026-12-21-alarm-push', date: '2026-12-21', kind: 'new', who: 'all', title: 'Delivery alarms reach you even when the dashboard is closed',
     what: 'Delivery alarms no longer need the dashboard to be open.',
     does: 'About 15 minutes before each delivery deadline, you get your due tasks as a Google Chat message (or an email), with a notification and sound on your computer and phone.',

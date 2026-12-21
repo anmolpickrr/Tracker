@@ -362,6 +362,7 @@
       if (P.tab === 'access') axRefresh(false);
       if (A.mode === 'auth' && body.ok) {
         S.verBody = body; dash.draw('syscheck');
+        if (body.orderVer && body.orderVer !== S.orderVer) { const first = !S.orderVer; S.orderVer = body.orderVer; if (!first && window.CO_SQ) window.CO_SQ.load(true); } // someone changed a work order: fetch it now
         PRS.on = body.presenceOn !== false;
         if (body.remind) { const hm = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; }; const a = hm(body.remind.morning), b = hm(body.remind.evening); if (a != null) REMIND_AT.morning = a; if (b != null) REMIND_AT.evening = b; REMIND_AT.label = body.remind; }
         if (body.presence) { PRS.list = body.presence; dash.draw('presence-mini'); dash.draw('presence'); }
@@ -1103,11 +1104,12 @@
   const clearBtn = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'co-btn'; b.textContent = 'Clear filters'; b.addEventListener('click', () => dash.setParams({ src: '', designer: '', brand: '', type: '' })); return b; };
   const NA = { f: LS.get('co.naf', 'all'), all: false, min: LS.get('co.namin', '') === '1' };
   dash.draw('attn', (el) => {
+    if (window.CO_SQ) window.CO_SQ.load(); // the shared work order (at most once a minute)
     if (CO.notReady(el, 'box')) return;
     const t = CO.today(), tm = CO.addDays(t, 1);
     const cat = (r) => r.due === 'overdue' ? 'late' : r.due === 'today' ? 'today' : (r.open && r.eta === tm) ? 'tomorrow' : 'changes';
     const rows = CO.rows().filter((r) => !r.private && (r.due === 'overdue' || r.due === 'today' || (r.open && r.eta === tm) || r.stage === 'Changes requested'))
-      .sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999') || (a.priority || 'P9').localeCompare(b.priority || 'P9'));
+      .sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999') || (window.CO_SQ ? CO_SQ.rank(a) - CO_SQ.rank(b) : 0) || (a.priority || 'P9').localeCompare(b.priority || 'P9'));
     const F = [['all', 'All', () => true], ['late', 'Overdue', (r) => r.due === 'overdue'], ['today', 'Today', (r) => r.due === 'today'], ['tomorrow', 'Tomorrow', (r) => r.open && r.eta === tm], ['changes', 'Changes', (r) => r.stage === 'Changes requested']];
     if (!F.some((f) => f[0] === NA.f)) NA.f = 'all';
     const prevF = el._f; el._f = NA.f; const animate = prevF !== NA.f || !el._drawn; el._drawn = true;
@@ -1182,7 +1184,7 @@
     tb.replaceChildren();
     const t = CO.today(), lim = CO.addDays(t, 14);
     // Dated work only: open tasks with no ETA are one click away (link in the card header), not 40 rows of noise.
-    const list = CO.rows().filter((r) => r.open && r.eta && r.eta > t && r.eta <= lim).sort((a, b) => a.eta.localeCompare(b.eta) || (a.priority || 'P9').localeCompare(b.priority || 'P9'));
+    const list = CO.rows().filter((r) => r.open && r.eta && r.eta > t && r.eta <= lim).sort((a, b) => a.eta.localeCompare(b.eta) || (window.CO_SQ ? CO_SQ.rank(a) - CO_SQ.rank(b) : 0) || (a.priority || 'P9').localeCompare(b.priority || 'P9'));
     if (!list.length) {
       // Nothing dated in the next two weeks: show the open work that has no ETA yet (it needs a date), oldest request first.
       const noEta = CO.rows().filter((r) => r.due === 'noeta').sort((a, b) => (a.req || '9999').localeCompare(b.req || '9999'));
@@ -1548,7 +1550,7 @@
     }
     el._popWas = side && isOpen;
     const inner = document.createElement('div'); inner.className = 'tw-inner';
-    const list = lists[TW.sel].filter((r) => !r.private).slice().sort((x, y) => (x.list[0] || '~').localeCompare(y.list[0] || '~') || (x.eta || '').localeCompare(y.eta || ''));
+    const list = lists[TW.sel].filter((r) => !r.private).slice().sort((x, y) => (x.list[0] || '~').localeCompare(y.list[0] || '~') || (window.CO_SQ ? CO_SQ.rank(x) - CO_SQ.rank(y) : 0) || (x.eta || '').localeCompare(y.eta || ''));
     const ul = document.createElement('ul'); ul.className = 'tw-list'; ul.setAttribute('role', 'tabpanel');
     list.slice(0, 40).forEach((r, i) => {
       const li = document.createElement('li'); li.className = 'tw-item k-' + TW.sel + (animList ? ' in' : ''); li.style.setProperty('--i', Math.min(i, 10)); li.tabIndex = 0; li.dataset.twUid = r.uid;
@@ -1655,6 +1657,7 @@
      this week. Team members land here; admins can view any team member. */
   const MW = { per: LS.get('co.mwper3', 'today'), st: LS.get('co.mwst', 'all') };
   dash.draw('mine', (el) => {
+    if (window.CO_SQ) window.CO_SQ.load(); // the shared work order (at most once a minute)
     if (A.mode !== 'auth' || !A.user) { el.replaceChildren(); return; }
     if (CO.notReady(el, 'box')) return;
     el.replaceChildren();
@@ -1717,7 +1720,7 @@
     const c = card(cur[0] === 'all' ? 'All your tasks' : cur[1], per === 'today' ? 'Everything assigned to you with today\'s Design ETA, whatever its status (content still pending included), and overdue work first. The same tasks the Creative Head sees for you in Stand-up.' : 'By Design ETA, ' + (per === 'week' ? 'this week' : 'this month') + '. Open work from earlier and tasks without a date are listed first.', list.length); c.classList.add('mw-bucket');
     if (!list.length) { const when = per === 'today' ? 'today.' : per === 'week' ? 'this week.' : 'this month.'; c.append(emptyLine(cur[0] === 'all' ? 'Nothing assigned to you ' + when : 'No ' + cur[1] + ' tasks ' + when)); }
     const groups = new Map(); const gk = (r) => !r.eta ? '0' : r.eta < p0 ? '1' : '2' + r.eta;
-    list.slice().sort((a, b) => gk(a).localeCompare(gk(b)) || (a.priority || 'P9').localeCompare(b.priority || 'P9')).forEach((r) => { const k = gk(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
+    list.slice().sort((a, b) => gk(a).localeCompare(gk(b)) || (window.CO_SQ ? CO_SQ.rank(a) - CO_SQ.rank(b) : 0) || (a.priority || 'P9').localeCompare(b.priority || 'P9')).forEach((r) => { const k = gk(r); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); });
     const gName = (k) => { if (k === '0') return 'No Design ETA'; if (k === '1') return per === 'today' ? 'Overdue' : 'Earlier, still open'; const d = k.slice(1); const w = new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }); return w + (d === t ? ' · Today' : d === CO.addDays(t, 1) ? ' · Tomorrow' : ''); };
     let i = 0;
     groups.forEach((rs, k) => {
@@ -2365,9 +2368,24 @@
       if (SQ.busy || (!force && Date.now() - SQ.at < 60000)) return;
       SQ.busy = true; SQ.at = Date.now();
       try { const b = await callApi({ action: 'suOrder' }, true); if (b && b.ok) { SQ.orders = b.orders || {}; SQ.off = false; } else if (b && /unknown_action/.test(b.error || '')) SQ.off = true; } catch (e) { /* keeps the automatic order */ }
-      SQ.busy = false;
+      SQ.busy = false; SQ.memo = null;
       if (SU.pd && SU.pd.on) SU.redraw = true; else if (curTab() === 'standup') dash.draw('standup');
+      ['mine', 'attn', 'tw'].forEach((d) => dash.draw(d)); // Overview and My work follow the same order
     }
+    /* One order for everyone: a task's place in its designer's work order (Stand-up), used by Overview and My work
+       to order tasks inside their date groups. Lower = pick up first; tasks outside any queue go last. */
+    function seqRank(r) {
+      const rows = CO.rows() || [];
+      if (!SQ.memo || SQ.memo.rows !== rows || SQ.memo.orders !== SQ.orders) SQ.memo = { rows, orders: SQ.orders, by: new Map() };
+      let best = 1e6;
+      (r.list || []).forEach((name) => {
+        let m = SQ.memo.by.get(name);
+        if (!m) { m = new Map(); sequence({ name, all: rows.filter((x) => x.list.includes(name) && (x.open || x.awaiting)) }).list.forEach((x, i) => m.set(x.uid, i)); SQ.memo.by.set(name, m); }
+        if (m.has(r.uid)) best = Math.min(best, m.get(r.uid));
+      });
+      return best;
+    }
+    window.CO_SQ = { load: sqLoad, rank: seqRank };
     const PRI = (p) => { const m = String(p || '').match(/p\s*(\d)/i); return m ? +m[1] : 5; };
     const isLead = () => A.mode === 'key' || isOwner() || isAdmin() || perm('assign') || (pageOk('standup') && !!(A.user && A.user.perms && A.user.perms.scope === 'all'));
     const canReorder = (name) => !SQ.off && name !== 'Unassigned' && (isLead() || (A.user && myDesigner() === name));
@@ -2389,9 +2407,10 @@
       SQ.orders = Object.assign({}, SQ.orders || {}, { [who]: { order: ids, by: (A.user && (myDesigner() || A.user.name)) || 'You', at: new Date().toISOString() } });
       dash.draw('standup');
       try {
-        const b = await callApi({ action: 'suOrder', set: true, who, order: ids }, true);
+        const b = await callApi({ action: 'suOrder', set: true, who, order: ids, base: prev ? prev.at || '' : '' }, true);
+        if (b && b.conflict) { SQ.orders = b.orders || SQ.orders; SQ.memo = null; SQ.at = Date.now(); dash.draw('standup'); ['mine', 'attn', 'tw'].forEach((d) => dash.draw(d)); toast((b.by ? b.by.split(' ')[0] : 'Someone') + ' changed ' + who.split(' ')[0] + '\'s order just now. Showing the latest; move it again if needed.', true); return; }
         if (!b || !b.ok) throw new Error((b && b.error) || 'not saved');
-        SQ.orders = b.orders || SQ.orders; SQ.at = Date.now();
+        SQ.orders = b.orders || SQ.orders; SQ.at = Date.now(); SQ.memo = null; ['mine', 'attn', 'tw'].forEach((d) => dash.draw(d));
         toast(label || (ids.length ? 'Order saved for ' + who.split(' ')[0] : 'Back to the automatic order'), false, { label: 'Undo', fn: () => saveOrder(who, prev ? prev.order : [], 'Order restored') });
       } catch (er) {
         SQ.orders = Object.assign({}, SQ.orders, { [who]: prev }); if (!prev) delete SQ.orders[who];

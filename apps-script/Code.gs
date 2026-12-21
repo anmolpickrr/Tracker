@@ -456,7 +456,7 @@ function doPost(e) {
     }
     if (body.action === 'ver') {
       const set = settings_();
-      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: Object.assign({}, ALARM_DEFAULTS, set.alarms || {}), presenceOn: set.presence, assist: assistStatus_() };
+      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: Object.assign({}, ALARM_DEFAULTS, set.alarms || {}), presenceOn: set.presence, orderVer: PropertiesService.getScriptProperties().getProperty('ORDER_VER') || '', assist: assistStatus_() };
       if (set.presence) presenceBeat_(user, body.at);
       if (isAdminUser_(user)) { out.pending = users_().list.filter(function (u) { return u.status === 'Pending'; }).length; if (set.presence) out.presence = presenceList_(); }
       return json_(out);
@@ -3621,8 +3621,11 @@ function suOrder_(b, u) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const O = studioRows_('Order', ORDER_HEAD), i = O.rows.findIndex(function (r) { return String(r[0]) === who; });
+    // someone else saved this person's order since this dashboard last loaded it: keep theirs, send the latest back
+    if (b.base != null && i >= 0 && iso_(O.rows[i][3]) && String(b.base) !== iso_(O.rows[i][3])) return { ok: false, conflict: true, by: String(O.rows[i][2] || ''), orders: read() };
     const row = [safe_(who), order.length ? JSON.stringify(order) : '', displayName_(u) || u.email, new Date()];
     if (i >= 0) O.sh.getRange(i + 2, 1, 1, ORDER_HEAD.length).setValues([row]); else O.sh.appendRow(row);
+    PropertiesService.getScriptProperties().setProperty('ORDER_VER', String(Date.now())); // open dashboards fetch the new order on their next check
   } finally { lock.releaseLock(); }
   return { ok: true, orders: read() };
 }
