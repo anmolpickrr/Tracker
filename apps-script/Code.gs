@@ -526,10 +526,11 @@ function write_(body, user) {
         : ff.status != null && !pm.status && !(ff.status === 'Under review' && ff.link && pm.links && Object.keys(ff).every(function (k) { return ['status', 'link', 'file'].indexOf(k) >= 0; })) ? { ok: false, error: 'You do not have permission to change task status. Ask an Admin.' }
         : (ff.link != null || ff.file != null) && !pm.links ? { ok: false, error: 'You do not have permission to submit links. Ask an Admin.' }
         // content status: Admins review (any status); the Content Owner submits a content link, which moves it to Under review
-        : ff.cstatus != null && !adm && !(ff.brief && ff.cstatus === 'Under review') ? { ok: false, error: 'Submitting your content link moves it to Under review. Only Admins set other content statuses.' }
+        // content reviewers (Admins and the status switch) set any content status; the Content Owner sets WIP or Under review
+        : ff.cstatus != null && !adm && !pm.status && ['WIP', 'Under review'].indexOf(String(ff.cstatus)) < 0 ? { ok: false, error: 'You can set your content to WIP or Under review. A reviewer marks it Changes, Done or Shared.' }
         : ff.brief != null && !adm && !String(ff.brief).trim() ? { ok: false, error: 'Paste your content link to submit it.' }
         : (ff.priority != null || ff.qty != null) && !pm.details ? { ok: false, error: 'You do not have permission to change brand requirement details (priority, number of creatives). Ask an Admin.' }
-        : updateTask_(body, adm || pm.scope === 'all' ? null : ownMatcher_(user), pm, adm ? null : (function (m) { return function (o) { return m('', o); }; })(ownMatcher_(user)));
+        : updateTask_(body, adm || pm.scope === 'all' ? null : ownMatcher_(user), pm, adm || (pm.status && Object.keys(ff).every(function (k) { return k === 'cstatus' || k === 'brief'; })) ? null : (function (m) { return function (o) { return m('', o); }; })(ownMatcher_(user)));
       if (out && out.ok && (ff.brief != null || ff.cstatus != null)) { try { contentLogAdd_(body, out, user); } catch (e) { console.log('content log: ' + e); } }
     }
     else if (body.action === 'setAccess') out = setAccess_(body, user);

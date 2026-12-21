@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-content-view', date: '2026-12-21', kind: 'improved', who: 'all', title: 'A content-only task view for writers, and review for leads',
+    what: 'Content writers now see only their content step in a task. Reviewers can review content in any task.',
+    does: 'Writers see the content status, due date and the script doc, with no design details. They can submit or replace the doc (it moves to Under review) or set the content to WIP. The owner, Admins and anyone who can change task status can mark any task\'s content Under review, WIP, Changes (with feedback), Done or Shared.',
+    how: 'Open a content task from My work.'
+  },
+  {
     id: '2026-12-21-brief-read', date: '2026-12-21', kind: 'improved', who: 'all', title: 'Briefs are easier to read',
     what: 'The brief panel in a task is now taller and easier to read.',
     does: 'It shows about twice as much of the brief before you need to scroll, with larger text, more line spacing, clearer headings and lists, and lines that are not too long.',

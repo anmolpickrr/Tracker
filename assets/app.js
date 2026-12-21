@@ -4118,6 +4118,7 @@
       $('ed-cancel').textContent = manage ? 'Cancel' : 'Close';
       if (!manage && !canLink && !(A.mode === 'auth' && meName() && CT.owns(r, meName()))) $('ed-msg').textContent = 'View only. Ask an Admin if you need to change this task.';
       wsBrief(r, canBrief); wsLink(r, canLink, canSt);
+      if (cWriterView(r)) { $('ed-manage').hidden = true; $('ed-save').hidden = true; $('ed-cancel').textContent = 'Close'; $('ed-info').textContent = ''; $('ed-msg').textContent = ''; }
       edFacts(r, $('ed-deliver').hidden ? links : null);
       $('ed-manage-n').textContent = manage ? '' : '';
       $('ed-history').hidden = !(A.mode === 'auth' && isAdmin() && r.id);
@@ -4347,6 +4348,7 @@
       const box = $('ed-facts'); box.replaceChildren();
       const chip = (label, val, cls) => { if (!val) return; const c = el('span', 'ed-fact' + (cls ? ' ' + cls : '')); c.append(el('small', '', label), el('b', '', val)); box.append(c); };
       const t = CO.today(), late = r.open && r.eta && r.eta < t;
+      if (cWriterView(r)) { const cs = String(r.content_status || '').trim().toUpperCase(); chip('Content status', CS_LABEL[cs] || (cs ? cs.charAt(0) + cs.slice(1).toLowerCase() : 'Not set'), 'st st-' + (cs === 'DONE' ? 'done' : cs === 'CHANGES' ? 'open late' : 'open')); chip('Due', r.eta ? CO.fmtDate(r.eta) + (late ? ' · late' : r.eta === t ? ' · today' : '') : 'No ETA', late ? 'late' : r.eta === t ? 'today' : ''); if (r.priority) chip('Priority', r.priority, 'pr pr-' + r.priority.toLowerCase()); return; }
       chip('Status', r.awaiting ? 'Awaiting brief' : r.stage, 'st st-' + String(r.group || 'open'));
       chip('Due', r.eta ? CO.fmtDate(r.eta) + (late ? ' · late' : r.eta === t ? ' · today' : '') : r.eta_bad ? 'Check ETA (sheet: ' + CO.fmtDate(r.eta_bad) + ')' : 'No ETA', late ? 'late' : r.eta === t ? 'today' : '');
       chip('Designer', r.designers ? r.designers.split(' + ').map(CO.canon).join(', ') : 'Unassigned');
@@ -4358,6 +4360,11 @@
     const meName = () => (A.user && (myDesigner() || A.user.name)) || '';
     const amOwner = (r) => !!meName() && CT.owns(r, meName());
     const amDesigner = (r) => !!meName() && (r.list || []).some((n) => n.toLowerCase() === meName().toLowerCase());
+    // Content reviewers: the owner, Admins and anyone with the status switch (Sagun, Abhist). A writer's view of a task:
+    // its Content Owner who is not its designer and not a reviewer sees only the content step, nothing about design.
+    const cReviewer = () => A.mode !== 'auth' || isAdmin() || perm('status');
+    const cWriterView = (r) => A.mode === 'auth' && !cReviewer() && amOwner(r) && !amDesigner(r);
+    const CS_LABEL = { 'UNDER REVIEW': 'Under review', PENDING: 'Under review', WIP: 'WIP', CHANGES: 'Changes', DONE: 'Done', SHARED: 'Shared', TBP: 'Pending', 'INCOMPLETE BRIEF': 'Brief incomplete', HOLD: 'On hold' };
     /* Links: each one is a row. Missing = highlighted, with its input open. Added = a quiet row with the link's
        address, Open and Replace (Replace opens the input). */
     const prettyUrl = (u) => { try { const x = new URL(u), h = x.hostname.replace(/^www\./, ''); const kind = /docs\.google\.com\/document/.test(u) ? 'Google Doc' : /docs\.google\.com\/spreadsheets/.test(u) ? 'Google Sheet' : /docs\.google\.com\/presentation/.test(u) ? 'Google Slides' : /drive\.google\.com\/(drive\/(u\/\d+\/)?folders|open\?id)/.test(u) ? 'Drive folder' : /drive\.google\.com\/file/.test(u) ? 'Drive file' : /figma\.com/.test(u) ? 'Figma' : /canva\.com/.test(u) ? 'Canva' : h; return kind; } catch (e) { return 'Link'; } };
@@ -4382,7 +4389,7 @@
       else if (e.target.closest('.lk-cancel')) { box.classList.remove('is-editing'); box.querySelector('.lk-cancel').hidden = true; box.querySelector('.lk-form input[type="url"]').value = ''; $('ed-msg').textContent = ''; }
     });
     function wsContent(r, can) {
-      const box = $('ed-content-box'), adm = A.mode !== 'auth' || isAdmin();
+      const box = $('ed-content-box'), adm = cReviewer();
       box.hidden = !can || !r.id || !(adm || amOwner(r));
       if (box.hidden) return;
       const cs = String(r.content_status || '').trim().toUpperCase();
@@ -4390,12 +4397,15 @@
       lkState(box, r.brief, 'Not submitted yet', chip);
       $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Replace' : 'Submit';
       // writers submit (always Under review); Admins review: pick a status, with feedback for Changes
+      // reviewers: every content status; writers: WIP or Under review (submitting a link always means Under review)
       const rev = adm && A.mode === 'auth';
-      $('ed-cst').hidden = !rev; $('ed-cst-auto').hidden = rev;
+      $('ed-cst').hidden = false; $('ed-cst-auto').hidden = rev;
+      box.querySelectorAll('input[name="ed-cst"]').forEach((i) => { i.parentElement.hidden = !rev && !['WIP', 'Under review'].includes(i.value); });
       const cur = { 'UNDER REVIEW': 'Under review', PENDING: 'Under review', WIP: 'WIP', CHANGES: 'Changes', DONE: 'Done', SHARED: 'Shared' }[cs] || 'Under review';
       box.querySelector('input[name="ed-cst"][value="' + cur + '"]').checked = true; $('ed-cnote').value = ''; $('ed-cnote-l').hidden = !(adm && A.mode === 'auth' && cur === 'Changes');
-      if (rev) $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Save' : 'Submit';
-      if (rev) box.classList.add('is-editing'); // reviewers always see the status choice
+      if (!rev && !['WIP', 'Under review'].includes(cur)) box.querySelector('input[name="ed-cst"][value="Under review"]').checked = true;
+      $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Save' : 'Submit';
+      box.classList.add('is-editing'); // the status choice and the link field are always open
       cHist(r);
     }
     // Submission history and the latest feedback, from the Content log (newest first)
@@ -4421,9 +4431,9 @@
     function wsLink(r, can, canSt) {
       const box = $('ed-link-box'), adm = A.mode !== 'auth' || isAdmin();
       // content writers who are not the designer see only their content step
-      box.hidden = !can || !r.id || (!adm && amOwner(r) && !amDesigner(r) && CT.contentOnly(meName()));
+      box.hidden = !can || !r.id || cWriterView(r) || (!adm && amOwner(r) && !amDesigner(r) && CT.contentOnly(meName()));
       $('ed-file-wrap').hidden = box.hidden;
-      wsContent(r, can || (A.mode === 'auth' && amOwner(r))); // a Content Owner always submits their own content
+      wsContent(r, can || cReviewer() || (A.mode === 'auth' && amOwner(r))); // a Content Owner always submits their own content; reviewers review
       lkState($('ed-file-wrap'), r.file, 'Not added yet: the editable PSD, AI or project file'); $('ed-file-save').textContent = r.file ? 'Replace' : 'Save';
       if (!box.hidden) {
         lkState(box, r.link, r.open ? 'Not submitted yet' : 'No link in the sheet');
@@ -4460,10 +4470,10 @@
     linkSave('ed-file-save', 'ed-file', 'file', () => 'Open File link saved to the sheet');
     $('ed-content-save').addEventListener('click', () => {
       const r = current; if (!r) return;
-      const v = $('ed-content').value.trim(), rev = !$('ed-cst').hidden, st = rev ? ((document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Under review') : 'Under review';
+      const v = $('ed-content').value.trim(), rev = $('ed-cst-auto').hidden, st0 = (document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Under review', st = v && !rev ? 'Under review' : st0;
       const note = rev && st === 'Changes' ? $('ed-cnote').value.trim() : '';
       if (v && !/^https:\/\/\S+\.\S+/i.test(v)) { $('ed-msg').textContent = 'Paste a full link that starts with https://'; $('ed-content').focus(); return; }
-      if (!v && !rev) { $('ed-msg').textContent = 'Paste your content link to submit it.'; $('ed-content').focus(); return; }
+      if (!v && !rev && st === 'Under review' && !/^https?:/i.test(r.brief || '')) { $('ed-msg').textContent = 'Paste your script or content doc link to send it for review.'; $('ed-content').focus(); return; }
       if (rev && st === 'Changes' && !note) { $('ed-msg').textContent = 'Say what should change, so the writer knows.'; $('ed-cnote').focus(); return; }
       const fields = v ? { brief: v, cstatus: st } : { cstatus: st };
       $('ed-msg').textContent = ''; dlgE.close();

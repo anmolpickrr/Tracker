@@ -5976,3 +5976,6 @@ body.su-dragging .su.drop-no { opacity: .6; }
 #editor .ed-brief-doc table { border-collapse: collapse; margin: .4em 0 .8em; }
 #editor .ed-brief-doc td, #editor .ed-brief-doc th { border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; }
 @media (max-width: 560px) { #editor .ed-brief-body { max-height: 60vh; padding: 14px 16px; font-size: 14px; } }
+.ed-cst label[hidden] { display: none !important; }
+.lk-content .ed-cfb, .lk-content .ed-chist { margin: 0 12px 12px 58px; }
+@media (max-width: 560px) { .lk-content .ed-cfb, .lk-content .ed-chist { margin-left: 12px; } }
