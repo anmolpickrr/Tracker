@@ -6553,13 +6553,19 @@
      switched off by team members: they can only snooze it (5 minutes, until the deadline) or answer it. The sound is a
      vintage alarm clock made live with Web Audio (no audio files). */
   const AL = { tick: 0, cur: null, ctx: null, ring: null, snooze: {}, asked: false };
-  const AL_DEF = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'] };
+  const AL_DEF = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], only: true };
   const AL_KINDS = [['contentExt', 'Content', 'External'], ['contentInt', 'Content', 'Internal'], ['creativeExt', 'Creative', 'External'], ['creativeInt', 'Creative', 'Internal']];
   const alCfg = () => Object.assign({}, AL_DEF, (S.verBody && S.verBody.alarms) || {}, AL.preview || {});
   const alMin = (t) => { const m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; };
   const alNow = () => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()); const g = (k) => (p.find((x) => x.type === k) || {}).value; return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: +g('hour') * 60 + +g('minute'), sec: +g('second') }; };
   const alFmt = (t) => { const m = alMin(t); if (m == null) return t; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const alFirst = (n) => String(n || '').toLowerCase().trim().split(/[\s@._-]+/)[0];
+  // only = true (Dec 2026): alarms ring only on the dashboards of the people listed (the owner adds more later)
+  function alListed() {
+    if (!A.user) return false;
+    const mine = [alFirst(A.user.name), alFirst(A.user.email), alFirst(myDesigner())].filter(Boolean);
+    return (alCfg().always || []).some((n) => mine.includes(alFirst(n)));
+  }
   function alSpecial() {
     if (!A.user) return false; if (isOwner()) return true;
     const mine = [alFirst(A.user.name), alFirst(A.user.email), alFirst(myDesigner())].filter(Boolean);
@@ -6576,6 +6582,7 @@
   function alList() {
     const c = alCfg(), n = alNow(), out = [];
     if (A.mode !== 'auth' || !A.user || !S.tasks || !(c.days || []).includes(n.day)) return out;
+    if (c.only !== false && !alListed()) return out;
     AL_KINDS.forEach(([k, kind, cls]) => { const at = alMin(c[k]); if (at == null) return; const tasks = alTasks(kind, cls); if (!tasks.length && !alSpecial()) return; out.push({ k, kind, cls, at, time: c[k], ring: at - c.lead, tasks }); });
     return out.sort((a, b) => a.at - b.at);
   }
@@ -6704,10 +6711,10 @@
     const f = document.getElementById('al-form'); if (!f) return;
     const $a = (id) => document.getElementById('al-' + id), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     DAYS.forEach((d, i) => { const l = document.createElement('label'); l.className = 'al-day'; const c = document.createElement('input'); c.type = 'checkbox'; c.value = i; l.append(c, document.createTextNode(d)); $a('days').append(l); });
-    const read = () => ({ remote: $a('remote').value, contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
+    const read = () => ({ only: $a('only').checked, remote: $a('remote').value, contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
     const fill = () => { const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); ['contentExt', 'contentInt', 'creativeExt', 'creativeInt', 'lead', 'tone', 'volume', 'style'].forEach((k) => { $a(k).value = c[k]; }); $a('always').value = (c.always || []).join(', '); $a('vol-o').textContent = c.volume + '%'; $a('days').querySelectorAll('input').forEach((x) => { x.checked = (c.days || []).includes(+x.value); }); };
     const fillRemote = () => { const c = Object.assign({ remote: 'chat' }, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $a('remote').value = c.remote || 'chat'; $a('chat-st').textContent = ST.s ? (ST.s.chatApp ? '· connected' : '· not connected yet, alarms go by email') : ''; };
-    AL.fill = () => { fill(); fillRemote(); }; setTimeout(AL.fill, 0);
+    AL.fill = () => { fill(); fillRemote(); const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $a('only').checked = c.only !== false; }; setTimeout(AL.fill, 0);
     $a('push-test').addEventListener('click', async () => {
       try { const r = await post({ action: 'alarmPushTest' }); toast(r.via === 'chat' ? 'Test sent to your Google Chat.' : 'Test sent to your email. ' + (r.note || '')); }
       catch (err) { toast('Test not sent: ' + err.message + (/unknown_action/.test(err.message) ? '. The web app needs the latest Code.gs.' : ''), true); }

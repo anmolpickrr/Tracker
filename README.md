@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Alarms only for listed people (21 Dec 2026, zl):** `alarms.only` (default true): the dashboard alarm (`alListed`) and the closed-dashboard messages (`alarmPush_`) go only to the names in `alarms.always` (Sagun, Abhist); the owner adds names on the Access page.
+
 **Writer view and content reviewers (21 Dec 2026, zk):** `cReviewer()` = owner, Admin or the status switch; `cWriterView(r)` = Content Owner who is neither the designer nor a reviewer: facts show Content status, no design manage, creative link or design note. Writers may set content WIP or Under review; reviewers any status (server: `pm.status` may set any cstatus and skips the Content Owner check for content-only saves).
 
 **Brief panel (21 Dec 2026, zj):** taller (up to 34rem / 58vh), 14.5px text, 1.7 line height, 68ch measure, styled headings, lists and tables (CSS only).

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-alarm-only', date: '2026-12-21', kind: 'improved', who: 'admin', title: 'Delivery alarms only for chosen people',
+    what: 'Delivery alarms now ring only for the people the owner lists.',
+    does: 'For now that is Sagun and Abhist, who get all four alarms with sound, ringing and vibration. Everyone else gets no alarm. The owner can add more names at any time.',
+    how: 'Access, then Delivery alarms: the people list.'
+  },
+  {
     id: '2026-12-21-content-view', date: '2026-12-21', kind: 'improved', who: 'all', title: 'A content-only task view for writers, and review for leads',
     what: 'Content writers now see only their content step in a task. Reviewers can review content in any task.',
     does: 'Writers see the content status, due date and the script doc, with no design details. They can submit or replace the doc (it moves to Under review) or set the content to WIP. The owner, Admins and anyone who can change task status can mark any task\'s content Under review, WIP, Changes (with feedback), Done or Shared.',

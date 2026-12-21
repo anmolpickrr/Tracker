@@ -102,7 +102,7 @@ const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat
 /* Delivery alarms (Dec 2026): the four daily deadlines (IST), how early the alarm rings, the days, and the sound and
    style. Set by the owner on the Access page; every signed-in page reads them from "ver", so a change reaches everyone
    within a minute. The owner and the names in `always` get all four alarms whatever they are assigned. */
-const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], remote: 'chat' };
+const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], remote: 'chat', only: true };
 const ALARM_TONES = ['vintage', 'school', 'chime', 'digital'];
 function alarms_() { const a = settings_().alarms || {}; return Object.assign({}, ALARM_DEFAULTS, a); }
 function alarmsClean_(a, cur) {
@@ -113,6 +113,7 @@ function alarmsClean_(a, cur) {
   if (a.tone != null) { if (ALARM_TONES.indexOf(String(a.tone)) < 0) throw new Error('Unknown ringtone'); n.tone = String(a.tone); }
   if (a.volume != null) { const v = Math.round(Number(a.volume)); if (!(v >= 10 && v <= 100)) throw new Error('Volume is 10 to 100'); n.volume = v; }
   if (a.style != null) { if (['full', 'banner'].indexOf(String(a.style)) < 0) throw new Error('Unknown alarm style'); n.style = String(a.style); }
+  if (a.only != null) n.only = !!a.only;
   if (a.remote != null) { if (['chat', 'email', 'off'].indexOf(String(a.remote)) < 0) throw new Error('Unknown delivery channel'); n.remote = String(a.remote); }
   if (a.always != null) n.always = (Array.isArray(a.always) ? a.always : String(a.always).split(',')).map(function (x) { return clean_(x).slice(0, 40); }).filter(Boolean).slice(0, 20);
   return n;
@@ -1839,7 +1840,8 @@ function alarmPush_(now) {
     const pk = 'ALP_' + day + '_' + k[0], sent = parseJson_(props.getProperty(pk), []);
     users.forEach(function (u) {
       if (sent.indexOf(u.email) >= 0) return;
-      const name = displayName_(u), me = t.resolve(name), owner = isOwner_(u.email), team = owner || always.indexOf(String(name).toLowerCase().split(/\s+/)[0]) >= 0;
+      const name = displayName_(u), me = t.resolve(name), listed = always.indexOf(String(name).toLowerCase().split(/\s+/)[0]) >= 0, owner = isOwner_(u.email), team = owner || listed;
+      if (a.only !== false && !listed) return; // only the listed people get alarms (owner's setting)
       const tasks = alarmTasks_(t, a, k[1], k[2], me ? me.name : name, team, owner);
       if (!tasks.length && !team) return;
       const via = alarmDeliver_(u, alarmText_(k[1], k[2], a[k[0]], Math.max(0, hhmm_(a[k[0]]) - mins), tasks, team), '⏰ ' + k[1] + ' (' + k[2] + ') delivery due at ' + a[k[0]] + ' · Creative Ops', a.remote);
