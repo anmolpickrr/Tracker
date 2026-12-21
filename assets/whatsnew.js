@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-brief-read', date: '2026-12-21', kind: 'improved', who: 'all', title: 'Briefs are easier to read',
+    what: 'The brief panel in a task is now taller and easier to read.',
+    does: 'It shows about twice as much of the brief before you need to scroll, with larger text, more line spacing, clearer headings and lists, and lines that are not too long.',
+    how: 'Open any task with a brief.'
+  },
+  {
     id: '2026-12-21-content-writers', date: '2026-12-21', kind: 'new', who: 'all', title: 'Content writers submit and track their own content',
     what: 'Content writers can now submit their own content, and reviewers can leave feedback on it.',
     does: 'Your content tasks show by status in My work. Submitting or replacing a content doc link moves it to Under review. Reviewers can mark it Changes (with feedback), Done or Shared, and you get a notification. Each task shows its submission history and the latest feedback.',

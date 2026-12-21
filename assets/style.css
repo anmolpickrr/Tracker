@@ -5965,3 +5965,14 @@ body.su-dragging .su.drop-no { opacity: .6; }
 .mw-ctiles { margin: 4px 0 12px; }
 .mw-ctiles .mw-tile { padding: 10px 12px; border-radius: 16px; }
 .mw-ctiles .mw-tile b { font-size: 22px; }
+/* Brief panel: taller and easier to read (Dec 2026) */
+#editor .ed-brief-body { max-height: min(34rem, 58vh); padding: 18px 22px; font-size: 14.5px; line-height: 1.7; }
+#editor .ed-brief-doc { max-width: 68ch; }
+#editor .ed-brief-doc p { margin: 0 0 .7em; }
+#editor .ed-brief-doc h1, #editor .ed-brief-doc h2, #editor .ed-brief-doc h3 { font-size: 16px; line-height: 1.35; margin: 1em 0 .4em; }
+#editor .ed-brief-doc h1:first-child, #editor .ed-brief-doc h2:first-child, #editor .ed-brief-doc h3:first-child { margin-top: 0; }
+#editor .ed-brief-doc ul, #editor .ed-brief-doc ol { padding-left: 1.3em; margin: 0 0 .7em; }
+#editor .ed-brief-doc li { margin: .2em 0; }
+#editor .ed-brief-doc table { border-collapse: collapse; margin: .4em 0 .8em; }
+#editor .ed-brief-doc td, #editor .ed-brief-doc th { border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; }
+@media (max-width: 560px) { #editor .ed-brief-body { max-height: 60vh; padding: 14px 16px; font-size: 14px; } }
