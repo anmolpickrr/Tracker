@@ -30,6 +30,9 @@
   const isOwner = () => A.mode === 'key' || !!(A.user && A.user.owner);
   // Access management, the activity log and live team activity: the owner and everyone with the Admin role.
   const isAdmin = () => isOwner() || !!(A.user && A.user.role === 'Admin');
+  // an element added in a recent release, or a detached stand-in when an older cached page does not have it yet
+  const $s = (id) => document.getElementById(id) || Object.assign(document.createElement(/note|cnote$/.test(id) ? 'textarea' : 'div'), { hidden: true });
+  const $as = (id) => $s('al-' + id);
   const perm = (k) => A.mode === 'key' || !!(A.user && (A.user.owner || (A.user.perms ? !!A.user.perms[k] : (k === 'edit' ? RANK[A.user.role] >= 2 : k === 'export' || k === 'fasty' ? true : RANK[A.user.role] >= 3))));
   const pageOk = (t) => { if (t === 'whatsnew') return true; if (t === 'creatives') t = 'tasks'; /* Creatives shows the same tasks as Tasks: same access */ /* What's new is for everyone, whatever their role */ if (t === 'studio') return false; /* the Studio page is retired (Nov 2026): the Hall of Fame lives beside the clock */ if (A.mode !== 'auth' || !A.user) return t !== 'notes' && t !== 'mine' && t !== 'access' && t !== 'issues'; if (t === 'access') return isAdmin(); if (t === 'issues' && isAdmin()) return true; if (A.user.owner) return true; const pg = A.user.perms && A.user.perms.pages; return pg ? pg.includes(t) : (t !== 'health' || RANK[A.user.role] >= 3); };
   if (TABS.includes(location.hash.slice(1))) P.tab = location.hash.slice(1);
@@ -474,6 +477,10 @@
       return 'later';
     };
     let memo = { rows: null, team: null, key: '', out: null };
+    const ownScope = () => A.mode === 'auth' && !!A.user && !isAdmin() && !!A.user.perms && A.user.perms.scope !== 'all';
+    // a task is mine when I am its designer or one of its Content Owners (same names the server matches)
+    const isMineRow = (r) => { const me = String((typeof myDesigner === 'function' && myDesigner()) || (A.user && A.user.name) || '').toLowerCase().trim(); if (!me) return false; const f = me.split(/\s+/)[0];
+      return r.list.some((n) => n.toLowerCase() === me || n.toLowerCase().split(/\s+/)[0] === f && n.toLowerCase().startsWith(me)) || String(r.owner || '').toLowerCase().split(/[\s,;&\/+|]+/).includes(f); };
     const status = () => dash.data('tasks').status;
     const all = () => (S.status === 'ok' ? S.tasks : null);
     // rows(): tasks with the page filters applied. rows(true): every task (briefings and reminders ignore filters).
@@ -481,7 +488,7 @@
     const rows = (unfiltered) => {
       const a = all(); if (!a) return null;
       const p0 = dash.params(), use = fUsed(p0.tab || 'today'), p = unfiltered ? { src: '', designer: '', brand: '', type: '' } : { src: use.includes('src') ? p0.src : '', designer: use.includes('designer') ? p0.designer : '', brand: use.includes('brand') ? p0.brand : '', type: use.includes('type') ? p0.type : '' }, tm = team();
-      const key = [p.src, p.designer, p.brand, p.type, today(), p0.tab, unfiltered].join('|');
+      const key = [p.src, p.designer, p.brand, p.type, today(), p0.tab, unfiltered, ownScope()].join('|');
       if (memo.rows === a && memo.team === tm && memo.key === key) return memo.out;
       const t = today(), out = [];
       for (const r0 of a) {
@@ -492,6 +499,8 @@
         if (p.designer && (p.designer === '__none' ? list.length : !list.includes(p.designer))) continue;
         const r = Object.assign({}, r0, { list, designers: list.join(' + '), owner: maskText(r0.owner) });
         r.due = due(r, t);
+        // (Dec 2026) people who see "only their own tasks" get every task for the view-only Tasks page; everywhere else they still see only their own
+        if (ownScope() && (p0.tab || 'today') !== 'tasks' && !isMineRow(r)) continue;
         // the Creative Head's own tasks arrive anonymised ("Private"): counted in totals, never listed
         if (list.includes('Private')) { r.private = true; r.list = []; r.designers = ''; if (!PRIV_TABS.has(p0.tab || 'today') || unfiltered === 'list') continue; }
         out.push(r);
@@ -4103,8 +4112,10 @@
       // the creative link; rescheduling and reassigning are for Admins only.
       // Each task field is its own permission (set per person on the Access page; Admins have all of them):
       // status, Design ETA (open work), delivery date (the date of completed work), designer, requirement details.
-      const canSt = perm('status'), canLink = perm('links'), canBrief = perm('briefs'), done = !!(r.done || r.group === 'rejected');
-      const canDate = done ? perm('delivery') : perm('eta'), canAssign = perm('assign'), canDet = perm('details');
+      // (Dec 2026) someone else's task, for people who only manage their own: view-only (brief and links to look at, nothing to change)
+      const ro = A.mode === 'auth' && !!A.user && !isAdmin() && !!A.user.perms && A.user.perms.scope !== 'all' && !amDesigner(r) && !amOwner(r);
+      const canSt = !ro && perm('status'), canLink = !ro && perm('links'), canBrief = A.mode === 'auth' || perm('briefs'), done = !!(r.done || r.group === 'rejected');
+      const canDate = !ro && (done ? perm('delivery') : perm('eta')), canAssign = !ro && perm('assign'), canDet = !ro && perm('details');
       const edit = canSt || canDate || canAssign || canDet, resch = canDate;
       $('ed-status').disabled = !canSt; $('ed-qty').disabled = !canDet; if (!canDet) $('ed-priority').disabled = true;
       $('ed-eta').disabled = !canDate; $('ed-eta').title = canDate ? '' : done ? 'You cannot change the delivery date of this task' : 'You cannot change the Design ETA';
@@ -4362,7 +4373,7 @@
     const amDesigner = (r) => !!meName() && (r.list || []).some((n) => n.toLowerCase() === meName().toLowerCase());
     // Content reviewers: the owner, Admins and anyone with the status switch (Sagun, Abhist). A writer's view of a task:
     // its Content Owner who is not its designer and not a reviewer sees only the content step, nothing about design.
-    const cReviewer = () => A.mode !== 'auth' || isAdmin() || perm('status');
+    const cReviewer = () => A.mode !== 'auth' || isAdmin() || (perm('status') && !!A.user && !!A.user.perms && A.user.perms.scope === 'all');
     const cWriterView = (r) => A.mode === 'auth' && !cReviewer() && amOwner(r) && !amDesigner(r);
     const CS_LABEL = { 'UNDER REVIEW': 'Under review', PENDING: 'Under review', WIP: 'WIP', CHANGES: 'Changes', DONE: 'Done', SHARED: 'Shared', TBP: 'Pending', 'INCOMPLETE BRIEF': 'Brief incomplete', HOLD: 'On hold' };
     /* Links: each one is a row. Missing = highlighted, with its input open. Added = a quiet row with the link's
@@ -4399,25 +4410,25 @@
       // writers submit (always Under review); Admins review: pick a status, with feedback for Changes
       // reviewers: every content status; writers: WIP or Under review (submitting a link always means Under review)
       const rev = adm && A.mode === 'auth';
-      $('ed-cst').hidden = false; $('ed-cst-auto').hidden = rev;
+      $s('ed-cst').hidden = false; $s('ed-cst-auto').hidden = rev;
       box.querySelectorAll('input[name="ed-cst"]').forEach((i) => { i.parentElement.hidden = !rev && !['WIP', 'Under review'].includes(i.value); });
       const cur = { 'UNDER REVIEW': 'Under review', PENDING: 'Under review', WIP: 'WIP', CHANGES: 'Changes', DONE: 'Done', SHARED: 'Shared' }[cs] || 'Under review';
-      box.querySelector('input[name="ed-cst"][value="' + cur + '"]').checked = true; $('ed-cnote').value = ''; $('ed-cnote-l').hidden = !(adm && A.mode === 'auth' && cur === 'Changes');
-      if (!rev && !['WIP', 'Under review'].includes(cur)) box.querySelector('input[name="ed-cst"][value="Under review"]').checked = true;
+      (box.querySelector('input[name="ed-cst"][value="' + cur + '"]') || {}).checked = true; $s('ed-cnote').value = ''; $s('ed-cnote-l').hidden = !(adm && A.mode === 'auth' && cur === 'Changes');
+      if (!rev && !['WIP', 'Under review'].includes(cur)) (box.querySelector('input[name="ed-cst"][value="Under review"]') || {}).checked = true;
       $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Save' : 'Submit';
       box.classList.add('is-editing'); // the status choice and the link field are always open
       cHist(r);
     }
     // Submission history and the latest feedback, from the Content log (newest first)
     async function cHist(r) {
-      const fb = $('ed-cfb'), dt = $('ed-chist'); fb.hidden = true; dt.hidden = true; if (A.mode !== 'auth' || !r.id) return;
+      const fb = $s('ed-cfb'), dt = $s('ed-chist'); fb.hidden = true; dt.hidden = true; if (A.mode !== 'auth' || !r.id) return;
       let b = null; try { b = await callApi({ action: 'contentLog', id: r.id }, true); } catch (e) { return; }
       if (!b || !b.ok || current !== r) return;
       const items = b.items || [], when = (x) => x.at ? new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
       const ch = items.find((x) => x.status && x.status !== 'Under review'), csNow = String(r.content_status || '').toUpperCase();
       if (ch && ch.status === 'Changes' && /CHANGE|REVISION/.test(csNow)) { fb.replaceChildren(el('b', '', 'Changes requested by ' + ch.by), el('span', '', ch.note || 'No details given.'), el('small', '', when(ch))); fb.hidden = false; }
       if (!items.length) return;
-      $('ed-chist-n').textContent = items.length; const ol = $('ed-chist-l'); ol.replaceChildren();
+      $s('ed-chist-n').textContent = items.length; const ol = $s('ed-chist-l'); ol.replaceChildren();
       items.forEach((x) => {
         const li = document.createElement('li'); const top = el('div', '', ''); top.append(el('b', '', x.link ? (x.status === 'Under review' ? 'Submitted' : 'Link saved · ' + x.status) : x.status || 'Updated'), el('small', '', x.by + ' · ' + when(x)));
         li.append(top);
@@ -4427,7 +4438,7 @@
       });
       dt.hidden = false;
     }
-    document.addEventListener('change', (e) => { if (e.target && e.target.name === 'ed-cst') $('ed-cnote-l').hidden = e.target.value !== 'Changes'; });
+    document.addEventListener('change', (e) => { if (e.target && e.target.name === 'ed-cst') $s('ed-cnote-l').hidden = e.target.value !== 'Changes'; });
     function wsLink(r, can, canSt) {
       const box = $('ed-link-box'), adm = A.mode !== 'auth' || isAdmin();
       // content writers who are not the designer see only their content step
@@ -4470,11 +4481,11 @@
     linkSave('ed-file-save', 'ed-file', 'file', () => 'Open File link saved to the sheet');
     $('ed-content-save').addEventListener('click', () => {
       const r = current; if (!r) return;
-      const v = $('ed-content').value.trim(), rev = $('ed-cst-auto').hidden, st0 = (document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Under review', st = v && !rev ? 'Under review' : st0;
-      const note = rev && st === 'Changes' ? $('ed-cnote').value.trim() : '';
+      const v = $('ed-content').value.trim(), rev = $s('ed-cst-auto').hidden, st0 = (document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Under review', st = v && !rev ? 'Under review' : st0;
+      const note = rev && st === 'Changes' ? $s('ed-cnote').value.trim() : '';
       if (v && !/^https:\/\/\S+\.\S+/i.test(v)) { $('ed-msg').textContent = 'Paste a full link that starts with https://'; $('ed-content').focus(); return; }
       if (!v && !rev && st === 'Under review' && !/^https?:/i.test(r.brief || '')) { $('ed-msg').textContent = 'Paste your script or content doc link to send it for review.'; $('ed-content').focus(); return; }
-      if (rev && st === 'Changes' && !note) { $('ed-msg').textContent = 'Say what should change, so the writer knows.'; $('ed-cnote').focus(); return; }
+      if (rev && st === 'Changes' && !note) { $('ed-msg').textContent = 'Say what should change, so the writer knows.'; $s('ed-cnote').focus(); return; }
       const fields = v ? { brief: v, cstatus: st } : { cstatus: st };
       $('ed-msg').textContent = ''; dlgE.close();
       saveInBackground(r, fields, before, v ? (rev ? 'Content link saved and marked ' + st : 'Content submitted: now Under review') : 'Content marked ' + st + (note ? ' with your feedback' : ''), note ? { note } : undefined);
@@ -6711,11 +6722,11 @@
     const f = document.getElementById('al-form'); if (!f) return;
     const $a = (id) => document.getElementById('al-' + id), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     DAYS.forEach((d, i) => { const l = document.createElement('label'); l.className = 'al-day'; const c = document.createElement('input'); c.type = 'checkbox'; c.value = i; l.append(c, document.createTextNode(d)); $a('days').append(l); });
-    const read = () => ({ only: $a('only').checked, remote: $a('remote').value, contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
+    const read = () => ({ only: $as('only').checked, remote: $as('remote').value, contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
     const fill = () => { const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); ['contentExt', 'contentInt', 'creativeExt', 'creativeInt', 'lead', 'tone', 'volume', 'style'].forEach((k) => { $a(k).value = c[k]; }); $a('always').value = (c.always || []).join(', '); $a('vol-o').textContent = c.volume + '%'; $a('days').querySelectorAll('input').forEach((x) => { x.checked = (c.days || []).includes(+x.value); }); };
-    const fillRemote = () => { const c = Object.assign({ remote: 'chat' }, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $a('remote').value = c.remote || 'chat'; $a('chat-st').textContent = ST.s ? (ST.s.chatApp ? '· connected' : '· not connected yet, alarms go by email') : ''; };
-    AL.fill = () => { fill(); fillRemote(); const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $a('only').checked = c.only !== false; }; setTimeout(AL.fill, 0);
-    $a('push-test').addEventListener('click', async () => {
+    const fillRemote = () => { const c = Object.assign({ remote: 'chat' }, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $as('remote').value = c.remote || 'chat'; $as('chat-st').textContent = ST.s ? (ST.s.chatApp ? '· connected' : '· not connected yet, alarms go by email') : ''; };
+    AL.fill = () => { fill(); fillRemote(); const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $as('only').checked = c.only !== false; }; setTimeout(AL.fill, 0);
+    $as('push-test').addEventListener('click', async () => {
       try { const r = await post({ action: 'alarmPushTest' }); toast(r.via === 'chat' ? 'Test sent to your Google Chat.' : 'Test sent to your email. ' + (r.note || '')); }
       catch (err) { toast('Test not sent: ' + err.message + (/unknown_action/.test(err.message) ? '. The web app needs the latest Code.gs.' : ''), true); }
     });

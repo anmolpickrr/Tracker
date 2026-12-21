@@ -60,6 +60,7 @@ function permsOf_(u) {
   p.hof = o.hof === 'award' || o.hof === 'edit' ? o.hof : '';
   if (Array.isArray(o.pages) && !o.studioSet && p.pages.indexOf('studio') < 0) p.pages.push('studio'); // Studio (Nov 2026) is on until the owner turns it off
   if (p.pages.indexOf('mine') < 0) p.pages.unshift('mine'); // everyone keeps their own work page
+  if (p.pages.indexOf('tasks') < 0) p.pages.push('tasks'); // everyone sees every task on the Tasks page, view-only (Dec 2026)
   return p;
 }
 function cleanPerms_(o) {
@@ -79,7 +80,7 @@ function allowed_(u, action) {
   if (ADMIN_ONLY[action]) return isAdminUser_(u);
   const p = permsOf_(u);
   if (action === 'updateTask') return true; // every field is checked in the updateTask handler and updateTask_ (a Content Owner may submit their own content link without other switches, Dec 2026)
-  if (action === 'brief') return !!p.briefs;
+  if (action === 'brief') return true; // everyone may read any task's brief or script, view-only (Dec 2026)
   // Issues: Admins, or anyone given the section (View) and, to retry and resolve, Edit (issueFix)
   if (action === 'issues') return isAdminUser_(u) || p.pages.indexOf('issues') >= 0;
   if (action === 'issueAct') return isAdminUser_(u) || (p.pages.indexOf('issues') >= 0 && !!p.issueFix);
@@ -492,7 +493,7 @@ function doPost(e) {
     if (body.action === 'alarmPushTest') return json_(alarmPushTest_(user));
     if (body.action === 'contentLog') return json_(contentLog_(body, user));
     if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '', chatApp: chatAppKey_() ? 'set' : '', alarms: Object.assign({}, ALARM_DEFAULTS, st.alarms || {}) }) }); }
-    if (body.action === 'data') { const pm = permsOf_(user), age = Math.max(30, Math.min(900, Number(body.maxAge) || 0)) || 0; return text_(privateText_(pm.scope === 'own' ? ownDataText_(user, !!body.fresh, body.maxAge ? age : 0) : dataText_(!!body.fresh, body.maxAge ? age : 0), user)); }
+    if (body.action === 'data') { const pm = permsOf_(user), age = Math.max(30, Math.min(900, Number(body.maxAge) || 0)) || 0; return text_(privateText_(dataText_(!!body.fresh, body.maxAge ? age : 0), user)); } // (Dec 2026) everyone gets every task for the view-only Tasks page; the page shows own-scope people only their own elsewhere, and edits stay limited to their own tasks
     if (body.action === 'health') return json_(health_());
     if (body.action === 'users') { let all = null; try { all = JSON.parse(dataText_(false)); } catch (e) { all = null; } return json_({ ok: true, users: users_().list.map(function (u) { return publicUser_(u, all); }), you: user.email, owners: owners_() }); }
     if (body.action === 'audit') return json_(auditRead_(body));
@@ -895,7 +896,7 @@ function brief_(body, user) {
   if (!(row >= 2 && row <= lastRow && idAt(row) === id)) { const ids = sheet.getRange(2, c.id + 1, Math.max(1, lastRow - 1), 1).getDisplayValues(); row = 0; for (let i = 0; i < ids.length; i++) if (clean_(ids[i][0]) === id) { row = i + 2; break; } }
   if (!row) return { ok: false, error: 'ID ' + id + ' was not found in the sheet.' };
   const pm = permsOf_(user);
-  if (!isAdminUser_(user) && pm.scope !== 'all' && !ownMatcher_(user)(sheet.getRange(row, c.designer + 1).getDisplayValue(), c.owner >= 0 ? sheet.getRange(row, c.owner + 1).getDisplayValue() : '')) return { ok: false, error: 'This task is not assigned to you.' };
+  // (Dec 2026) any task's brief can be read by everyone signed in: view-only; the owner's private work stays private
   if (!isOwner_(user.email) && ownerOnly_(sheet.getRange(row, c.designer + 1).getDisplayValue())) return { ok: false, error: 'This task is private.' };
   if (c.brief < 0) return { ok: false, error: 'No Creative Brief column in this sheet.' };
   let url = clean_(cellUrl_(sheet.getRange(row, c.brief + 1))); // a label with the link behind it counts as the link

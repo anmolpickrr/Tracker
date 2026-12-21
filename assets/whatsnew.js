@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-tasks-view', date: '2026-12-21', kind: 'new', who: 'all', title: 'Everyone can see every task',
+    what: 'Everyone now has the Tasks page, with every task in it.',
+    does: 'You can open any task to read its brief or script and see its creative links, whoever it belongs to. Other people\'s tasks are view-only, and what you can change on your own tasks is the same as before.',
+    how: 'Tasks, in the left panel.'
+  },
+  {
     id: '2026-12-21-alarm-silent', date: '2026-12-21', kind: 'fixed', who: 'all', title: 'Delivery alarms are silent unless you are on the list',
     what: 'Delivery alarms could still ring on dashboards that were opened before the last update.',
     does: 'Now only Sagun and Abhist get delivery alarms, even on dashboards that were already open. Open dashboards also pick up updates on their own again.',
