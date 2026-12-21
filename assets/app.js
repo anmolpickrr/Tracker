@@ -885,7 +885,7 @@
     if (!BUILD || document.visibilityState !== 'visible') return;
     let v = '';
     try { const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; v = (await r.text()).trim(); } catch (e) { return; }
-    if (!/^\d{8}[a-z]?$/.test(v) || v <= BUILD) return; // only ever move forward
+    if (!/^\d{8}[a-z]{0,3}$/.test(v) || v <= BUILD) return; // only ever move forward
     REL.next = v;
     let tried = ''; try { tried = sessionStorage.getItem('co.reloadFor') || ''; } catch (e) { /* ignore */ }
     // Never reload under someone's eyes (it loses their place): a small "Update ready" button waits in the header, and

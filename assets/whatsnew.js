@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-alarm-silent', date: '2026-12-21', kind: 'fixed', who: 'all', title: 'Delivery alarms are silent unless you are on the list',
+    what: 'Delivery alarms could still ring on dashboards that were opened before the last update.',
+    does: 'Now only Sagun and Abhist get delivery alarms, even on dashboards that were already open. Open dashboards also pick up updates on their own again.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-21-alarm-only', date: '2026-12-21', kind: 'improved', who: 'admin', title: 'Delivery alarms only for chosen people',
     what: 'Delivery alarms now ring only for the people the owner lists.',
     does: 'For now that is Sagun and Abhist, who get all four alarms with sound, ringing and vibration. Everyone else gets no alarm. The owner can add more names at any time.',

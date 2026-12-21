@@ -104,6 +104,16 @@ const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat
    within a minute. The owner and the names in `always` get all four alarms whatever they are assigned. */
 const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], remote: 'chat', only: true };
 const ALARM_TONES = ['vintage', 'school', 'chime', 'digital'];
+/* The alarm settings one person's dashboard gets: people who are not listed (while "only listed people" is on) get no
+   alarm days, so even a dashboard still running older code stays silent. */
+function alarmsFor_(user, set) {
+  const a = Object.assign({}, ALARM_DEFAULTS, (set || settings_()).alarms || {});
+  if (a.only === false) return a;
+  const f = function (x) { return String(x || '').toLowerCase().split(/[\s@.]+/)[0]; };
+  const mine = [f(displayName_(user)), f(user.name), f(user.email)].filter(Boolean);
+  const listed = (a.always || []).some(function (n) { return mine.indexOf(f(n)) >= 0; });
+  return listed ? a : Object.assign({}, a, { days: [], off: true });
+}
 function alarms_() { const a = settings_().alarms || {}; return Object.assign({}, ALARM_DEFAULTS, a); }
 function alarmsClean_(a, cur) {
   const n = Object.assign({}, cur);
@@ -457,7 +467,7 @@ function doPost(e) {
     }
     if (body.action === 'ver') {
       const set = settings_();
-      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: Object.assign({}, ALARM_DEFAULTS, set.alarms || {}), presenceOn: set.presence, orderVer: PropertiesService.getScriptProperties().getProperty('ORDER_VER') || '', assist: assistStatus_() };
+      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: alarmsFor_(user, set), presenceOn: set.presence, orderVer: PropertiesService.getScriptProperties().getProperty('ORDER_VER') || '', assist: assistStatus_() };
       if (set.presence) presenceBeat_(user, body.at);
       if (isAdminUser_(user)) { out.pending = users_().list.filter(function (u) { return u.status === 'Pending'; }).length; if (set.presence) out.presence = presenceList_(); }
       return json_(out);
@@ -1155,7 +1165,7 @@ function appPage_(page) {
   let ver = C0.get('pagever');
   if (!ver) { try { const r = UrlFetchApp.fetch(PAGES_URL + 'version.txt?t=' + Date.now(), { muteHttpExceptions: true }); if (r.getResponseCode() === 200) { ver = r.getContentText().trim(); C0.put('pagever', ver, 60); } } catch (e) { ver = ''; } }
   const built = (html.match(/name="co-build" content="([0-9a-z]+)"/) || [])[1] || '';
-  if (!html || (ver && /^\d{8}[a-z]?$/.test(ver) && built !== ver)) html = appPageWarm_() || html;
+  if (!html || (ver && /^\d{8}[a-z]{0,3}$/.test(ver) && built !== ver)) html = appPageWarm_() || html;
   if (!html) return HtmlService.createHtmlOutput('<p style="font:16px sans-serif;padding:40px">The dashboard could not be loaded from GitHub Pages. Reload in a minute.</p>');
   let url = ''; try { url = ScriptApp.getService().getUrl(); } catch (e) { url = ''; }
   html = html
