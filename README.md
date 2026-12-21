@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Alarms when the dashboard is closed (21 Dec 2026, zg):** `alarmPush_` runs in `remindersTick` (every 10 min). 10–20 min before each deadline it sends each approved person their tasks (owner and the Always names get the team list) as a Google Chat DM from the Tracker Chat app (service-account key in Script property `CHAT_APP_KEY`); if Chat cannot reach someone, or it is not connected, it emails them. Once a day per person per deadline (`ALP_` properties). Owner setting `alarms.remote`: chat | email | off; `alarmPushTest` sends the owner a test. Setup: `docs/alarm-setup.md`.
+
 **Notifications panel fix (21 Dec 2026, zf):** expanding Sounds & music no longer lets the notification list overlap the settings; the footer scrolls on its own.
 
 **Delivery alarms (21 Dec 2026, ze):**

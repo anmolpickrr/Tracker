@@ -29,7 +29,7 @@ const ROLES = { Viewer: 1, Editor: 2, Admin: 3 };
  * which pages they see, and whether they can edit tasks, download data, see workload estimates and other people's
  * work, manage the team list and use Fasty, and whether they see all tasks or only their own. */
 const PAGE_KEYS = ['mine', 'today', 'standup', 'tasks', 'notes', 'team', 'reports', 'brands', 'studio', 'health', 'issues'];
-const OWNER_ONLY = { settings: 1, saveSettings: 1, domainRuleSave: 1 };
+const OWNER_ONLY = { alarmPushTest: 1, settings: 1, saveSettings: 1, domainRuleSave: 1 };
 // The owner and everyone with the Admin role manage access and see the activity log and live team activity.
 const ADMIN_ONLY = { users: 1, setAccess: 1, audit: 1 };
 function isAdminUser_(u) { return !!u && (u.owner || isOwner_(u.email) || u.role === 'Admin'); }
@@ -95,14 +95,14 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
+const NEEDS = { alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
 /* Delivery alarms (Dec 2026): the four daily deadlines (IST), how early the alarm rings, the days, and the sound and
    style. Set by the owner on the Access page; every signed-in page reads them from "ver", so a change reaches everyone
    within a minute. The owner and the names in `always` get all four alarms whatever they are assigned. */
-const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'] };
+const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], remote: 'chat' };
 const ALARM_TONES = ['vintage', 'school', 'chime', 'digital'];
 function alarms_() { const a = settings_().alarms || {}; return Object.assign({}, ALARM_DEFAULTS, a); }
 function alarmsClean_(a, cur) {
@@ -113,6 +113,7 @@ function alarmsClean_(a, cur) {
   if (a.tone != null) { if (ALARM_TONES.indexOf(String(a.tone)) < 0) throw new Error('Unknown ringtone'); n.tone = String(a.tone); }
   if (a.volume != null) { const v = Math.round(Number(a.volume)); if (!(v >= 10 && v <= 100)) throw new Error('Volume is 10 to 100'); n.volume = v; }
   if (a.style != null) { if (['full', 'banner'].indexOf(String(a.style)) < 0) throw new Error('Unknown alarm style'); n.style = String(a.style); }
+  if (a.remote != null) { if (['chat', 'email', 'off'].indexOf(String(a.remote)) < 0) throw new Error('Unknown delivery channel'); n.remote = String(a.remote); }
   if (a.always != null) n.always = (Array.isArray(a.always) ? a.always : String(a.always).split(',')).map(function (x) { return clean_(x).slice(0, 40); }).filter(Boolean).slice(0, 20);
   return n;
 }
@@ -477,7 +478,8 @@ function doPost(e) {
     if (body.action === 'folderFiles') return json_(folderFiles_(body));
     if (body.action === 'packages') return json_(pkgList_());
     if (body.action === 'pricing') return json_(pricingGet_());
-    if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '', alarms: Object.assign({}, ALARM_DEFAULTS, st.alarms || {}) }) }); }
+    if (body.action === 'alarmPushTest') return json_(alarmPushTest_(user));
+    if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '', chatApp: chatAppKey_() ? 'set' : '', alarms: Object.assign({}, ALARM_DEFAULTS, st.alarms || {}) }) }); }
     if (body.action === 'data') { const pm = permsOf_(user), age = Math.max(30, Math.min(900, Number(body.maxAge) || 0)) || 0; return text_(privateText_(pm.scope === 'own' ? ownDataText_(user, !!body.fresh, body.maxAge ? age : 0) : dataText_(!!body.fresh, body.maxAge ? age : 0), user)); }
     if (body.action === 'health') return json_(health_());
     if (body.action === 'users') { let all = null; try { all = JSON.parse(dataText_(false)); } catch (e) { all = null; } return json_({ ok: true, users: users_().list.map(function (u) { return publicUser_(u, all); }), you: user.email, owners: owners_() }); }
@@ -1751,6 +1753,7 @@ function remindersTick() {
   const props = PropertiesService.getScriptProperties(), set = settings_();
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return;
   try {
+    try { alarmPush_(now); } catch (e) { console.log('alarm push: ' + e); }
     ['morning', 'evening'].forEach(function (k) {
       const at = hhmm_(set[k]); if (at == null) return;
       const key = 'SENT_' + k.toUpperCase();
@@ -1766,6 +1769,85 @@ function remindersTick() {
     try { dayPlanTick_(day, mins); persistent_('jobs|dayplan', false); issueResolveKey_('Stand-up|Day plan could not be saved'); } catch (e) { console.log('day plan: ' + e); if (persistent_('jobs|dayplan', true, transient_(e.message || e) ? 3 : 1)) issueLog_('Stand-up', 'Day plan could not be saved', String(e.message || e), 'schedule'); }
     try { serverChecks_(); } catch (e) { console.log('checks: ' + e); }
   } finally { lock.releaseLock(); }
+}
+/* ================= Delivery alarms when the dashboard is closed (Dec 2026) =================
+   Every 10 minutes (remindersTick) the server checks the owner's alarm settings. 10 to 20 minutes before each deadline
+   it sends every person the tasks they hold for it as a Google Chat direct message from the Tracker's Chat app, which
+   Chat shows as a desktop and phone notification with its own sound, whether or not the dashboard is open. The owner,
+   and the "Always ring for" names, get the whole team's list. When the Chat app is not connected, or Chat cannot reach
+   someone (the app is not installed for them), that person gets an email instead. Each person gets each alarm once a day.
+   Set-up (once, by the Workspace admin): docs/alarm-setup.md. The Chat app's service-account key is kept only in Script
+   properties (CHAT_APP_KEY), never in the code. */
+const ALARM_KINDS_ = [['contentExt', 'Content', 'External'], ['contentInt', 'Content', 'Internal'], ['creativeExt', 'Creative', 'External'], ['creativeInt', 'Creative', 'Internal']];
+function chatAppKey_() { try { const k = PropertiesService.getScriptProperties().getProperty('CHAT_APP_KEY'); return k ? JSON.parse(k) : null; } catch (e) { return null; } }
+function chatAppToken_() {
+  const c = CacheService.getScriptCache(), hit = c.get('chatapp_tok'); if (hit) return hit;
+  const key = chatAppKey_(); if (!key || !key.private_key || !key.client_email) throw new Error('Chat app not connected');
+  const b64 = function (x) { return Utilities.base64EncodeWebSafe(x).replace(/=+$/, ''); }, now = Math.floor(Date.now() / 1000);
+  const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), claim = b64(JSON.stringify({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/chat.bot', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 }));
+  const sig = b64(Utilities.computeRsaSha256Signature(head + '.' + claim, key.private_key));
+  const r = UrlFetchApp.fetch('https://oauth2.googleapis.com/token', { method: 'post', payload: { grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + claim + '.' + sig }, muteHttpExceptions: true });
+  const j = JSON.parse(r.getContentText() || '{}'); if (!j.access_token) throw new Error('Chat sign-in failed: ' + (j.error_description || j.error || r.getResponseCode()));
+  c.put('chatapp_tok', j.access_token, 3000); return j.access_token;
+}
+/* Sends text to a person's direct message with the Chat app. Returns '' when sent, or the reason it was not. */
+function chatAppSend_(email, text) {
+  try {
+    const tok = chatAppToken_(), h = { Authorization: 'Bearer ' + tok };
+    const f = UrlFetchApp.fetch('https://chat.googleapis.com/v1/spaces:findDirectMessage?name=' + encodeURIComponent('users/' + email), { headers: h, muteHttpExceptions: true });
+    if (f.getResponseCode() !== 200) return f.getResponseCode() === 404 ? 'the Tracker Chat app is not installed for ' + email : 'Chat said ' + f.getResponseCode();
+    const sp = JSON.parse(f.getContentText()).name;
+    const m = UrlFetchApp.fetch('https://chat.googleapis.com/v1/' + sp + '/messages', { method: 'post', contentType: 'application/json; charset=UTF-8', headers: h, payload: JSON.stringify({ text: text }), muteHttpExceptions: true });
+    return m.getResponseCode() === 200 ? '' : 'Chat said ' + m.getResponseCode();
+  } catch (e) { return String(e.message || e); }
+}
+function alarmTasks_(t, a, kind, cls, name, team, owner) {
+  const today = Utilities.formatDate(new Date(), IST, 'yyyy-MM-dd'), first = String(name || '').toLowerCase().split(/\s+/)[0];
+  return t.tasks.filter(function (r) {
+    if (!(r.eta && r.eta <= today && (r.source === 'Paid' ? 'External' : 'Internal') === cls)) return false;
+    if (!owner && ownerOnly_(r.designers || '')) return false;
+    if (kind === 'Creative') return r.open && (team || r.list.indexOf(name) >= 0);
+    const cs = String(r.content_status || '').trim().toUpperCase(); if (!cs || /^(DONE|COMPLETED?|APPROVED|SHARED|SENT|HOLD|ON HOLD|PAUSED)$/.test(cs) || r.group === 'dropped') return false;
+    if (team) return true;
+    return String(r.owner || '').toLowerCase().split(/\s*(?:,|;|&|\/|\+|\n|\r|\|| and )\s*/).some(function (o) { return o && (o === String(name).toLowerCase() || o.split(/\s+/).indexOf(first) >= 0); });
+  });
+}
+function alarmText_(kind, cls, time, lead, tasks, team) {
+  const lines = tasks.slice(0, 12).map(function (r) { return '• ' + (r.id ? r.id + ' · ' : '') + (r.brand || '') + (r.topic ? ' · ' + String(r.topic).slice(0, 60) : '') + (team && r.list && r.list.length ? ' (' + r.list.join(', ') + ')' : ''); });
+  return '⏰ *' + kind + ' delivery (' + cls + ') due at ' + time + '*, in about ' + lead + ' minutes.\n' + (tasks.length ? (team ? 'Team' : 'Yours') + ': ' + tasks.length + (tasks.length === 1 ? ' task' : ' tasks') + '\n' + lines.join('\n') + (tasks.length > 12 ? '\n+' + (tasks.length - 12) + ' more' : '') : 'Nothing is due for this deadline right now.') + '\nOpen the tracker: ' + CONFIG.access.dashboardUrl;
+}
+function alarmDeliver_(u, text, subject, mode) {
+  if (mode === 'chat' && chatAppKey_()) { const why = chatAppSend_(u.email, text); if (!why) return 'chat'; console.log('alarm chat ' + u.email + ': ' + why); }
+  try { MailApp.sendEmail({ to: u.email, subject: subject, body: text.replace(/\*/g, ''), name: 'Creative Ops Tracker' }); return 'email'; } catch (e) { console.log('alarm mail: ' + e); return ''; }
+}
+function alarmPush_(now) {
+  const a = alarms_(); if (a.remote === 'off') return;
+  const day = Utilities.formatDate(now, IST, 'yyyy-MM-dd'), dow = Number(Utilities.formatDate(now, IST, 'u')) % 7;
+  if ((a.days || []).indexOf(dow) < 0) return;
+  const mins = Number(Utilities.formatDate(now, IST, 'H')) * 60 + Number(Utilities.formatDate(now, IST, 'mm'));
+  const due = ALARM_KINDS_.filter(function (k) { const at = hhmm_(a[k[0]]); return at != null && mins >= at - a.lead - 5 && mins < at; });
+  if (!due.length) return;
+  const props = PropertiesService.getScriptProperties(), t = tasksNow_(), always = (a.always || []).map(function (x) { return String(x).toLowerCase().split(/\s+/)[0]; });
+  const users = users_().list.filter(function (u) { return u.status === 'Approved'; });
+  due.forEach(function (k) {
+    const pk = 'ALP_' + day + '_' + k[0], sent = parseJson_(props.getProperty(pk), []);
+    users.forEach(function (u) {
+      if (sent.indexOf(u.email) >= 0) return;
+      const name = displayName_(u), me = t.resolve(name), owner = isOwner_(u.email), team = owner || always.indexOf(String(name).toLowerCase().split(/\s+/)[0]) >= 0;
+      const tasks = alarmTasks_(t, a, k[1], k[2], me ? me.name : name, team, owner);
+      if (!tasks.length && !team) return;
+      const via = alarmDeliver_(u, alarmText_(k[1], k[2], a[k[0]], Math.max(0, hhmm_(a[k[0]]) - mins), tasks, team), '⏰ ' + k[1] + ' (' + k[2] + ') delivery due at ' + a[k[0]] + ' · Creative Ops', a.remote);
+      if (via) { sent.push(u.email); props.setProperty(pk, JSON.stringify(sent)); }
+    });
+  });
+  // keep only today's markers
+  props.getKeys().forEach(function (x) { if (/^ALP_/.test(x) && x.indexOf('ALP_' + day) !== 0) props.deleteProperty(x); });
+}
+function alarmPushTest_(user) {
+  const a = alarms_(), u = { email: user.email };
+  if (!chatAppKey_()) { const via = alarmDeliver_(u, '⏰ Test: this is how delivery alarms arrive when the dashboard is closed. The Chat app is not connected yet, so this came by email.', '⏰ Test delivery alarm · Creative Ops', 'email'); return { ok: !!via, via: via, note: 'Chat app not connected: sent by email.' }; }
+  const why = chatAppSend_(user.email, '⏰ *Test delivery alarm.* This is how alarms arrive when the dashboard is closed: ' + a.lead + ' minutes before each deadline.');
+  return why ? { ok: false, error: why } : { ok: true, via: 'chat' };
 }
 /* ================= Errors & issues =================
    One row per issue in the hidden "Issues" tab of the access spreadsheet: where (area), what, details, first and last

@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-alarm-push', date: '2026-12-21', kind: 'new', who: 'all', title: 'Delivery alarms reach you even when the dashboard is closed',
+    what: 'Delivery alarms no longer need the dashboard to be open.',
+    does: 'About 15 minutes before each delivery deadline, you get your due tasks as a Google Chat message (or an email), with a notification and sound on your computer and phone.',
+    how: 'Nothing to set up. Keep Google Chat notifications on.'
+  },
+  {
     id: '2026-12-21-np-overlap', date: '2026-12-21', kind: 'fixed', who: 'all', title: 'Notifications panel no longer overlaps',
     what: 'Opening Sounds & music in the notifications panel made the notification list spill over the settings.',
     does: 'The list keeps its own space and scrolls, and the settings below it scroll on their own.',

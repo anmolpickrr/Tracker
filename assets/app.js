@@ -6615,9 +6615,14 @@
     const f = document.getElementById('al-form'); if (!f) return;
     const $a = (id) => document.getElementById('al-' + id), DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     DAYS.forEach((d, i) => { const l = document.createElement('label'); l.className = 'al-day'; const c = document.createElement('input'); c.type = 'checkbox'; c.value = i; l.append(c, document.createTextNode(d)); $a('days').append(l); });
-    const read = () => ({ contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
+    const read = () => ({ remote: $a('remote').value, contentExt: $a('contentExt').value, contentInt: $a('contentInt').value, creativeExt: $a('creativeExt').value, creativeInt: $a('creativeInt').value, lead: +$a('lead').value, days: [...$a('days').querySelectorAll('input:checked')].map((x) => +x.value), tone: $a('tone').value, volume: +$a('volume').value, style: $a('style').value, always: $a('always').value.split(',').map((x) => x.trim()).filter(Boolean) });
     const fill = () => { const c = Object.assign({}, AL_DEF, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); ['contentExt', 'contentInt', 'creativeExt', 'creativeInt', 'lead', 'tone', 'volume', 'style'].forEach((k) => { $a(k).value = c[k]; }); $a('always').value = (c.always || []).join(', '); $a('vol-o').textContent = c.volume + '%'; $a('days').querySelectorAll('input').forEach((x) => { x.checked = (c.days || []).includes(+x.value); }); };
-    AL.fill = fill; setTimeout(fill, 0);
+    const fillRemote = () => { const c = Object.assign({ remote: 'chat' }, (ST.s && ST.s.alarms) || (S.verBody && S.verBody.alarms) || {}); $a('remote').value = c.remote || 'chat'; $a('chat-st').textContent = ST.s ? (ST.s.chatApp ? '· connected' : '· not connected yet, alarms go by email') : ''; };
+    AL.fill = () => { fill(); fillRemote(); }; setTimeout(AL.fill, 0);
+    $a('push-test').addEventListener('click', async () => {
+      try { const r = await post({ action: 'alarmPushTest' }); toast(r.via === 'chat' ? 'Test sent to your Google Chat.' : 'Test sent to your email. ' + (r.note || '')); }
+      catch (err) { toast('Test not sent: ' + err.message + (/unknown_action/.test(err.message) ? '. The web app needs the latest Code.gs.' : ''), true); }
+    });
     $a('volume').addEventListener('input', () => { $a('vol-o').textContent = $a('volume').value + '%'; });
     $a('test').addEventListener('click', () => { alUnlock(); AL.preview = read(); const n = alNow(), c = AL.preview, a = { k: 'creativeExt', kind: 'Creative', cls: 'External', time: c.creativeExt, at: alMin(c.creativeExt), tasks: alTasks('Creative', 'External') }; alFire(a, true); setTimeout(() => { AL.preview = null; }, 200); void n; });
     f.addEventListener('submit', async (e) => {
