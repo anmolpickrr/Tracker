@@ -37,12 +37,48 @@
     done:    { fields: { status: 'Delivered' }, label: 'Approve' },
     closed:  { fields: { status: 'Hold' }, label: 'Put on hold' }
   };
-  /* Buttons shown on a task, by lane and role. */
+  /* ---------- the 8-step creative workflow ----------
+     Design onwards comes from Tracker's own stages. The script steps before design are kept in the dashboard's
+     "Bulk workflow" tab (wf), so Tracker's sheets are not changed; Script shared / approved also set Tracker's content status as before. */
+  const STEPS = [
+    { k: 'brief', n: 1, label: 'Brief received', short: 'Brief', c: '--g-script' },
+    { k: 'reviewed', n: 2, label: 'Brief reviewed', short: 'Reviewed', c: '--g-script' },
+    { k: 'script_shared', n: 3, label: 'Script shared', short: 'Script shared', c: '--g-client', client: 'Script to approve' },
+    { k: 'script_changes', n: 4, label: 'Script changes required', short: 'Script changes', c: '--g-changes', warn: true },
+    { k: 'design', n: 5, label: 'In design', short: 'Design', c: '--g-work' },
+    { k: 'shared', n: 6, label: 'Creative shared', short: 'Creative shared', c: '--g-client', client: 'Creative to approve' },
+    { k: 'changes', n: 7, label: 'Changes required', short: 'Changes', c: '--g-changes', warn: true },
+    { k: 'done', n: 8, label: 'Approved & delivered', short: 'Delivered', c: '--g-done' },
+    { k: 'closed', n: 0, label: 'On hold / dropped', short: 'On hold', c: '--g-hold' }
+  ];
+  const DOTS = ['Brief received', 'Brief reviewed', 'Script shared', 'Script approved', 'Design', 'Creative shared', 'Client approval', 'Delivered'];
+  const STEP = {}; STEPS.forEach(x => (STEP[x.k] = x));
+  let WF = {}; // SRA ID -> { step, pid, key, added }
+  const setWf = m => (WF = m || {});
+  function stepOf(t) {
+    const l = laneOf(t);
+    if (l === 'closed') return 'closed';
+    if (l === 'done') return 'done';
+    if (l === 'changes') return 'changes';
+    if (l === 'client') return 'shared';
+    if (l !== 'script') return 'design';
+    const w = (WF[t.id] || {}).step;
+    if (['brief', 'reviewed', 'script_shared', 'script_changes'].includes(w)) return w;
+    return /shared/i.test(t.content_status || '') ? 'script_shared' : 'brief';
+  }
+  const addedOf = t => (WF[t.id] || {}).added || t.req || '';
+  /* Buttons shown on a task, by step and role. */
   function actionsFor(t, role) {
-    const l = laneOf(t), out = [];
+    const l = laneOf(t), st = stepOf(t), out = [];
     const add = (k, label, cls) => out.push({ k, label, cls: cls || '' });
-    if (role === 'client') { if (l === 'client') { add('done', 'Approve', 'ok'); add('changes', 'Request changes', 'warn'); } return out; }
-    if (l === 'script') { add('scriptShared', 'Script shared'); if (role === 'lead') add('scriptDone', 'Script approved', 'ok'); }
+    if (role === 'client') {
+      if (st === 'script_shared') { add('scriptDone', 'Approve script', 'ok'); add('scriptChanges', 'Request script changes', 'warn'); }
+      if (l === 'client') { add('done', 'Approve creative', 'ok'); add('changes', 'Request changes', 'warn'); }
+      return out;
+    }
+    if (st === 'brief') add('briefReviewed', 'Brief reviewed', 'vio');
+    if (st === 'reviewed' || st === 'script_changes') add('scriptShared', 'Share script with client', 'vio');
+    if (st === 'script_shared' && role === 'lead') { add('scriptDone', 'Script approved', 'ok'); add('scriptChanges', 'Script changes required', 'warn'); }
     if (l === 'plan') add('work', 'Start', 'vio');
     if (l === 'work' || l === 'changes') add('review', 'Submit for review', 'vio');
     if (l === 'review' && role === 'lead') { add('client', 'Share with client', 'vio'); add('changes', 'Send back', 'warn'); }
@@ -52,7 +88,10 @@
     if (role === 'lead' && l !== 'closed' && l !== 'done') add('drop', 'Drop');
     return out;
   }
+  /* The workflow step an action records in the Bulk workflow tab (script steps only). */
+  const wfStepFor = k => ({ briefReviewed: 'reviewed', scriptShared: 'script_shared', scriptChanges: 'script_changes', scriptDone: 'design' })[k] || '';
   function fieldsFor(k, extra) {
+    if (k === 'briefReviewed' || k === 'scriptChanges') return {};
     if (k === 'scriptShared') return { cstatus: 'Shared' };
     if (k === 'scriptDone') return { cstatus: 'Done' };
     if (k === 'drop') return { status: 'Deprioritised' };
@@ -97,6 +136,87 @@
     tasks.forEach(t => { const d = dayOf(t); if (norm(t.brand) !== norm(brand) || d < from || d > to) return; const r = pat[dow(d)]; r[t.type] = r[t.type] || { q: 0 }; r[t.type].q++; });
     pat.forEach(r => Object.keys(r).forEach(k => { r[k].q = Math.round(r[k].q / weeks); if (!r[k].q) delete r[k]; }));
     return pat;
+  }
+
+  /* ---------- requirements from the linked Google Sheet (read only) ----------
+     One header row per tab. Recognised columns (any order, any case): Brand, Project, Creative type, Topic / SKU,
+     Language, Quantity, Start date, Due date, Script needed, Owner, Brief / notes, Requirement ID. A tab without a
+     Brand column uses the tab name as the brand. Each creative gets a stable key, so importing again never duplicates. */
+  const MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function parseDate(v) {
+    const s = String(v || '').trim(); let m;
+    if (!s) return '';
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return ymd(+m[1], +m[2], +m[3]);
+    if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/))) return ymd(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2], +m[1]); // Indian dd/mm/yyyy
+    if ((m = s.match(/^(\d{1,2})[\s-]([A-Za-z]{3})[A-Za-z]*[\s-,]*(\d{2,4})?$/))) return MONS[m[2].toLowerCase()] ? ymd(m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : +IST().slice(0, 4), MONS[m[2].toLowerCase()], +m[1]) : '';
+    if ((m = s.match(/^([A-Za-z]{3})[A-Za-z]*\s+(\d{1,2}),?\s*(\d{4})?$/))) return MONS[m[1].toLowerCase()] ? ymd(m[3] ? +m[3] : +IST().slice(0, 4), MONS[m[1].toLowerCase()], +m[2]) : '';
+    return '';
+  }
+  function ymd(y, m, d) { if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return ''; return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+  const yes = v => /^(y|yes|true|1|needed|required)$/i.test(String(v || '').trim());
+  function hashStr(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+  function parseReqs(book) {
+    const out = [], skipped = [];
+    (book.tabs || []).forEach(tab => {
+      const V = tab.values || []; let hr = -1;
+      for (let i = 0; i < Math.min(10, V.length); i++) if (V[i].some(c => /^(creative\s*)?type$|format|brand/i.test(String(c).trim()))) { hr = i; break; }
+      if (hr < 0) return;
+      const H = V[hr].map(c => String(c).trim().toLowerCase()), used = new Set();
+      const col = (re, not) => { const i = H.findIndex((h, j) => !used.has(j) && re.test(h) && !(not && not.test(h))); if (i >= 0) used.add(i); return i; };
+      const c = {};
+      c.ref = col(/^(req(uirement)?\.?\s*(id|no|#)|ref(erence)?(\s*id)?|id)$/);
+      c.brand = col(/brand|client/);
+      c.project = col(/project|campaign/);
+      c.script = col(/script/);
+      c.type = col(/(creative\s*)?type|format/);
+      c.lang = col(/lang/);
+      c.qty = col(/qty|quantity|count|no\.?\s*of|number/);
+      c.start = col(/start|from|week|added|received/);
+      c.due = col(/due|deadline|deliver|eta|end|^to$|date/);
+      c.owner = col(/owner|designer|assign|editor/);
+      c.brief = col(/brief|note|comment|link|remark/);
+      c.topic = col(/topic|sku|product|title|requirement|description|concept|theme|name/);
+      if (c.type < 0) return;
+      const seen = {};
+      for (let i = hr + 1; i < V.length; i++) {
+        const r = V[i], g = k => c[k] >= 0 ? String(r[c[k]] == null ? '' : r[c[k]]).trim() : '';
+        const brand = g('brand') || (c.brand < 0 ? tab.name : ''), type = g('type');
+        if (!type && !g('topic')) continue;
+        if (!brand || !type) { skipped.push({ tab: tab.name, row: i + 1, why: !brand ? 'no brand' : 'no creative type' }); continue; }
+        const due = parseDate(g('due')), start = parseDate(g('start'));
+        if (g('due') && !due) { skipped.push({ tab: tab.name, row: i + 1, why: 'due date not readable: ' + g('due') }); continue; }
+        const langs = g('lang') ? g('lang').split(/\s*[,/+]\s*/).filter(Boolean) : [''];
+        const qty = Math.max(1, Math.min(200, parseInt(g('qty'), 10) || 1));
+        const base = g('ref') ? 'ref:' + norm(brand) + ':' + g('ref') : 'r:' + hashStr([book.id || '', tab.name, norm(brand), norm(g('project')), norm(type), norm(g('topic'))].join('|'));
+        const occ = seen[base] = (seen[base] || 0) + 1; // identical rows are separate requirements
+        langs.forEach(lang => { for (let n = 1; n <= qty; n++) out.push({
+          key: base + (occ > 1 ? '~' + occ : '') + (lang ? '@' + norm(lang) : '') + (qty > 1 ? '#' + n : ''),
+          brand, project: g('project'), type, topic: [g('topic'), lang].filter(Boolean).join(' · '), lang, start, due,
+          script: c.script >= 0 ? yes(g('script')) : /video|ugc|reel|script/i.test(type), owner: g('owner'), brief: g('brief'), tab: tab.name, row: i + 1 }); });
+      }
+    });
+    return { reqs: out, skipped };
+  }
+  /* Spread requirements over working days: never before the day they were added (or today), never after their due date.
+     Each one goes to the least busy allowed day, counting what is already scheduled. workdays: 0 = Monday … 6 = Sunday. */
+  function distribute(reqs, o) {
+    const load = Object.assign({}, o.load || {}), wd = o.workdays || [0, 1, 2, 3, 4, 5], out = [];
+    const sorted = reqs.slice().sort((a, b) => (a.due || o.to || '') < (b.due || o.to || '') ? -1 : 1);
+    sorted.forEach(r => {
+      const lo = [r.start, o.from, o.added].filter(Boolean).sort().pop();
+      let hi = r.due || o.to || addDays(lo, 6); if (hi < lo) hi = lo;
+      let best = '', bl = Infinity;
+      for (let d = lo; d <= hi; d = addDays(d, 1)) { if (!wd.includes(dow(d))) continue; const l = load[d] || 0; if (l < bl) { bl = l; best = d; } }
+      best = best || hi; load[best] = (load[best] || 0) + 1;
+      out.push(Object.assign({}, r, { date: best, min: lo }));
+    });
+    return out;
+  }
+  /* Which project each requirement belongs to: same brand, and the same project name when the sheet gives one. */
+  function projectFor(r, projects) {
+    const same = projects.filter(p => norm(p.brand) === norm(r.brand));
+    if (r.project) return same.find(p => norm((p.cfg || {}).name) === norm(r.project)) || null;
+    return same.find(p => !(p.cfg || {}).name && (!r.due || (r.due >= p.from && r.due <= p.to))) || same.find(p => !(p.cfg || {}).name) || null;
   }
 
   /* ---------- revision history from Tracker's audit log ---------- */
@@ -149,7 +269,11 @@
     async update(t, fields) { return this.run({ action: 'updateTask', source: t.src, id: t.id, row: t.row, fields }, 60000); },
     async create(rows, pid) { return this.run({ action: 'bulkCreate', rows, pid }, 120000); },
     async note(ids, text, kind) { return this.run({ action: 'bulkNote', ids, text, kind }); },
-    async history(ids) { return (await this.run({ action: 'bulkHistory', ids }, 90000)).events || []; }
+    async history(ids) { return (await this.run({ action: 'bulkHistory', ids }, 90000)).events || []; },
+    async workflow() { return (await this.run({ action: 'bulkWorkflow' }, 60000)).wf || {}; },
+    async step(ids, step, pid, note) { return this.run({ action: 'bulkStep', ids, step, pid, note }); },
+    async readSheet(url) { return this.run({ action: 'bulkSheetRead', url }, 120000); },
+    async importReqs(pid, rows) { return this.run({ action: 'bulkImport', pid, rows }, 240000); }
   };
 
   /* Demo: fictional brands in the same shape as Tracker's tasks; changes stay in memory. */
@@ -211,9 +335,32 @@
     },
     async create(rows) { const ids = rows.map(rw => { const id = 'SRAP' + (++this.seq); this.T.push({ uid: 'paid:' + id, id, src: 'paid', source: 'External', brand: rw.brand, topic: rw.topic, type: rw.type, designers: rw.designer, stage: rw.script ? 'Awaiting brief' : 'To be picked', eta: rw.date, req: IST(), link: '', content_status: '' }); return id; }); return { ids }; },
     async note(ids, text, kind) { ids.forEach(id => this.E.push({ id, at: new Date().toISOString(), who: 'You', field: kind === 'changes' ? 'Change request' : 'Note', after: text, action: 'Bulk note' })); return { ok: true }; },
-    async history(ids) { const s = new Set(ids); return this.E.filter(e => s.has(e.id)); }
+    async history(ids) { const s = new Set(ids); return this.E.filter(e => s.has(e.id)); },
+    W: null,
+    async workflow() {
+      if (!this.W) { this.W = {}; let k = 7; this.T.forEach(t => { if (laneOf(t) === 'script') this.W[t.id] = { step: ['brief', 'reviewed', 'script_shared', 'script_shared', 'script_changes'][(k = (k * 31 + 7) % 97) % 5], added: t.req }; }); }
+      return this.W;
+    },
+    async step(ids, step) { ids.forEach(id => { this.W[id] = Object.assign({}, this.W[id], { step }); this.E.push({ id, at: new Date().toISOString(), who: 'You', field: 'Script step', after: (STEP[step] || {}).label || step, action: 'Task updated' }); }); return { ok: true }; },
+    async readSheet() {
+      const t = IST(), d = n => { const [y, m, dd] = addDays(t, n).split('-'); return `${dd}/${m}/${y}`; };
+      return { title: 'Demo · Bulk requirements', id: 'demo', tabs: [
+        { name: 'Requirements', values: [
+          ['Req ID', 'Brand', 'Project', 'Creative type', 'Topic / SKU', 'Language', 'Qty', 'Start date', 'Due date', 'Script needed', 'Owner', 'Brief'],
+          ['NM-101', 'Nova Mobile', '', 'Static', 'Year-end sale banner', 'Hindi, Tamil', '2', d(0), d(4), 'No', 'Riya', ''],
+          ['NM-102', 'Nova Mobile', '', 'Video', 'Nano Pro unboxing', 'Hindi', '1', d(0), d(6), 'Yes', 'Kabir', ''],
+          ['PF-001', 'Pebble Foods', 'Winter menu', 'Static', 'Hot chocolate launch', '', '6', d(0), d(6), 'No', 'Sana', ''],
+          ['PF-002', 'Pebble Foods', 'Winter menu', 'Reel', 'Kitchen behind the scenes', '', '3', d(1), d(10), 'Yes', 'Kabir', ''],
+          ['PF-003', 'Pebble Foods', 'Winter menu', 'Carousel', 'Soup range', '', '4', d(2), d(9), '', 'Riya', '']] }] };
+    },
+    async importReqs(pid, rows) {
+      this.W = this.W || {}; const have = new Set(Object.values(this.W).map(w => w.key).filter(Boolean));
+      const fresh = rows.filter(r => !have.has(r.key)), { ids } = await this.create(fresh, pid);
+      ids.forEach((id, i) => (this.W[id] = { step: fresh[i].script ? 'brief' : 'design', pid, key: fresh[i].key, added: IST() }));
+      return { ok: true, ids, skipped: rows.length - fresh.length };
+    }
   };
 
-  window.BK = { IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
+  window.BK = { wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
     api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();

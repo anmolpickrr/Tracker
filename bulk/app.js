@@ -14,7 +14,7 @@
   const LS = { get: (k, d) => { try { const v = localStorage.getItem('bulk.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem('bulk.' + k, JSON.stringify(v)); } catch (e) { /* full */ } } };
   const TCOL = ['--t1', '--t2', '--t3', '--t4', '--t5', '--t6', '--t7', '--t8'];
 
-  const S = { me: null, role: 'member', tasks: [], team: [], projects: [], pid: LS.get('pid', ''), month: today().slice(0, 7), view: LS.get('view', 'cal'), ev: [], evFor: '', sel: new Set(), sort: ['eta', 1], page: 1, sync: 'live', ver: '' };
+  const S = { me: null, role: 'member', tasks: [], team: [], projects: [], pid: LS.get('pid', ''), month: today().slice(0, 7), week: '', view: LS.get('view', 'week'), cview: LS.get('cview', 'appr'), ev: [], evFor: '', sel: new Set(), sort: ['eta', 1], page: 1, sync: 'live', ver: '' };
   const F = { q: '', types: new Set(), lanes: new Set(), who: '', late: false, mine: false };
   const P = () => S.projects.find(p => p.pid === S.pid) || null;
   const lead = () => S.role === 'lead', client = () => S.role === 'client';
@@ -106,18 +106,18 @@
   const TOURS = {
     lead: [['.rail', 'Bulk projects', 'Every brand with a bulk order has a project here, with its own project ID and progress. Search, or find new bulk brands from Tracker data.'],
       ['.kpis', 'Where things stand', 'Plan progress for the month, what is due today, what is with the client, changes and late work. Click a card to see those requests.'],
-      ['#views', 'Three views', 'Calendar for the plan, Board to move work between stages by dragging, Table to sort, select and export.'],
+      ['#views', 'Four views', 'Week to plan deliveries day by day (drag to reschedule), Month for the overview, Board to move work between stages, Table to sort, select and export.'],
       ['.cal,.board,.tbl', 'Day by day', 'Each day shows approved / planned per creative type. Click a day to open its requests; select several to update them at once.'],
       ['#setupBtn', 'Project setup', 'Set the period, creative types and the weekly plan. Paste your plan straight from Google Sheets.'],
-      ['#createBtn', 'Create requests', 'Planned requests that are not in Tracker yet become new rows in the External sheet, so your team sees them in Tracker as well.'],
+      ['#importBtn', 'Import from sheet', 'New requirements come only from the linked Google Sheet. Import adds them to Tracker once, by brand and project, and places them on the week calendar.'],
       ['.side', 'Activity and team', 'Every change from here or from Tracker, and each person’s load for the project.']],
     member: [['.kpis', 'Your work', 'What is due today, late, or sent back for changes, for you.'],
       ['#mineChip', 'Only mine', 'On by default. Turn it off to see the whole project.'],
       ['.cal,.board,.tbl', 'Your plan', 'Open a day or a request to start it, submit a link for review, or add a note. Everything saves to Tracker.'],
       ['#views', 'Board', 'Drag a card to the next stage. Submitting for review asks for the creative link.'],
       ['.side', 'My queue', 'Today’s requests and anything late, in order.']],
-    client: [['.kpis', 'Your deliveries', 'How much of this month’s plan is approved and what is waiting for your review.'],
-      ['.cal,.board,.tbl', 'Review', 'Open a day or a creative to approve it or ask for changes, one by one or several at once.'],
+    client: [['.asum,.kpis', 'Your deliveries', 'What needs your approval, what is in progress and what is approved. Scripts and creatives both come here.'],
+      ['.alist,.weekg,.cal', 'Review', 'Approve or ask for changes straight from the list, or open an item to see its progress and history.'],
       ['.side', 'Activity', 'What was shared, approved and changed.']]
   };
   const Tour = {
@@ -158,16 +158,18 @@
             const ids = S.sel.has(src.dataset.drag) ? [...S.sel] : [src.dataset.drag];
             ghost = src.cloneNode(true); ghost.className += ' ghost'; ghost.style.width = r.width + 'px';
             if (ids.length > 1) ghost.insertAdjacentHTML('beforeend', `<span class="gcount">${ids.length}</span>`);
-            ghost.dataset.ids = ids.join(','); document.body.appendChild(ghost); src.classList.add('dragging'); document.body.classList.add('is-drag');
+            ghost.dataset.ids = ids.join(','); document.body.appendChild(ghost);
+            const min = ids.map(id => BK.addedOf(S.tasks.find(t => t.uid === id) || {})).sort().pop() || '';
+            $$('[data-day]').forEach(z => z.classList.toggle('off', !!min && z.dataset.day < min)); src.classList.add('dragging'); document.body.classList.add('is-drag');
           }
           ghost.style.transform = `translate(${ev.clientX - (sx - r.left)}px,${ev.clientY - (sy - r.top)}px) rotate(2deg) scale(1.03)`;
-          const z = document.elementFromPoint(ev.clientX, ev.clientY); const nz = z && z.closest('[data-lane],[data-day]');
+          const z = document.elementFromPoint(ev.clientX, ev.clientY); let nz = z && z.closest('[data-lane],[data-day]'); if (nz && nz.classList.contains('off')) nz = null;
           if (nz !== zone) { if (zone) zone.classList.remove('over'); zone = nz; if (zone) zone.classList.add('over'); }
         };
         const up = () => {
           removeEventListener('pointermove', move); removeEventListener('pointerup', up);
           if (!ghost) return;
-          src.classList.remove('dragging'); document.body.classList.remove('is-drag');
+          src.classList.remove('dragging'); document.body.classList.remove('is-drag'); $$('[data-day].off').forEach(z => z.classList.remove('off'));
           const ids = ghost.dataset.ids.split(',');
           if (zone) {
             const zr = zone.getBoundingClientRect(); ghost.style.transition = 'transform .28s cubic-bezier(.2,.8,.2,1), opacity .28s';
@@ -191,7 +193,8 @@
     document.body.innerHTML = `<div class="boot">${LOGO('boot')}<p>Opening Bulk deliveries…</p></div>`;
     try {
       S.me = await api.init(); S.role = S.realRole = S.me.role; S.realMe = Object.assign({}, S.me);
-      const [d, ps] = await Promise.all([api.data(), api.projects()]);
+      const [d, ps, wf] = await Promise.all([api.data(), api.projects(), api.workflow().catch(() => ({}))]);
+      BK.setWf(wf);
       Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps });
       if (!P()) S.pid = (S.projects[0] || {}).pid || '';
       applyView(canSwitch() ? LS.get('preview', null) : null, true);
@@ -216,12 +219,21 @@
     syncPill();
   }
   async function reload(fresh) {
-    try { const d = await api.data(fresh); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
+    try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
   }
 
   /* ---------- derived lists ---------- */
   const projTasks = () => { const p = P(); return p ? S.tasks.filter(t => BK.inProject(t, p)) : []; };
-  const monthTasks = () => { const a = S.month + '-01', b = lastDay(S.month); return projTasks().filter(t => BK.dayOf(t) >= a && BK.dayOf(t) <= b); };
+  const monday = d => BK.addDays(d, -BK.dow(d));
+  const wk = () => S.week || (S.week = monday(today() >= (P() || {}).from && today() <= (P() || {}).to || !P() ? today() : P().from));
+  const VIEWS = () => client() ? [['appr', 'Approvals'], ['week', 'Week'], ['cal', 'Month']] : [['week', 'Week'], ['cal', 'Month'], ['board', 'Board'], ['table', 'Table']];
+  const view = () => { const k = client() ? S.cview : S.view, v = VIEWS(); return v.some(x => x[0] === k) ? k : v[0][0]; };
+  const setView = k => { if (client()) { S.cview = k; LS.set('cview', k); } else { S.view = k; LS.set('view', k); } };
+  const monthTasks = () => {
+    const v = view(); if (v === 'appr') return projTasks();
+    const a = v === 'week' ? wk() : S.month + '-01', b = v === 'week' ? BK.addDays(wk(), 6) : lastDay(S.month);
+    return projTasks().filter(t => BK.dayOf(t) >= a && BK.dayOf(t) <= b);
+  };
   const match = (t, skip) => {
     if (F.types.size && !F.types.has(t.type)) return false;
     if (skip !== 'lane' && F.lanes.size && !F.lanes.has(BK.laneOf(t))) return false;
@@ -239,7 +251,7 @@
   async function loadEvents() {
     const p = P(); if (!p) return;
     const ids = projTasks().map(t => t.id).filter(Boolean);
-    try { S.ev = await api.history(ids.slice(-5000)); S.evFor = p.pid; SUM = summaries(); renderSide(); if (S.view === 'table') renderBody(); } catch (e) { /* history is optional */ }
+    try { S.ev = await api.history(ids.slice(-5000)); S.evFor = p.pid; SUM = summaries(); renderSide(); if (view() === 'table' || view() === 'appr') renderBody(); } catch (e) { /* history is optional */ }
   }
 
   /* ---------- views: admin, team member, client ---------- */
@@ -298,7 +310,7 @@
     steps: [
       { role: 'lead', title: 'Welcome to the sample project', body: 'Nova Mobile has a monthly bulk order: statics, videos, UGC and motion graphics in 5 languages. You will follow one sample request, <b>Diwali offer · Hindi</b>, from plan to approved delivery, switching between the Admin, Team and Client views on the way.', go: 'Open the project', run() { Walk.home(); } },
       { role: 'lead', title: '1 · The monthly plan', body: 'Setup holds the period, creative types, owners and the weekly plan (how many of each type, each weekday). The totals panel shows the month, per-day numbers and what is already in Tracker.', go: 'Open setup', run() { setup(P()); }, spot: '#setupBtn' },
-      { role: 'lead', title: '2 · Create the requests', body: 'Planned requests that are not in Tracker yet are created as rows in the External sheet, with SRAP IDs, ETA and owner. The calendar then shows <b>approved / planned</b> for every day and type.', go: 'Create the sample request', async run() { await Walk.make(); }, spot: '.cal' },
+      { role: 'lead', title: '2 · Import the requirements', body: 'Requirements are added only in the linked Google Sheet. <b>Import from sheet</b> creates them in Tracker once (no duplicates on re-import), with SRAP IDs, and spreads them over the week up to each due date. Here we add one sample request.', go: 'Add the sample request', async run() { await Walk.make(); }, spot: '.cal' },
       { role: 'member', title: '3 · Team: start work', body: 'Now you are <b>Riya</b>, the designer. Her view puts her own work first: My queue on the right, Only mine on. She opens the request and presses Start.', go: 'Start as Riya', async run() { await Walk.act('work'); } },
       { role: 'member', title: '4 · Team: submit for review', body: 'When the creative is ready, Riya adds the Drive link. That moves it to <b>Internal review</b> in Tracker too, so nobody updates two places.', go: 'Submit the link', async run() { await Walk.act('review', { link: 'https://drive.google.com/demo/diwali-v1' }); } },
       { role: 'lead', title: '5 · Admin: review and share', body: 'Back as the Creative Head. Internal review is the check before the client sees anything. It looks good, so it is shared with the client.', go: 'Share with client', async run() { await Walk.act('client'); } },
@@ -410,21 +422,20 @@
     const [y, m] = S.month.split('-'), all = visible('lane');
     const tc = {}; all.forEach(t => (tc[t.type] = (tc[t.type] || 0) + 1));
     const types = [...new Set((p.cfg.types || []).map(t => t.name).concat(Object.keys(tc)))];
-    const miss = lead() ? BK.missing(p, projTasks(), today()).length : 0;
     const nf = F.lanes.size + (F.who ? 1 : 0) + (F.late ? 1 : 0);
     h.innerHTML = `
       <div class="row hrow">
         <div class="ttl"><div class="crumb"><span class="pid num">${esc(p.pid)}</span><span>${dl(p.from)} – ${dl(p.to)}</span>${p.cfg.langs && p.cfg.langs.length ? `<span>${p.cfg.langs.length} languages</span>` : ''}</div><h1 class="title">${esc(p.brand)}</h1></div>
         <span class="grow"></span>
         <span id="sync" data-tip="sync"></span>
-        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button><button class="btn sm ${miss ? 'vio' : ''}" id="createBtn" data-tip="create" ${miss ? '' : 'disabled'}>${ICON.plus}<span>Create requests${miss ? ` · ${N(miss)}` : ''}</span></button>` : ''}
+        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button><button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>` : ''}
         <button class="ib" id="csvBtn" data-tip="export" aria-label="Export CSV">${ICON.down}</button>
       </div>
       <div class="row">
-        <div class="mnav" data-tip="month"><button class="ib" data-mv="-1" aria-label="Previous month">‹</button><b class="num">${MON[m - 1]} ${y}</b><button class="ib" data-mv="1" aria-label="Next month">›</button></div>
-        <button class="btn sm ghost" data-mv="0">Today</button>
+        ${view() === 'appr' ? `<p class="muted hsub">Everything shared with you, in one place. Approve or ask for changes.</p>` : `<div class="mnav" data-tip="month"><button class="ib" data-mv="-1" aria-label="Previous">‹</button><b class="num">${view() === 'week' ? weekLabel() : `${MON[m - 1]} ${y}`}</b><button class="ib" data-mv="1" aria-label="Next">›</button></div>
+        <button class="btn sm ghost" data-mv="0">Today</button>`}
         <span class="grow"></span>
-        <div class="seg" id="views" data-tip="views">${[['cal', 'Calendar'], ['board', 'Board'], ['table', 'Table']].map(([k, l]) => `<button data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}<i class="seg-ind"></i></div>
+        <div class="seg" id="views" data-tip="views">${VIEWS().map(([k, l]) => `<button data-v="${k}" class="${view() === k ? 'on' : ''}">${l}</button>`).join('')}<i class="seg-ind"></i></div>
       </div>
       <div class="row fbar">
         <label class="search grow1" data-tip="search"><span>${ICON.search}</span><input id="q" placeholder="Search SRA ID, topic, person" value="${esc(F.q)}" aria-label="Search requests"><kbd>/</kbd></label>
@@ -433,17 +444,18 @@
         ${!client() ? `<div class="pop-wrap"><button class="btn sm ${nf ? 'pri' : ''}" id="fBtn" data-tip="filters" aria-expanded="false">${ICON.filter}<span>Filters${nf ? ' · ' + nf : ''}</span></button><div class="pop" id="fPop" hidden></div></div>` : ''}
       </div>`;
     syncPill();
-    $$('[data-mv]', h).forEach(b => b.onclick = () => { const d = +b.dataset.mv; if (!d) S.month = today().slice(0, 7); else { let [yy, mm] = S.month.split('-').map(Number); mm += d; if (mm < 1) { mm = 12; yy--; } if (mm > 12) { mm = 1; yy++; } S.month = `${yy}-${String(mm).padStart(2, '0')}`; } S.sel.clear(); renderHead(); renderBody(); renderSide(); });
-    $$('[data-v]', h).forEach(b => b.onclick = () => { S.view = b.dataset.v; LS.set('view', S.view); S.page = 1; renderHead(); renderBody(); });
+    $$('[data-mv]', h).forEach(b => b.onclick = () => { const d = +b.dataset.mv; if (view() === 'week') { S.week = d ? BK.addDays(wk(), 7 * d) : monday(today()); S.month = S.week.slice(0, 7); S.sel.clear(); renderHead(); renderBody(); renderSide(); return; } if (!d) S.month = today().slice(0, 7); else { let [yy, mm] = S.month.split('-').map(Number); mm += d; if (mm < 1) { mm = 12; yy--; } if (mm > 12) { mm = 1; yy++; } S.month = `${yy}-${String(mm).padStart(2, '0')}`; } S.sel.clear(); renderHead(); renderBody(); renderSide(); });
+    $$('[data-v]', h).forEach(b => b.onclick = () => { setView(b.dataset.v); S.page = 1; renderHead(); renderBody(); });
     $('#q').oninput = e => { F.q = e.target.value; S.page = 1; renderBody(); };
     $('#types').onclick = e => { const c = e.target.closest('[data-t]'); if (!c) return; const t = c.dataset.t; if (!t) F.types.clear(); else F.types.has(t) ? F.types.delete(t) : F.types.add(t); renderHead(); renderBody(); };
     if ($('#mineChip')) $('#mineChip').onclick = () => { F.mine = !F.mine; LS.set('mine', F.mine); renderHead(); renderBody(); };
     if ($('#fBtn')) $('#fBtn').onclick = e => { e.stopPropagation(); const pop = $('#fPop'); pop.hidden ? openFilters() : (pop.hidden = true); };
     if ($('#setupBtn')) $('#setupBtn').onclick = () => setup(P());
-    if ($('#createBtn')) $('#createBtn').onclick = createMissing;
+    if ($('#importBtn')) $('#importBtn').onclick = importDlg;
     $('#csvBtn').onclick = exportCsv;
     { const on = $('#views .on'), ind = $('#views .seg-ind'); if (on && ind) { const x = S.segX, nx = on.offsetLeft - 3; ind.style.transition = 'none'; ind.style.width = on.offsetWidth + 'px'; ind.style.transform = `translateX(${x == null ? nx : x}px)`; if (x != null && x !== nx) { void ind.offsetWidth; ind.style.transition = ''; ind.style.transform = `translateX(${nx}px)`; } S.segX = nx; } }
   }
+  const weekLabel = () => { const a = wk(), b = BK.addDays(a, 6); return `${dl(a)} – ${dl(b)} ${b.slice(0, 4)}`; };
   function openFilters() {
     const pop = $('#fPop'), people = [...new Set(projTasks().flatMap(t => String(t.designers || '').split(/\s*\+\s*/)).filter(Boolean))].sort();
     const lanes = BK.LANES.filter(l => !client() || ['client', 'changes', 'done'].includes(l.k));
@@ -474,14 +486,16 @@
       return;
     }
     const top = b.scrollTop;
-    b.innerHTML = kpis() + `<section class="view fade">${S.view === 'cal' ? calendar() : S.view === 'board' ? board() : table()}</section>` + bulkBar([...S.sel]);
+    const v = view();
+    b.innerHTML = (v === 'appr' ? '' : kpis()) + `<section class="view fade">${v === 'appr' ? approvals() : v === 'week' ? week() : v === 'cal' ? calendar() : v === 'board' ? board() : table()}</section>` + bulkBar([...S.sel]);
     b.scrollTop = top; b.onclick = onBody; b.onchange = onBodyChange;
   }
 
   function kpis() {
     const t = today(), p = P(), M = monthTasks().filter(BK.counts), mine = S.role === 'member' && F.mine ? M.filter(isMine) : M;
     const L = client() ? M : mine;
-    const plan = BK.planTotals(p, S.month + '-01', lastDay(S.month)).total, done = L.filter(BK.isDone).length;
+    const W = view() === 'week', ra = W ? wk() : S.month + '-01', rz = W ? BK.addDays(wk(), 6) : lastDay(S.month);
+    const plan = BK.planTotals(p, ra, rz).total, done = L.filter(BK.isDone).length;
     const base = S.role === 'member' && F.mine ? L.length : Math.max(plan, L.length);
     const inClient = L.filter(x => BK.laneOf(x) === 'client').length;
     const fill = pct(done, base), aw = pct(done + inClient, base);
@@ -491,7 +505,7 @@
     const late = L.filter(x => BK.isLate(x, t)).length, miss = lead() ? BK.missing(p, projTasks(), S.month + '-01').filter(s => s.date <= lastDay(S.month)).length : 0;
     const k = (tip, lanek, label, v, sub, c) => `<button class="kpi ${lanek && F.lanes.size === 1 && F.lanes.has(lanek) ? 'on' : ''}" data-tip="${tip}" ${lanek ? `data-kl="${lanek}"` : ''}><div class="l"><i class="d" style="background:var(${c})"></i>${label}</div><div class="v num">${v}</div><div class="s">${sub}</div></button>`;
     const pp = BK.planTotals(p, p.from, p.to).total, pdone = projTasks().filter(BK.isDone).length;
-    const hero = `<div class="kpi hero" data-tip="hero"><div class="l">${S.role === 'member' && F.mine ? 'My requests approved' : client() ? 'Approved this month' : 'Plan progress · ' + MON[+S.month.slice(5) - 1]}</div><div class="hv"><div class="v num">${N(done)}<small> / ${N(base)}</small></div><b class="num big">${fill}%</b></div><div class="hbar" aria-hidden="true"><i style="width:${Math.min(100, fill)}%"></i></div><div class="s">${p.to.slice(0, 7) !== p.from.slice(0, 7) ? `Whole project: <b class="num">${N(pdone)} / ${N(pp)}</b> · ` : ''}${N(inClient)} waiting on the client</div></div>`;
+    const hero = `<div class="kpi hero" data-tip="hero"><div class="l">${S.role === 'member' && F.mine ? 'My requests approved' : client() ? (W ? 'Approved this week' : 'Approved this month') : W ? 'This week · ' + dl(ra) + ' – ' + dl(rz) : 'Plan progress · ' + MON[+S.month.slice(5) - 1]}</div><div class="hv"><div class="v num">${N(done)}<small> / ${N(base)}</small></div><b class="num big">${fill}%</b></div><div class="hbar" aria-hidden="true"><i style="width:${Math.min(100, fill)}%"></i></div><div class="s">${p.to.slice(0, 7) !== p.from.slice(0, 7) ? `Whole project: <b class="num">${N(pdone)} / ${N(pp)}</b> · ` : ''}${N(inClient)} waiting on the client</div></div>`;
     if (client()) return `<div class="kpis">${hero}${k('k_client', 'client', 'Waiting for your review', N(inClient), inClient ? 'open them to approve' : 'all caught up', '--g-client')}${k('k_changes', 'changes', 'Changes you asked for', N(lane('changes')), 'being reworked', '--g-changes')}${k('k_due', '', 'Due today', `${N(due.filter(BK.isDone).length)}<small>/${N(due.length)}</small>`, 'approved / planned', '--fg')}</div>`;
     if (S.role === 'member') return `<div class="kpis">${hero}${k('k_due', '', F.mine ? 'My due today' : 'Due today', `${N(due.filter(BK.isDone).length)}<small>/${N(due.length)}</small>`, 'approved / due', '--fg')}${k('k_changes', 'changes', 'Changes', N(lane('changes')), 'sent back to rework', '--g-changes')}${k('k_late', '', 'Late', N(late), 'past ETA, not submitted', '--bad')}</div>`;
     return `<div class="kpis">${hero}${k('k_due', '', 'Due today', `${N(due.filter(BK.isDone).length)}<small>/${N(due.length)}</small>`, 'approved / due', '--fg')}${k('k_client', 'client', 'With client', N(inClient), 'waiting for approval', '--g-client')}${k('k_late', '', 'Needs attention', N(late + lane('changes')), `${N(late)} late · ${N(lane('changes'))} changes`, '--bad')}</div>`;
@@ -509,13 +523,67 @@
       const flags = ['client', 'changes', 'review'].filter(g => L.some(x => BK.laneOf(x) === g));
       const out = d < p.from || d > p.to;
       h += `<button class="day ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''} ${D.day === d && D.open ? 'sel' : ''}" data-day="${d}" aria-label="${dl(d)}: ${done} of ${plan} approved">
-        <div class="top"><span class="dn">${+d.slice(8)}</span>${plan ? `<span class="ct num">${done}<small>/${plan}</small></span>` : ''}</div>
+        <div class="top"><span class="dn">${+d.slice(8)}</span><span class="dw">${WD[BK.dow(d)]}</span><span class="grow"></span>${plan ? `<span class="ct num">${done}<small>/${plan}</small></span>` : ''}</div>
         <div class="tls">${Object.keys(per).slice(0, Object.keys(per).length > 3 ? 2 : 3).map(ty => { const r = per[ty], tot = Math.max(r[1], r[2]); return `<div class="tl"><i class="d" style="background:var(${typeColor(ty)})"></i><span>${esc(ty)}</span><em class="num ${r[0] >= tot && tot ? 'ok' : r[2] < r[1] ? 'miss' : ''}">${r[0]}/${tot}</em></div>`; }).join('')}${Object.keys(per).length > 3 ? `<div class="tl more">+${Object.keys(per).length - 2} more types</div>` : ''}</div>
         <div class="foot">${late ? `<b class="lt num">${late} late</b>` : ''}<span class="grow"></span>${flags.map(g => `<i class="fl" style="background:var(${BK.laneDef(g).c})"></i>`).join('')}</div>
         ${plan ? `<div class="pb"><i style="width:${pct(done, plan)}%"></i></div>` : ''}
       </button>`;
     }
     return `<div class="cal" data-tip="cal">${h}</div>`;
+  }
+
+  /* ---------- week: seven columns with every request, drag to reschedule ---------- */
+  function week() {
+    const p = P(), a = wk(), t = today(), by = {}, CAP = 24;
+    visible('cal').filter(BK.counts).forEach(x => (by[BK.dayOf(x)] = by[BK.dayOf(x)] || []).push(x));
+    const rank = x => BK.isDone(x) ? 9 : BK.isLate(x, t) ? 0 : BK.STEP[BK.stepOf(x)].n;
+    let h = '';
+    for (let i = 0; i < 7; i++) {
+      const d = BK.addDays(a, i), L = (by[d] || []).sort((x, y) => rank(x) - rank(y)), done = L.filter(BK.isDone).length, late = L.filter(x => BK.isLate(x, t)).length;
+      const out = d < p.from || d > p.to;
+      h += `<div class="wcol ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''}" data-day="${d}">
+        <button class="wh" data-dayh="${d}" aria-label="Open ${WD[i]} ${dl(d)}"><span class="wdn">${WD[i]}</span><span class="wdd num">${dl(d)}</span><span class="grow"></span>${L.length ? `<span class="wct num ${done === L.length ? 'ok' : ''}">${done}<small>/${L.length}</small></span>` : ''}</button>
+        ${L.length ? `<div class="pb"><i style="width:${pct(done, L.length)}%"></i></div>` : ''}
+        <div class="wl">${L.slice(0, CAP).map(wcard).join('')}${L.length > CAP ? `<button class="btn sm ghost w" data-dayh="${d}">+ ${N(L.length - CAP)} more</button>` : ''}${L.length ? '' : `<p class="wempty">${out ? 'Outside the project' : 'Nothing scheduled'}</p>`}</div>
+        ${late ? `<div class="wfoot"><b class="lt num">${late} late</b></div>` : ''}
+      </div>`;
+    }
+    return `<div class="weekg" data-tip="week">${h}</div>`;
+  }
+  const stepPill = t => { const st = BK.STEP[BK.stepOf(t)]; return `<span class="pill st" style="--c:var(${st.c})"><i></i>${esc(st.short)}</span>`; };
+  const wcard = t => {
+    const done = BK.isDone(t), late = BK.isLate(t, today()), parts = String(t.topic || '').split(/\s*·\s*/), lang = parts.length > 1 ? parts.pop() : '', title = parts.join(' · ') || t.type;
+    return `<button class="wcard ${done ? 'done' : ''} ${late ? 'is-late' : ''} ${S.sel.has(t.uid) ? 'sel' : ''}" data-it="${esc(t.uid)}" ${client() ? '' : `data-drag="${esc(t.uid)}"`} style="--c:var(${typeColor(t.type)})">
+      <span class="wt"><i></i>${esc(t.type)}${lang ? ` · ${esc(lang)}` : ''}</span><b title="${esc(t.topic || '')}">${esc(title)}</b>
+      <span class="wm">${done ? `<span class="okc">${ICON.check || '✓'} Delivered</span>` : stepPill(t)}<span class="grow"></span><span class="cid num">${esc(t.id)}</span></span></button>`;
+  };
+
+  /* ---------- client: what needs approval, what is in progress, what is done ---------- */
+  function approvals() {
+    const L = projTasks().filter(BK.counts).filter(t => match(t, 'all')), t0 = today();
+    const need = L.filter(t => ['script_shared', 'shared'].includes(BK.stepOf(t))).sort((a, b) => (a.eta || '') < (b.eta || '') ? -1 : 1);
+    const prog = L.filter(t => !need.includes(t) && !BK.isDone(t)).sort((a, b) => (a.eta || '') < (b.eta || '') ? -1 : 1);
+    const done = L.filter(BK.isDone).sort((a, b) => (a.eta || '') > (b.eta || '') ? -1 : 1);
+    const tab = S.atab || (need.length ? 'need' : 'prog'), lim = S.page * 40;
+    const list = { need, prog, done }[tab];
+    const scripts = need.filter(t => BK.stepOf(t) === 'script_shared').length;
+    const row = t => {
+      const st = BK.STEP[BK.stepOf(t)], acts = tab === 'need' ? BK.actionsFor(t, 'client') : [];
+      return `<div class="arow" data-it="${esc(t.uid)}" style="--c:var(${typeColor(t.type)})">
+        <div class="am"><span class="wt"><i></i>${esc(t.type)}</span><b>${esc(t.topic || t.type)}</b><small class="muted num">${esc(t.id)} · due ${dl(t.eta)}</small></div>
+        <div class="as">${dots(t)}<small class="${st.warn ? 'warn' : ''}">${esc(tab === 'need' ? st.client : st.label)}</small></div>
+        <div class="aa">${t.link && tab !== 'prog' ? `<a class="btn sm ghost" href="${esc(t.link)}" target="_blank" rel="noopener">Open</a>` : ''}${acts.map(a => `<button class="btn sm ${a.cls}" data-qa="${a.k}" data-u="${esc(t.uid)}">${esc(a.label.replace(/ (creative|script)$/, ''))}</button>`).join('')}</div></div>`;
+    };
+    return `<div class="appr">
+      <div class="asum">${[['need', 'Needs your approval', need.length, scripts ? `${scripts} script${scripts > 1 ? 's' : ''} · ${need.length - scripts} creative${need.length - scripts === 1 ? '' : 's'}` : 'creatives shared with you'], ['prog', 'In progress', prog.length, 'being written or designed'], ['done', 'Approved', done.length, 'delivered to you']].map(([k, l, n, sub]) => `<button class="acard ${tab === k ? 'on' : ''} ${k}" data-atab="${k}"><small>${l}</small><b class="num">${N(n)}</b><span class="muted">${sub}</span></button>`).join('')}</div>
+      <div class="alist">${list.slice(0, lim).map(row).join('') || `<div class="empty">${tab === 'need' ? 'Nothing waiting for you. New scripts and creatives appear here as soon as they are shared.' : 'Nothing here yet.'}</div>`}
+      ${list.length > lim ? `<div class="more"><button class="btn sm" data-more>Show more</button></div>` : ''}</div></div>`;
+  }
+  const dots = t => { const st = BK.STEP[BK.stepOf(t)], n = st.n; return `<span class="dots8" title="${esc(st.label)}">${BK.DOTS.map((l, i) => `<i class="${i + 1 < n ? 'd' : i + 1 === n ? (st.warn ? 'w' : 'c') : ''}" title="${esc(l)}"></i>`).join('')}</span>`; };
+  function stepper(t) {
+    const st = BK.STEP[BK.stepOf(t)], n = st.n;
+    if (!n) return `<p class="muted cap">${esc(st.label)}</p>`;
+    return `<ol class="stepper">${BK.DOTS.map((l, i) => { const k = i + 1, cls = k < n ? 'd' : k === n ? (st.warn ? 'w' : 'c') : ''; return `<li class="${cls}"><i>${k < n || (k === n && k === 8) ? '✓' : k}</i><span>${k === n && st.warn ? esc(st.label) : esc(l)}</span></li>`; }).join('')}</ol>`;
   }
 
   function board() {
@@ -553,7 +621,12 @@
 
   function onBody(e) {
     const t = e.target; if (t.matches('input[type=checkbox]')) return;
-    const kl = t.closest('[data-kl]'); if (kl) { const l = kl.dataset.kl; const only = F.lanes.size === 1 && F.lanes.has(l); F.lanes.clear(); if (!only) { F.lanes.add(l); if (S.view === 'cal') S.view = 'board'; } renderHead(); return renderBody(); }
+    const kl = t.closest('[data-kl]'); if (kl) { const l = kl.dataset.kl; const only = F.lanes.size === 1 && F.lanes.has(l); F.lanes.clear(); if (!only) { F.lanes.add(l); if (!client() && ['cal', 'week'].includes(view())) S.view = 'board'; } renderHead(); return renderBody(); }
+    const at = t.closest('[data-atab]'); if (at) { S.atab = at.dataset.atab; S.page = 1; return renderBody(); }
+    const qa = t.closest('[data-qa]'); if (qa) { e.stopPropagation(); const task = S.tasks.find(x => x.uid === qa.dataset.u); return task && doAction([task], qa.dataset.qa); }
+    if (t.closest('a')) return;
+    const dh = t.closest('[data-dayh]'); if (dh) return D.showDay(dh.dataset.dayh);
+    const it0 = t.closest('[data-it]'); if (it0 && t.closest('.wcol,.alist')) { if (e.shiftKey || e.metaKey || e.ctrlKey) { toggleSel(it0.dataset.it); return renderBody(); } return D.showItem(it0.dataset.it); }
     const d = t.closest('[data-day]'); if (d) return D.showDay(d.dataset.day);
     const it = t.closest('[data-it]'); if (it) { if (e.shiftKey || e.metaKey || e.ctrlKey) { toggleSel(it.dataset.it); return renderBody(); } return D.showItem(it.dataset.it); }
     const so = t.closest('[data-sort]'); if (so) { S.sort = [so.dataset.sort, S.sort[0] === so.dataset.sort ? -S.sort[1] : 1]; return renderBody(); }
@@ -587,6 +660,7 @@
     if (!ts.length) return toast('None of the selected requests are at that stage', true);
     let extra = {};
     if (k === 'review') { const link = await ask('Submit for review', `Creative link${ts.length > 1 ? ' (used for all ' + ts.length + ')' : ''}. It moves the request to Under review in Tracker.`, 'url'); if (!link) return; extra.link = link; }
+    if (k === 'scriptChanges') { const note = await ask('Script changes', 'What should change in the script? The note is saved with the request’s history.', 'textarea'); if (!note) return; extra.note = note; }
     if (k === 'changes') { const note = await ask(ts.length > 1 ? `Changes for ${ts.length} requests` : 'Request changes', 'What should change? The note is saved with each request’s history.', 'textarea'); if (!note) return; extra.note = note; }
     if (k === 'drop' && !confirm(`Drop ${ts.length} request(s)? They will be marked Deprioritised in Tracker.`)) return;
     return act(ts, k, extra);
@@ -601,15 +675,19 @@
   const POOL = 4;
   async function act(ts, k, extra = {}) {
     const fields = k === 'eta' ? { eta: extra.eta } : k === 'designer' ? { designer: extra.designer } : BK.fieldsFor(k, extra);
-    const label = k === 'eta' ? 'Moved' : k === 'designer' ? 'Assigned' : (BK.MOVES[k] || {}).label || { scriptShared: 'Script shared', scriptDone: 'Script approved', drop: 'Dropped' }[k] || 'Updated';
+    const label = k === 'eta' ? 'Moved' : k === 'designer' ? 'Assigned' : (BK.MOVES[k] || {}).label || { briefReviewed: 'Brief reviewed', scriptShared: 'Script shared', scriptChanges: 'Script changes requested', scriptDone: 'Script approved', drop: 'Dropped' }[k] || 'Updated';
+    if (k === 'eta') { const bad = ts.filter(t => BK.addedOf(t) && extra.eta < BK.addedOf(t)); if (bad.length) { toast(`${bad.length === 1 ? 'This request was' : bad.length + ' requests were'} added on ${dl(BK.addedOf(bad[0]))}; pick that day or later`, true); ts = ts.filter(t => !bad.includes(t)); if (!ts.length) return; } }
+    const wstep = BK.wfStepFor(k);
+    if (wstep) { try { await api.step(ts.map(t => t.id), wstep, (P() || {}).pid, k === 'scriptChanges' ? extra.note : ''); ts.forEach(t => { const w = BK.wfAll()[t.id] = Object.assign({}, BK.wfAll()[t.id]); w.step = wstep; }); } catch (e) { return toast(e.message, true); } }
+    if (!Object.keys(fields).length) { ts.forEach(t => S.sel.delete(t.uid)); toast(`${label}: ${N(ts.length)} request${ts.length === 1 ? '' : 's'}`); render(true); setTimeout(loadEvents, 800); return; }
     const before = ts.map(t => ({ t, s: Object.assign({}, t) }));
     ts.forEach(t => applyLocal(t, fields)); ts.forEach(t => S.sel.delete(t.uid)); render(true);
     let okN = 0; const fails = []; const q = ts.slice();
     const prog = ts.length > 3 ? toast(`${label}: 0 of ${ts.length}…`, false, null, true) : null;
     await Promise.all(Array.from({ length: Math.min(POOL, q.length) }, async () => { while (q.length) { const t = q.shift(); try { await api.update(t, fields); okN++; if (prog) prog(`${label}: ${okN} of ${ts.length}…`); } catch (e) { fails.push([t, e.message]); } } }));
-    if (extra.note) try { await api.note(ts.map(t => t.id), extra.note, k === 'changes' ? 'changes' : 'note'); } catch (e) { /* the status still saved */ }
+    if (extra.note && k !== 'scriptChanges') try { await api.note(ts.map(t => t.id), extra.note, k === 'changes' ? 'changes' : 'note'); } catch (e) { /* the status still saved */ }
     fails.forEach(([t]) => { const b = before.find(x => x.t === t); Object.assign(t, b.s); });
-    const undoable = okN && !fields.link && api.mode !== 'client';
+    const undoable = okN && !fields.link && !wstep && api.mode !== 'client';
     toast(fails.length ? `${label}: ${okN} saved, ${fails.length} failed — ${fails[0][1]}` : `${label}: ${N(okN)} request${okN === 1 ? '' : 's'} · saved to Tracker`, !!fails.length,
       undoable ? { label: 'Undo', fn: () => undo(before.filter(b => !fails.some(f => f[0] === b.t))) } : null);
     render(true); setTimeout(() => { loadEvents(); if (api.mode !== 'demo') reload(); }, 2500);
@@ -642,12 +720,12 @@
       const types = [...new Set(Object.keys(plan).concat(Object.keys(byT)))], done = L.filter(BK.isDone).length;
       const focus = ((p.cfg.pattern || [])[BK.dow(d)] || {})._f;
       this.el().innerHTML = `<div class="dh"><div class="row"><span class="crumb">${esc(p.brand)} · ${esc(p.pid)}</span><span class="grow"></span>${!client() ? '<button class="btn sm ghost" data-wa>Copy WhatsApp update</button>' : ''}<button class="ib" data-x aria-label="Close">${ICON.x}</button></div>
-        <div class="row"><h2 class="title sm">${WD[BK.dow(d)]}, ${dl(d)}</h2><span class="grow"></span><span class="bigv num">${done}<small class="muted">/${Math.max(slots.length, L.length)} approved</small></span></div>
+        <div class="row"><h2 class="title sm">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][BK.dow(d)]}, ${dl(d)}</h2><span class="grow"></span><span class="bigv num">${done}<small class="muted">/${Math.max(slots.length, L.length)} approved</small></span></div>
         ${focus ? `<p class="muted">Focus: ${esc(focus)}</p>` : ''}
         <div class="chips">${BK.LANES.map(l => { const n = L.filter(t => BK.laneOf(t) === l.k).length; return n ? `<span class="pill st" style="--c:var(${l.c})"><i></i>${l.label} ${n}</span>` : ''; }).join('')}</div></div>
         <div class="db">${types.map(ty => { const l = byT[ty] || [], miss = Math.max(0, (plan[ty] || 0) - l.length); return `<section><div class="row sh"><i class="d" style="background:var(${typeColor(ty)})"></i><b>${esc(ty)}</b><span class="muted num">${l.filter(BK.isDone).length}/${Math.max(plan[ty] || 0, l.length)}</span><span class="grow"></span>${l.length && !client() ? `<label class="cap muted ck"><input type="checkbox" data-dall="${esc(ty)}"> Select all</label>` : ''}</div>
-          <div class="ilist">${l.map(t => `<div class="irow ${this.dsel.has(t.uid) ? 'sel' : ''}" data-drag="${esc(t.uid)}"><input type="checkbox" data-dsel="${esc(t.uid)}" ${this.dsel.has(t.uid) ? 'checked' : ''} aria-label="Select ${esc(t.id)}"><button class="t" data-it="${esc(t.uid)}"><b class="mono">${esc(t.id)}</b><small>${esc(t.topic || '—')} · ${esc(t.designers || 'Unassigned')}</small></button>${stPill(t)}</div>`).join('')}
-          ${miss ? `<div class="irow ghosty"><span></span><span class="muted">${miss} planned, not created in Tracker yet</span>${lead() ? '<button class="btn sm" data-mk="' + esc(ty) + '">Create</button>' : ''}</div>` : ''}</div></section>`; }).join('') || '<div class="empty">Nothing planned on this day.</div>'}
+          <div class="ilist">${l.map(t => `<div class="irow ${this.dsel.has(t.uid) ? 'sel' : ''}" data-drag="${esc(t.uid)}"><input type="checkbox" data-dsel="${esc(t.uid)}" ${this.dsel.has(t.uid) ? 'checked' : ''} aria-label="Select ${esc(t.id)}"><button class="t" data-it="${esc(t.uid)}"><b class="mono">${esc(t.id)}</b><small>${esc(t.topic || '—')} · ${esc(t.designers || 'Unassigned')}</small></button>${stepPill(t)}</div>`).join('')}
+          ${miss ? `<div class="irow ghosty"><span></span><span class="muted">${miss} planned in setup, not in the requirements sheet yet</span></div>` : ''}</div></section>`; }).join('') || '<div class="empty">Nothing planned on this day.</div>'}
         ${!client() && L.length ? '<p class="hint">Tip: drag a request onto another day in the calendar to move its Design ETA.</p>' : ''}
         ${bulkBar([...this.dsel], 'drawer')}</div>`;
       if (!keep || !this.open) this.show(); this.wire();
@@ -661,15 +739,16 @@
       const label = e => e.field === 'Change request' ? 'Changes requested' : e.field === 'Note' ? 'Comment' : /status/i.test(e.field) ? `${/content/i.test(e.field) ? 'Script' : 'Status'}: ${e.after || 'blank'}` : `${e.field}: ${e.after || 'cleared'}`;
       const col = e => /change/i.test(e.after) || e.field === 'Change request' ? '--g-changes' : /done|deliver/i.test(e.after) ? '--g-done' : /shared/i.test(e.after) ? '--g-client' : /review/i.test(e.after) ? '--g-review' : '--muted';
       this.el().innerHTML = `<div class="dh"><div class="row">${this.day ? '<button class="btn sm ghost" data-back>‹ Day</button>' : ''}<span class="crumb mono">${esc(t.id)} · ${esc(p ? p.pid : '')}</span><span class="grow"></span><span class="cap muted">↑ ↓ next</span><button class="ib" data-x aria-label="Close">${ICON.x}</button></div>
-        <div class="row"><h2 class="title sm">${esc(t.type)}</h2><span class="grow"></span>${stPill(t)}</div>
+        <div class="row"><h2 class="title sm">${esc(t.type)}</h2><span class="grow"></span>${stepPill(t)}</div>
         <p class="muted">${esc(t.topic || 'No topic')} · Design ETA ${dl(t.eta)}${BK.isLate(t, today()) ? ' · <span class="late">late</span>' : ''}</p>
+        ${stepper(t)}
         <div class="row acts">${acts.map(a => `<button class="btn sm ${a.cls}" data-act="${a.k}">${esc(a.label)}</button>`).join('') || '<span class="muted cap">No action needed from you right now.</span>'}</div></div>
         <div class="db">
           <div class="blk"><div class="meta">
-            <div><small>Owner</small><b>${esc(t.designers || 'Unassigned')}</b></div><div><small>Requested</small><b class="num">${dl(t.req)}</b></div><div><small>Design ETA</small><b class="num">${dl(t.eta)}</b></div>
+            <div><small>Owner</small><b>${esc(t.designers || 'Unassigned')}</b></div><div><small>Added</small><b class="num">${dl(BK.addedOf(t))}</b></div><div><small>Design ETA</small><b class="num">${dl(t.eta)}</b></div>
             <div><small>First shared</small><b class="num">${tl(s.firstShared)}</b></div><div><small>Approved</small><b class="num">${tl(s.approved)}</b></div><div><small>Revisions</small><b class="num">${s.revs || 0}${s.scriptRevs ? ` <small class="muted">+${s.scriptRevs} script</small>` : ''}</b></div></div>
             <div class="row links">${t.link ? `<a class="btn sm" href="${esc(t.link)}" target="_blank" rel="noopener">Open creative</a>` : ''}${t.brief ? `<a class="btn sm ghost" href="${esc(t.brief)}" target="_blank" rel="noopener">Open brief</a>` : ''}</div></div>
-          ${!client() ? `<div class="blk"><h5>Plan</h5><div class="grid2"><label class="fld">Design ETA<input class="inp" type="date" id="mvd" value="${esc(t.eta || '')}"></label>${lead() ? `<label class="fld">Owner<select class="sel" id="asg"><option value="">Unassigned</option>${S.team.map(n => `<option ${t.designers === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div></div>` : ''}
+          ${!client() ? `<div class="blk"><h5>Plan</h5><div class="grid2"><label class="fld">Design ETA<input class="inp" type="date" id="mvd" value="${esc(t.eta || '')}" min="${esc(BK.addedOf(t))}"></label>${lead() ? `<label class="fld">Owner<select class="sel" id="asg"><option value="">Unassigned</option>${S.team.map(n => `<option ${t.designers === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div></div>` : ''}
           <div class="blk"><h5>Comment</h5><textarea class="inp" id="cm" rows="2" placeholder="${client() ? 'Note for the creative team' : 'Note on this request, saved to its history'}"></textarea><div class="row"><span class="grow"></span><button class="btn sm pri" data-act="note">Post</button></div></div>
           <div class="blk"><h5>History · ${evs.length}</h5>${evs.length ? `<div class="tline">${evs.map(e => `<div class="ti" style="--c:var(${col(e)})"><i></i><div><p><b>${esc(label(e))}</b> <span class="muted">by ${esc(String(e.who).split('@')[0])}</span></p>${e.field === 'Change request' || e.field === 'Note' ? `<p class="q">“${esc(e.after)}”</p>` : ''}<small class="num muted">${tl(e.at)}</small></div></div>`).join('')}</div>` : '<p class="muted cap">No changes recorded yet. Changes made from now on, here or in Tracker, appear here.</p>'}</div>
         </div>`;
@@ -750,6 +829,81 @@
   }
   const dhead = (crumb, title, sub) => `<div class="dh"><div class="row nowrap"><div class="grow"><span class="crumb">${crumb}</span><h3>${title}</h3>${sub ? `<p class="muted cap">${sub}</p>` : ''}</div><button type="button" class="ib" data-close aria-label="Close">${ICON.x}</button></div></div>`;
   function busy(btn, on, label) { if (!btn) return; if (on) { btn.dataset.l = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin"></span>${esc(label || 'Saving…')}`; } else { btn.disabled = false; if (btn.dataset.l) btn.innerHTML = btn.dataset.l; } }
+
+  /* ---------- import requirements from the linked Google Sheet ---------- */
+  function importDlg() {
+    const p0 = P(), st = { url: (p0 && p0.cfg.src) || LS.get('src', ''), book: null, groups: [], skipped: [], err: '' };
+    const have = () => new Set(Object.values(BK.wfAll()).map(w => w.key).filter(Boolean));
+    const groupsOf = reqs => {
+      const H = have(), by = {};
+      reqs.forEach(r => { const k = BK.norm(r.brand) + '|' + BK.norm(r.project); const g = by[k] = by[k] || { k, brand: r.brand, project: r.project, all: [], on: true }; g.all.push(r); });
+      return Object.values(by).map(g => {
+        g.fresh = g.all.filter(r => !H.has(r.key)); g.dup = g.all.length - g.fresh.length;
+        const ds = g.all.map(r => r.due).filter(Boolean).sort(), ss = g.all.map(r => r.start).filter(Boolean).sort();
+        g.from = ss[0] || today(); g.to = ds[ds.length - 1] || BK.addDays(g.from, 6);
+        g.p = BK.projectFor({ brand: g.brand, project: g.project, due: g.to }, S.all || S.projects);
+        g.types = [...new Set(g.all.map(r => r.type))]; g.on = g.fresh.length > 0;
+        return g;
+      }).sort((a, b) => b.fresh.length - a.fresh.length);
+    };
+    const draw = () => {
+      const sel = st.groups.filter(g => g.on && g.fresh.length), n = sel.reduce((a, g) => a + g.fresh.length, 0);
+      return `<form class="dwrap">${dhead('Bulk deliveries', 'Import requirements', 'Requirements are added only in the linked Google Sheet. The sheet is read, never changed.')}
+        <div class="db">
+          <div class="row nowrap"><label class="fld grow">Requirements sheet link<input class="inp" id="iurl" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(st.url)}" ${api.mode === 'demo' ? 'readonly' : ''}></label><button type="button" class="btn" data-load>${st.book ? 'Reload' : 'Read sheet'}</button></div>
+          <span class="ferr" id="ferr">${esc(st.err)}</span>
+          ${st.book ? `<p class="muted cap">${esc(st.book.title)} · ${N(st.groups.reduce((a, g) => a + g.all.length, 0))} creatives in ${st.groups.length} brand/project group${st.groups.length === 1 ? '' : 's'}${st.skipped.length ? ` · <span class="warn">${st.skipped.length} rows skipped</span>` : ''}</p>
+          <div class="igroups">${st.groups.map((g, i) => `<label class="ig ${g.fresh.length ? '' : 'none'}"><input type="checkbox" data-g="${i}" ${g.on ? 'checked' : ''} ${g.fresh.length ? '' : 'disabled'}>
+            <span class="igm"><b>${esc(g.brand)}${g.project ? ` · ${esc(g.project)}` : ''}</b><small class="muted">${g.types.map(esc).join(', ')} · due ${dl(g.from)} – ${dl(g.to)}</small><small class="${g.p ? '' : 'vio-t'}">${g.p ? `Adds to ${esc(g.p.pid)}` : 'Creates a new project'}</small></span>
+            <span class="ign"><b class="num">${N(g.fresh.length)}</b><small class="muted">new${g.dup ? ` · ${N(g.dup)} already imported` : ''}</small></span></label>`).join('') || '<div class="empty">No requirements found. The sheet needs a header row with at least a Creative type column.</div>'}</div>
+          ${st.skipped.length ? `<details class="skip"><summary class="cap muted">Rows skipped</summary>${st.skipped.slice(0, 30).map(x => `<p class="cap">${esc(x.tab)} row ${x.row}: ${esc(x.why)}</p>`).join('')}</details>` : ''}
+          <p class="hint">Each new requirement becomes one request in Tracker (one per language and quantity) and is spread over working days, from today or its start date up to its due date. Days before it was added stay locked. Importing again only adds new rows.</p>`
+          : `<div class="ihelp"><b>Sheet format</b><p class="muted cap">One header row per tab. Columns: <b>Brand</b>, <b>Creative type</b>, Topic / SKU, Project, Language (comma separated), Quantity, Start date, Due date, Script needed (Yes/No), Owner, Brief, Requirement ID. A tab without a Brand column uses the tab name as the brand. Share the sheet with the account that runs Tracker (Viewer is enough).</p></div>`}
+        </div>
+        <div class="df"><span class="grow"></span><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn pri" data-ok ${n ? '' : 'disabled'}>${n ? `Import ${N(n)} requirement${n === 1 ? '' : 's'}` : 'Import'}</button></div></form>`;
+    };
+    const paint = () => { const dlg = $('#dlg'), f = $('#iurl', dlg), v = f ? f.value : st.url; st.url = v; dlg.innerHTML = draw(); };
+    const load = async btn => {
+      st.url = ($('#iurl') || {}).value || st.url; st.err = '';
+      if (api.mode !== 'demo' && !/docs\.google\.com\/spreadsheets\/d\//.test(st.url)) { st.err = 'Paste the link of a Google Sheet.'; return paint(); }
+      busy(btn, true, 'Reading…');
+      try { st.book = await api.readSheet(st.url); const r = BK.parseReqs(st.book); st.groups = groupsOf(r.reqs); st.skipped = r.skipped; LS.set('src', st.url); }
+      catch (e) { st.err = e.message || String(e); }
+      paint();
+    };
+    const run = async btn => {
+      const sel = st.groups.filter(g => g.on && g.fresh.length); if (!sel.length) return;
+      busy(btn, true, 'Importing…'); let made = 0, dup = 0; const errs = [];
+      for (const g of sel) {
+        try {
+          let p = g.p;
+          if (!p) {
+            const types = g.types.map(n => ({ name: n, script: g.all.some(r => r.type === n && r.script), owner: (g.all.find(r => r.type === n && r.owner) || {}).owner || '' }));
+            const r = await api.saveProject({ brand: g.brand, from: g.from < today() ? g.from : today(), to: g.to, cfg: { name: g.project || '', src: st.url, types, pattern: Array.from({ length: 7 }, () => ({})), langs: [...new Set(g.all.map(x => x.lang).filter(Boolean))], team: [...new Set(g.all.map(x => x.owner).filter(Boolean))], notes: 'Imported from ' + (st.book.title || 'the requirements sheet') } });
+            setProjects(r.projects || await api.projects()); p = (S.all || S.projects).find(x => x.pid === r.pid) || (S.all || S.projects).find(x => BK.norm(x.brand) === BK.norm(g.brand));
+          } else if (g.to > p.to || p.cfg.src !== st.url) {
+            const q = JSON.parse(JSON.stringify(p)); q.to = g.to > p.to ? g.to : p.to; q.cfg.src = st.url; await api.saveProject(q); setProjects(await api.projects()); p = (S.all || S.projects).find(x => x.pid === q.pid) || q;
+          }
+          const load0 = {}; S.tasks.filter(t => BK.inProject(t, p) && BK.counts(t)).forEach(t => (load0[BK.dayOf(t)] = (load0[BK.dayOf(t)] || 0) + 1));
+          const plan = BK.distribute(g.fresh, { added: today(), to: p.to, load: load0 });
+          const rows = plan.map(r => ({ key: r.key, brand: p.brand, type: r.type, topic: r.topic, date: r.date, script: r.script, designer: r.owner }));
+          for (let i = 0; i < rows.length; i += 250) { const res = await api.importReqs(p.pid, rows.slice(i, i + 250)); made += (res.ids || []).length; dup += res.skipped || 0; }
+          S.pid = p.pid; LS.set('pid', p.pid);
+        } catch (e) { errs.push(g.brand + ': ' + (e.message || e)); }
+      }
+      busy(btn, false);
+      if (errs.length) { st.err = errs.join(' · '); paint(); } else $('#dlg').close();
+      toast(`${N(made)} requirement${made === 1 ? '' : 's'} imported and scheduled${dup ? ` · ${N(dup)} already there` : ''}`, !!errs.length);
+      S.week = monday(today()); setView(client() ? 'week' : 'week');
+      if (api.mode === 'demo') { BK.setWf(await api.workflow()); const d = await api.data(); S.tasks = d.tasks; render(); } else { await reload(true); render(); }
+      loadEvents();
+    };
+    modal(draw(), { cls: 'wide imp', onClick: e => {
+      if (e.target.closest('[data-load]')) return load(e.target.closest('[data-load]'));
+      if (e.target.closest('[data-ok]')) return run(e.target.closest('[data-ok]'));
+    }, onChange: e => { const c = e.target.closest('[data-g]'); if (c) { st.groups[+c.dataset.g].on = c.checked; paint(); } } });
+    if (api.mode === 'demo') setTimeout(() => load($('[data-load]')), 50);
+  }
 
   /* ---------- project setup ---------- */
   function setup(p0, prefill) {

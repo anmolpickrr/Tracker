@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
+const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin', bulkWorkflow: 'Viewer', bulkStep: 'Viewer', bulkSheetRead: 'Admin', bulkImport: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -2396,6 +2396,8 @@ function bulk_(body, user) {
   const a = body.action, adm = isAdminUser_(user);
   if (a === 'bulkProjects') return { ok: true, projects: bulkList_() };
   if (a === 'bulkHistory') return bulkHistory_(body);
+  if (a === 'bulkWorkflow') return { ok: true, wf: bulkWorkflow_() };
+  if (a === 'bulkStep') return bulkStep_(body, user, adm);
   if (a === 'bulkNote') { // a comment or change request on tasks, kept in the audit log with the task's other changes
     const text = clean_(body.text).slice(0, 1000), ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 500).map(clean_).filter(String);
     if (!text || !ids.length) return { ok: false, error: 'Write a note first' };
@@ -2403,6 +2405,7 @@ function bulk_(body, user) {
     return { ok: true };
   }
   if (!adm) return { ok: false, error: 'Only admins can change bulk projects' };
+  if (a === 'bulkSheetRead') return bulkSheetRead_(body);
   if (!hasAccessBook_()) return { ok: false, error: 'The dashboard sheet is not set up (run setup)' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -2427,6 +2430,7 @@ function bulk_(body, user) {
       return { ok: true, pid: pid, projects: bulkList_() };
     }
     if (a === 'bulkCreate') return bulkCreate_(body, user);
+    if (a === 'bulkImport') return bulkImport_(body, user);
     return { ok: false, error: 'unknown_action' };
   } finally { lock.releaseLock(); }
 }
@@ -2465,6 +2469,69 @@ function bulkCreate_(body, user) {
   audit_([{ who: user.email, role: user.role, action: 'Bulk requests added', sheet: sheet.getParent().getName(), tab: sheet.getName(), record: ids[0] + (ids.length > 1 ? ' – ' + ids[ids.length - 1] : ''), details: ids.length + ' requests for ' + clean_(list[0].brand) + (body.pid ? ' (' + clean_(body.pid) + ')' : ''), via: 'Bulk' }]);
   bumpVersion_();
   return { ok: true, ids: ids };
+}
+/* ---- Requirements sheet import and the script steps of the bulk workflow ----
+   The requirements sheet is only read, never written. Imported requirements become Tracker requests (bulkCreate_),
+   and their key, project and script step are kept in the dashboard's own sheet, tab "Bulk workflow". */
+const BULK_WF_HEAD = ['SRA ID', 'Project ID', 'Req key', 'Step', 'Added on', 'Updated by', 'Updated on'];
+const BULK_STEPS = ['brief', 'reviewed', 'script_shared', 'script_changes', 'design'];
+function bulkWfSheet_() {
+  const ss = accessBook_(); let sh = ss.getSheetByName('Bulk workflow');
+  if (!sh) { sh = ss.insertSheet('Bulk workflow'); sh.appendRow(BULK_WF_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function bulkWfRows_(sh) { return sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, BULK_WF_HEAD.length).getValues() : []; }
+function bulkWorkflow_() {
+  if (!hasAccessBook_()) return {};
+  const out = {}, d = function (v) { return v instanceof Date ? Utilities.formatDate(v, IST, 'yyyy-MM-dd') : clean_(v); };
+  bulkWfRows_(bulkWfSheet_()).forEach(function (r) { if (r[0]) out[String(r[0])] = { pid: String(r[1]), key: String(r[2]), step: String(r[3]), added: d(r[4]) }; });
+  return out;
+}
+function bulkSheetRead_(body) {
+  const m = String(body.url || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/) || String(body.url || '').match(/^([A-Za-z0-9_-]{30,})$/);
+  if (!m) return { ok: false, error: 'Paste the link of a Google Sheet' };
+  let ss; try { ss = SpreadsheetApp.openById(m[1]); } catch (e) { return { ok: false, error: 'This sheet cannot be opened. Share it (Viewer is enough) with the account that runs Tracker.' }; }
+  let cells = 0; const tabs = [];
+  ss.getSheets().forEach(function (sh) {
+    if (sh.isSheetHidden() || cells > 150000) return;
+    const rows = Math.min(sh.getLastRow(), 3000), cols = Math.min(sh.getLastColumn(), 30);
+    if (rows < 2 || cols < 1) return;
+    tabs.push({ name: sh.getName(), values: sh.getRange(1, 1, rows, cols).getDisplayValues() }); cells += rows * cols;
+  });
+  return { ok: true, id: ss.getId(), title: ss.getName(), tabs: tabs };
+}
+function bulkImport_(body, user) {
+  const pid = clean_(body.pid), rows = (Array.isArray(body.rows) ? body.rows : []).slice(0, 300);
+  if (!pid) return { ok: false, error: 'Pick a project' };
+  const sh = bulkWfSheet_(), have = {};
+  bulkWfRows_(sh).forEach(function (r) { if (r[2]) have[String(r[2])] = 1; });
+  const fresh = rows.filter(function (r) { const k = clean_(r.key); if (!k || have[k] || !clean_(r.brand) || !clean_(r.type) || !/^\d{4}-\d{2}-\d{2}$/.test(clean_(r.date))) return false; have[k] = 1; return true; });
+  if (!fresh.length) return { ok: true, ids: [], skipped: rows.length };
+  const res = bulkCreate_({ rows: fresh, pid: pid }, user);
+  if (!res.ok) return res;
+  const now = new Date(), today = Utilities.formatDate(now, IST, 'yyyy-MM-dd');
+  sh.getRange(sh.getLastRow() + 1, 1, res.ids.length, BULK_WF_HEAD.length).setValues(res.ids.map(function (id, i) { return [id, pid, safe_(clean_(fresh[i].key).slice(0, 200)), fresh[i].script ? 'brief' : 'design', today, user.email, now]; }));
+  return { ok: true, ids: res.ids, skipped: rows.length - fresh.length };
+}
+function bulkStep_(body, user, adm) {
+  const step = clean_(body.step), ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 500).map(clean_).filter(String);
+  if (BULK_STEPS.indexOf(step) < 0 || !ids.length) return { ok: false, error: 'Unknown step' };
+  if (!adm && ['reviewed', 'script_shared'].indexOf(step) < 0) return { ok: false, error: 'forbidden' };
+  if (!hasAccessBook_()) return { ok: false, error: 'The dashboard sheet is not set up (run setup)' };
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const sh = bulkWfSheet_(), v = bulkWfRows_(sh), at = {}, now = new Date(), add = [], prev = {};
+    v.forEach(function (r, i) { at[String(r[0])] = i; });
+    ids.forEach(function (id) {
+      if (at[id] != null) { prev[id] = String(v[at[id]][3]); sh.getRange(at[id] + 2, 4).setValue(step); sh.getRange(at[id] + 2, 6, 1, 2).setValues([[user.email, now]]); }
+      else add.push([id, safe_(clean_(body.pid)), '', step, '', user.email, now]);
+    });
+    if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, BULK_WF_HEAD.length).setValues(add);
+    audit_(ids.map(function (id) { return { who: user.email, role: user.role, action: 'Task updated', record: id, field: 'Script step', before: prev[id] || '', after: step, via: 'Bulk' }; }));
+    if (clean_(body.note)) audit_(ids.map(function (id) { return { who: user.email, role: user.role, action: 'Bulk note', record: id, field: 'Change request', after: safe_(clean_(body.note).slice(0, 1000)), via: 'Bulk' }; }));
+    bumpVersion_();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }
 /* Status, link, date and owner changes for the given task IDs, from the audit log (newest 20,000 entries). */
 function bulkHistory_(body) {
