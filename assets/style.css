@@ -5944,3 +5944,24 @@ body.su-dragging .su.drop-no { opacity: .6; }
 .np { grid-template-rows: auto minmax(7rem, 1fr) minmax(0, auto); }
 .np-list { min-height: 0; }
 .np-foot { min-height: 0; max-height: 55vh; overflow-y: auto; overscroll-behavior: contain; background: var(--raised); position: relative; z-index: 1; }
+/* Content writers (Dec 2026): review statuses, feedback, submission history, content tiles */
+.ed-cst[hidden], .ed-cst-auto[hidden], .ed-cnote[hidden] { display: none !important; }
+.ed-cst { flex-wrap: wrap; }
+.ed-cst-auto { margin: 6px 0 0; }
+.ed-cnote { margin-top: 8px; }
+.ed-cnote textarea { resize: vertical; min-height: 56px; }
+.ed-cfb { margin-top: 12px; display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--radius-sm, 12px); border: 1px solid color-mix(in srgb, var(--coral) 40%, transparent); background: color-mix(in srgb, var(--coral) 8%, transparent); font-size: 13px; }
+.ed-cfb b { color: var(--coral); font-weight: 600; } .ed-cfb small { color: var(--muted); }
+.ed-chist { margin-top: 12px; font-size: 13px; }
+.ed-chist summary { cursor: pointer; color: var(--muted); font-weight: 600; list-style: none; }
+.ed-chist summary::-webkit-details-marker { display: none; }
+.ed-chist summary span { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--sunken); font-size: 11px; }
+.ed-chist ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ed-chist li { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm, 12px); }
+.ed-chist li > div { display: flex; justify-content: space-between; gap: 8px; }
+.ed-chist li small { color: var(--muted); white-space: nowrap; }
+.ed-chist li a { color: var(--violet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-chist li p { margin: 2px 0 0; color: var(--fg); }
+.mw-ctiles { margin: 4px 0 12px; }
+.mw-ctiles .mw-tile { padding: 10px 12px; border-radius: 16px; }
+.mw-ctiles .mw-tile b { font-size: 22px; }

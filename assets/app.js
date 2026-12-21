@@ -1655,7 +1655,7 @@
   /* ================= My work =================
      One person's day: overdue and due today first, then what is next, what is with the client and what they delivered
      this week. Team members land here; admins can view any team member. */
-  const MW = { per: LS.get('co.mwper3', 'today'), st: LS.get('co.mwst', 'all') };
+  const MW = { per: LS.get('co.mwper3', 'today'), st: LS.get('co.mwst', 'all'), cst: LS.get('co.mwcst', '') };
   dash.draw('mine', (el) => {
     if (window.CO_SQ) window.CO_SQ.load(); // the shared work order (at most once a minute)
     if (A.mode !== 'auth' || !A.user) { el.replaceChildren(); return; }
@@ -1732,9 +1732,32 @@
     });
     const cto = CT.of(who, CO.rows(true) || []), isWriter = CT.writers().some((w) => w === who) || CT.contentOnly(who);
     grid.append(c);
-    if (isWriter || cto.open.length || cto.client.length) { const cc = card('Content tasks', 'Briefs, scripts and content in your bucket, including content with the client.', cto.open.length); const ul = document.createElement('ul'); ul.className = 'na-list mw-list'; cto.open.forEach((r) => ul.append(workRow(r, { who: false, kind: 'changes' }))); cc.append(cto.open.length ? ul : emptyLine('No open content tasks.'));
-      // content shared with the client (or on hold) is still the writer's: listed below instead of disappearing
-      [['With client', cto.client], ['On hold', cto.hold]].forEach(([lab, list]) => { if (!list.length) return; const h = document.createElement('h3'); h.className = 'mw-grp-h'; h.textContent = lab; const n = document.createElement('span'); n.textContent = list.length; h.append(n); const u2 = document.createElement('ul'); u2.className = 'na-list mw-list'; list.forEach((r) => u2.append(workRow(r, { who: false, waiting: true }))); cc.append(h, u2); });
+    if (isWriter || cto.open.length || cto.client.length) {
+      // Content tasks by content status (Dec 2026): tiles filter the list, like the design tiles above.
+      const by = cto.by || {}, m0 = t.slice(0, 7) + '-01', pick = (ks) => ks.flatMap((k) => by[k] || []);
+      const known = ['WIP', 'UNDER REVIEW', 'CHANGES'];
+      const CS = [
+        ['pending', 'Pending', Object.keys(by).filter((k) => !known.includes(k)).flatMap((k) => by[k]), 'not started (TBP, brief incomplete)'],
+        ['wip', 'WIP', pick(['WIP']), 'being written'],
+        ['review', 'Under review', pick(['UNDER REVIEW']), 'submitted, waiting for review'],
+        ['changes', 'Changes', pick(['CHANGES']), 'the reviewer asked for changes'],
+        ['shared', 'Shared', cto.client, 'with the client'],
+        ['done', 'Done', cto.doneIn(m0, t), 'approved this month']
+      ];
+      if (!CS.some((x) => x[0] === MW.cst)) MW.cst = CS.find((x) => x[0] === 'changes')[2].length ? 'changes' : 'pending';
+      const cc = card('Content tasks', 'Your briefs and scripts by content status. Open one to submit or replace its doc link: it moves to Under review.', cto.open.length);
+      const ct = document.createElement('div'); ct.className = 'mw-tiles mw-tiles6 mw-ctiles'; ct.setAttribute('role', 'tablist'); ct.setAttribute('aria-label', 'Content status');
+      CS.forEach(([k, l, list, sub]) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mw-tile k-c' + k + (list.length ? '' : ' zero') + (MW.cst === k ? ' on' : ''); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(MW.cst === k)); b.title = sub;
+        const n = document.createElement('b'); n.textContent = CO.num(list.length); const sp = document.createElement('span'); sp.textContent = l; b.append(n, sp);
+        b.addEventListener('click', () => { MW.cst = k; LS.set('co.mwcst', k); dash.draw('mine'); }); ct.append(b);
+      });
+      cc.append(ct);
+      const cur = CS.find((x) => x[0] === MW.cst), list = cur[2].slice().sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999'));
+      const ul = document.createElement('ul'); ul.className = 'na-list mw-list';
+      list.forEach((r) => ul.append(workRow(r, { who: false, kind: MW.cst === 'changes' || (r.eta && r.eta < t && MW.cst !== 'done') ? 'late' : MW.cst === 'done' ? 'done' : 'changes', waiting: MW.cst === 'shared', done: MW.cst === 'done' })));
+      cc.append(list.length ? ul : emptyLine('No ' + cur[1].toLowerCase() + ' content tasks.'));
+      if (cto.hold.length) { const h = document.createElement('h3'); h.className = 'mw-grp-h'; h.textContent = 'On hold'; const n = document.createElement('span'); n.textContent = cto.hold.length; h.append(n); const u2 = document.createElement('ul'); u2.className = 'na-list mw-list'; cto.hold.forEach((r) => u2.append(workRow(r, { who: false, waiting: true }))); cc.append(h, u2); }
       grid.append(cc); }
     el.append(grid);
   });
@@ -4093,7 +4116,7 @@
       const manage = edit;
       $('ed-manage').hidden = !manage; $('ed-save').hidden = !manage;
       $('ed-cancel').textContent = manage ? 'Cancel' : 'Close';
-      if (!manage && !canLink) $('ed-msg').textContent = 'View only. Ask an Admin if you need to change this task.';
+      if (!manage && !canLink && !(A.mode === 'auth' && meName() && CT.owns(r, meName()))) $('ed-msg').textContent = 'View only. Ask an Admin if you need to change this task.';
       wsBrief(r, canBrief); wsLink(r, canLink, canSt);
       edFacts(r, $('ed-deliver').hidden ? links : null);
       $('ed-manage-n').textContent = manage ? '' : '';
@@ -4213,8 +4236,8 @@
       return t;
     }
     const swap = (uid, t) => { if (S.tasks) { const ign = S.tasks.ignored; S.tasks = S.tasks.map((x) => (x.uid === uid ? t : x)); S.tasks.ignored = ign; } };
-    async function saveFields(r, fields, was) {
-        const key = 'action|save|' + r.src + ':' + (r.id || r.row), payload = { action: 'updateTask', source: r.src, id: r.id, row: r.row, fields };
+    async function saveFields(r, fields, was, extra) {
+        const key = 'action|save|' + r.src + ':' + (r.id || r.row), payload = Object.assign({ action: 'updateTask', source: r.src, id: r.id, row: r.row, fields }, extra || {});
         // "To be planned" is the name every web app version knows for TBP (newer ones read it as To be picked)
         if (was) payload.before = { status: 'status' in fields ? (was.status === 'To be picked' || was.status === 'Awaiting brief' ? 'To be planned' : was.status) : undefined, link: 'link' in fields ? was.link : undefined, eta: 'eta' in fields ? was.eta : undefined, file: 'file' in fields ? was.file : undefined, brief: 'brief' in fields ? was.brief : undefined };
         const orig = r, t = applyLocal(r, fields);
@@ -4246,13 +4269,13 @@
         return res;
     }
     /* Run a save after the window has closed: a short "Saving…" note, then "Saved" or the reason with a Retry. */
-    function saveInBackground(r, fields, was, okText) {
+    function saveInBackground(r, fields, was, okText, extra) {
       toast('Saving to the sheet…');
-      return saveFields(r, fields, was).then((res) => { toast(okText || ('Saved to the ' + (SHEET[r.src] || 'sheet') + ', row ' + (res.row || r.row))); return res; },
+      return saveFields(r, fields, was, extra).then((res) => { toast(okText || ('Saved to the ' + (SHEET[r.src] || 'sheet') + ', row ' + (res.row || r.row))); return res; },
         (err) => {
           const changed = err.body && err.body.error === 'changed';
           toast('Not saved: ' + err.message + (changed ? ' Reopen the task to see the latest.' : ''), true,
-            changed ? { label: 'Reopen', fn: () => openEditor(r.uid) } : { label: 'Retry', fn: () => { const cur = (S.tasks || []).find((x) => x.uid === r.uid) || r; saveInBackground(cur, fields, null, okText); } });
+            changed ? { label: 'Reopen', fn: () => openEditor(r.uid) } : { label: 'Retry', fn: () => { const cur = (S.tasks || []).find((x) => x.uid === r.uid) || r; saveInBackground(cur, fields, null, okText, extra); } });
         });
     }
     TASK_SAVE = saveFields;
@@ -4366,14 +4389,41 @@
       const chip = cs ? el('span', 'lk-st' + (cs === 'DONE' ? ' ok' : ''), cs.charAt(0) + cs.slice(1).toLowerCase()) : null;
       lkState(box, r.brief, 'Not submitted yet', chip);
       $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Replace' : 'Submit';
-      box.querySelector('input[value="' + (cs === 'SHARED' ? 'Shared' : 'Done') + '"]').checked = true;
+      // writers submit (always Under review); Admins review: pick a status, with feedback for Changes
+      const rev = adm && A.mode === 'auth';
+      $('ed-cst').hidden = !rev; $('ed-cst-auto').hidden = rev;
+      const cur = { 'UNDER REVIEW': 'Under review', PENDING: 'Under review', WIP: 'WIP', CHANGES: 'Changes', DONE: 'Done', SHARED: 'Shared' }[cs] || 'Under review';
+      box.querySelector('input[name="ed-cst"][value="' + cur + '"]').checked = true; $('ed-cnote').value = ''; $('ed-cnote-l').hidden = !(adm && A.mode === 'auth' && cur === 'Changes');
+      if (rev) $('ed-content-save').textContent = /^https?:/i.test(r.brief || '') ? 'Save' : 'Submit';
+      if (rev) box.classList.add('is-editing'); // reviewers always see the status choice
+      cHist(r);
     }
+    // Submission history and the latest feedback, from the Content log (newest first)
+    async function cHist(r) {
+      const fb = $('ed-cfb'), dt = $('ed-chist'); fb.hidden = true; dt.hidden = true; if (A.mode !== 'auth' || !r.id) return;
+      let b = null; try { b = await callApi({ action: 'contentLog', id: r.id }, true); } catch (e) { return; }
+      if (!b || !b.ok || current !== r) return;
+      const items = b.items || [], when = (x) => x.at ? new Date(x.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+      const ch = items.find((x) => x.status && x.status !== 'Under review'), csNow = String(r.content_status || '').toUpperCase();
+      if (ch && ch.status === 'Changes' && /CHANGE|REVISION/.test(csNow)) { fb.replaceChildren(el('b', '', 'Changes requested by ' + ch.by), el('span', '', ch.note || 'No details given.'), el('small', '', when(ch))); fb.hidden = false; }
+      if (!items.length) return;
+      $('ed-chist-n').textContent = items.length; const ol = $('ed-chist-l'); ol.replaceChildren();
+      items.forEach((x) => {
+        const li = document.createElement('li'); const top = el('div', '', ''); top.append(el('b', '', x.link ? (x.status === 'Under review' ? 'Submitted' : 'Link saved · ' + x.status) : x.status || 'Updated'), el('small', '', x.by + ' · ' + when(x)));
+        li.append(top);
+        if (x.link) { const a = document.createElement('a'); a.href = x.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60) + (x.link.length > 70 ? '…' : ''); li.append(a); }
+        if (x.note) li.append(el('p', '', x.note));
+        ol.append(li);
+      });
+      dt.hidden = false;
+    }
+    document.addEventListener('change', (e) => { if (e.target && e.target.name === 'ed-cst') $('ed-cnote-l').hidden = e.target.value !== 'Changes'; });
     function wsLink(r, can, canSt) {
       const box = $('ed-link-box'), adm = A.mode !== 'auth' || isAdmin();
       // content writers who are not the designer see only their content step
       box.hidden = !can || !r.id || (!adm && amOwner(r) && !amDesigner(r) && CT.contentOnly(meName()));
       $('ed-file-wrap').hidden = box.hidden;
-      wsContent(r, can);
+      wsContent(r, can || (A.mode === 'auth' && amOwner(r))); // a Content Owner always submits their own content
       lkState($('ed-file-wrap'), r.file, 'Not added yet: the editable PSD, AI or project file'); $('ed-file-save').textContent = r.file ? 'Replace' : 'Save';
       if (!box.hidden) {
         lkState(box, r.link, r.open ? 'Not submitted yet' : 'No link in the sheet');
@@ -4408,7 +4458,17 @@
       saveInBackground(r, fields, before, label(fields));
     });
     linkSave('ed-file-save', 'ed-file', 'file', () => 'Open File link saved to the sheet');
-    linkSave('ed-content-save', 'ed-content', 'brief', (f) => 'Content submitted and marked ' + f.cstatus, () => ({ cstatus: (document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Done' }));
+    $('ed-content-save').addEventListener('click', () => {
+      const r = current; if (!r) return;
+      const v = $('ed-content').value.trim(), rev = !$('ed-cst').hidden, st = rev ? ((document.querySelector('input[name="ed-cst"]:checked') || {}).value || 'Under review') : 'Under review';
+      const note = rev && st === 'Changes' ? $('ed-cnote').value.trim() : '';
+      if (v && !/^https:\/\/\S+\.\S+/i.test(v)) { $('ed-msg').textContent = 'Paste a full link that starts with https://'; $('ed-content').focus(); return; }
+      if (!v && !rev) { $('ed-msg').textContent = 'Paste your content link to submit it.'; $('ed-content').focus(); return; }
+      if (rev && st === 'Changes' && !note) { $('ed-msg').textContent = 'Say what should change, so the writer knows.'; $('ed-cnote').focus(); return; }
+      const fields = v ? { brief: v, cstatus: st } : { cstatus: st };
+      $('ed-msg').textContent = ''; dlgE.close();
+      saveInBackground(r, fields, before, v ? (rev ? 'Content link saved and marked ' + st : 'Content submitted: now Under review') : 'Content marked ' + st + (note ? ' with your feedback' : ''), note ? { note } : undefined);
+    });
     $('ed-file').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ed-file-save').click(); } });
     $('ed-content').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('ed-content-save').click(); } });
   })();

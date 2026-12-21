@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-21-content-writers', date: '2026-12-21', kind: 'new', who: 'all', title: 'Content writers submit and track their own content',
+    what: 'Content writers can now submit their own content, and reviewers can leave feedback on it.',
+    does: 'Your content tasks show by status in My work. Submitting or replacing a content doc link moves it to Under review. Reviewers can mark it Changes (with feedback), Done or Shared, and you get a notification. Each task shows its submission history and the latest feedback.',
+    how: 'My work, then Content tasks: open a task and use Submit or Replace.'
+  },
+  {
     id: '2026-12-21-order-sync', date: '2026-12-21', kind: 'improved', who: 'all', title: 'One work order for everyone',
     what: 'The work order set on Stand-up now also orders tasks on the Overview and in My work.',
     does: 'When anyone changes the order, every open dashboard shows the new order within about 10 seconds, with no refresh. If two people change the same person\'s order at once, the first change is kept and the other person is shown the latest.',

@@ -78,7 +78,7 @@ function allowed_(u, action) {
   if (OWNER_ONLY[action]) return !!(u.owner || isOwner_(u.email));
   if (ADMIN_ONLY[action]) return isAdminUser_(u);
   const p = permsOf_(u);
-  if (action === 'updateTask') return p.status || p.links || p.eta || p.delivery || p.assign || p.details; // each field is checked again in taskWrite_
+  if (action === 'updateTask') return true; // every field is checked in the updateTask handler and updateTask_ (a Content Owner may submit their own content link without other switches, Dec 2026)
   if (action === 'brief') return !!p.briefs;
   // Issues: Admins, or anyone given the section (View) and, to retry and resolve, Edit (issueFix)
   if (action === 'issues') return isAdminUser_(u) || p.pages.indexOf('issues') >= 0;
@@ -95,7 +95,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
+const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -479,6 +479,7 @@ function doPost(e) {
     if (body.action === 'packages') return json_(pkgList_());
     if (body.action === 'pricing') return json_(pricingGet_());
     if (body.action === 'alarmPushTest') return json_(alarmPushTest_(user));
+    if (body.action === 'contentLog') return json_(contentLog_(body, user));
     if (body.action === 'settings') { const st = settings_(); return json_({ ok: true, settings: Object.assign({}, st, { chat: st.chat ? 'set' : '', chatApp: chatAppKey_() ? 'set' : '', alarms: Object.assign({}, ALARM_DEFAULTS, st.alarms || {}) }) }); }
     if (body.action === 'data') { const pm = permsOf_(user), age = Math.max(30, Math.min(900, Number(body.maxAge) || 0)) || 0; return text_(privateText_(pm.scope === 'own' ? ownDataText_(user, !!body.fresh, body.maxAge ? age : 0) : dataText_(!!body.fresh, body.maxAge ? age : 0), user)); }
     if (body.action === 'health') return json_(health_());
@@ -523,11 +524,13 @@ function write_(body, user) {
         : ff.eta != null && !pm.eta && !pm.delivery ? { ok: false, error: 'You do not have permission to change dates. Ask an Admin.' }
         // submitting the finished creative's link may move the task to Under review in the same step
         : ff.status != null && !pm.status && !(ff.status === 'Under review' && ff.link && pm.links && Object.keys(ff).every(function (k) { return ['status', 'link', 'file'].indexOf(k) >= 0; })) ? { ok: false, error: 'You do not have permission to change task status. Ask an Admin.' }
-        : (ff.link != null || ff.file != null || ff.brief != null) && !pm.links ? { ok: false, error: 'You do not have permission to submit links. Ask an Admin.' }
-        // content status: Admins, or the Content Owner together with their content link (Done or Shared)
-        : ff.cstatus != null && !adm && !(ff.brief && pm.links) ? { ok: false, error: 'Content status changes with the content link. Ask an Admin to change it on its own.' }
+        : (ff.link != null || ff.file != null) && !pm.links ? { ok: false, error: 'You do not have permission to submit links. Ask an Admin.' }
+        // content status: Admins review (any status); the Content Owner submits a content link, which moves it to Under review
+        : ff.cstatus != null && !adm && !(ff.brief && ff.cstatus === 'Under review') ? { ok: false, error: 'Submitting your content link moves it to Under review. Only Admins set other content statuses.' }
+        : ff.brief != null && !adm && !String(ff.brief).trim() ? { ok: false, error: 'Paste your content link to submit it.' }
         : (ff.priority != null || ff.qty != null) && !pm.details ? { ok: false, error: 'You do not have permission to change brand requirement details (priority, number of creatives). Ask an Admin.' }
         : updateTask_(body, adm || pm.scope === 'all' ? null : ownMatcher_(user), pm, adm ? null : (function (m) { return function (o) { return m('', o); }; })(ownMatcher_(user)));
+      if (out && out.ok && (ff.brief != null || ff.cstatus != null)) { try { contentLogAdd_(body, out, user); } catch (e) { console.log('content log: ' + e); } }
     }
     else if (body.action === 'setAccess') out = setAccess_(body, user);
     else if (body.action === 'noteSave') out = noteSave_(body, user);
@@ -688,7 +691,9 @@ function updateTask_(body, mine, pm, contentMine) {
   if (f.brief != null && c.brief < 0) return { ok: false, error: 'No Creative Brief column found in this sheet' };
   if (f.brief != null && f.brief !== '' && !/^https:\/\/[^\s"'<>]{4,1990}$/i.test(String(f.brief).trim())) return { ok: false, error: 'The content link must be a full https:// address.' };
   if (f.cstatus != null && c.cstatus < 0) return { ok: false, error: 'No Content Status column found in this sheet' };
-  if (f.cstatus != null && ['Done', 'Shared'].indexOf(String(f.cstatus)) < 0) return { ok: false, error: 'Content status can be set to Done or Shared here.' };
+  // Rule (Dec 2026): a new or replaced content link always moves the content to Under review, like a creative link.
+  if (f.brief != null && String(f.brief).trim() !== '' && f.cstatus == null) f.cstatus = 'Under review';
+  if (f.cstatus != null && CS_WRITE_.hasOwnProperty(String(f.cstatus)) === false) return { ok: false, error: 'Content status can be Under review, WIP, Changes, Done or Shared here.' };
   // Only the person's own tasks (unless they may work on others').
   if (mine && !mine(disp(c.designer), disp(c.owner))) return { ok: false, error: 'This task is not assigned to you, so you cannot change it. Ask an Admin if you need access.' };
   // The content link (Creative Brief) and content status belong to the task's Content Owner (or an Admin).
@@ -772,7 +777,7 @@ function updateTask_(body, mine, pm, contentMine) {
   if (f.brief != null) { const l = String(f.brief).trim(); track(wc.brief, function (cell) { cell.setValue(l); }); written.brief = l; }
   if (f.cstatus != null) {
     // the spelling the sheet already uses (its dropdown first, then the words the team writes)
-    const cell0 = wS.getRange(wR, wc.cstatus + 1), opts = listOptions_(cell0).map(String), want = f.cstatus === 'Done' ? ['DONE', 'Done', 'COMPLETED', 'Approved', 'APPROVED'] : ['SHARED', 'Shared'];
+    const cell0 = wS.getRange(wR, wc.cstatus + 1), opts = listOptions_(cell0).map(String), want = CS_WRITE_[f.cstatus];
     let v = ''; for (let i = 0; i < want.length && !v; i++) { const k = opts.map(function (o) { return o.trim().toLowerCase(); }).indexOf(want[i].toLowerCase()); if (k >= 0) v = opts[k].trim(); }
     v = v || want[0];
     track(wc.cstatus, function (cell) { cell.setValue(v); }); written.cstatus = v;
@@ -3628,6 +3633,49 @@ function suOrder_(b, u) {
     PropertiesService.getScriptProperties().setProperty('ORDER_VER', String(Date.now())); // open dashboards fetch the new order on their next check
   } finally { lock.releaseLock(); }
   return { ok: true, orders: read() };
+}
+/* ================= Content writers (Dec 2026) =================
+   Content statuses the dashboard writes, each with the spellings tried against the sheet's own dropdown (first match
+   wins, else the first). Submissions and reviews are also kept in the "Content log" tab of the access spreadsheet
+   (never the task sheets): the task's submission history, the reviewer's feedback, and a bell notification to the
+   Content Owner when someone else reviews their content. */
+const CS_WRITE_ = {
+  'Under review': ['UNDER REVIEW', 'Under Review', 'Under review', 'PENDING', 'Pending', 'IN REVIEW', 'REVIEW'],
+  'WIP': ['WIP', 'In progress', 'IN PROGRESS', 'Ongoing'],
+  'Changes': ['CHANGES', 'Changes', 'CHANGES REQUESTED', 'Changes requested', 'REVISION', 'Revision'],
+  'Done': ['DONE', 'Done', 'COMPLETED', 'Approved', 'APPROVED'],
+  'Shared': ['SHARED', 'Shared']
+};
+const CLOG_HEAD = ['Task', 'ID', 'Brand', 'Owner', 'Link', 'Status', 'Note', 'By', 'At'];
+function contentLogAdd_(body, out, user) {
+  const ff = body.fields || {}, w = out.written || {}, uid = clean_(body.source) + ':' + clean_(body.id);
+  const t = tasksNow_().tasks.filter(function (r) { return r.id === clean_(body.id); })[0] || {};
+  const note = clean_(body.note).slice(0, 1000), by = displayName_(user) || user.email;
+  studioTab_('Content log', CLOG_HEAD).appendRow([safe_(uid), safe_(clean_(body.id)), safe_(t.brand || ''), safe_(t.owner || ''), safe_(ff.brief != null ? String(w.brief || ff.brief) : ''), safe_(ff.cstatus || ''), safe_(note), safe_(by), new Date()]);
+  // tell the Content Owner(s) when someone else reviewed their content
+  if (ff.cstatus && ff.cstatus !== 'Under review' && t.owner) {
+    const parts = String(t.owner).toLowerCase().split(/\s*(?:,|;|&|\/|\+|\n|\r|\|| and )\s*/).filter(Boolean);
+    const to = users_().list.filter(function (x) {
+      if (x.status !== 'Approved' || x.email === user.email) return false;
+      const nm = String(displayName_(x) || '').toLowerCase(), f = nm.split(/\s+/)[0];
+      return !!f && parts.some(function (o) { return o === nm || o.split(/\s+/).indexOf(f) >= 0; });
+    }).map(function (x) { return x.email; });
+    if (to.length) {
+      const word = { WIP: 'moved to WIP', Changes: 'needs changes', Done: 'was approved (Done)', Shared: 'was shared with the client' }[ff.cstatus] || ('is now ' + ff.cstatus);
+      notifyAdd_(user.email, to, 'mention', 'Content for ' + clean_(body.id) + (t.brand ? ' · ' + t.brand : '') + ' ' + word + (note ? ': ' + note : '.'), { tab: 'mine', id: clean_(body.id), title: (t.brand || '') + ' content review' });
+    }
+  }
+}
+/* The content log of some tasks (by Creative ID), newest first, for anyone signed in who can see those tasks. */
+function contentLog_(b, user) {
+  const ids = (Array.isArray(b.ids) ? b.ids : [b.id]).map(function (x) { return clean_(x); }).filter(Boolean).slice(0, 200);
+  if (!ids.length) return { ok: true, items: [] };
+  const sh = studioTab_('Content log', CLOG_HEAD), last = sh.getLastRow(); if (last < 2) return { ok: true, items: [] };
+  const owner = isOwner_(user.email);
+  const items = sh.getRange(2, 1, last - 1, CLOG_HEAD.length).getValues().filter(function (r) { return ids.indexOf(String(r[1])) >= 0; })
+    .map(function (r) { return { uid: String(r[0]), id: String(r[1]), brand: String(r[2]), link: String(r[4]), status: String(r[5]), note: String(r[6]), by: String(r[7]), at: iso_(r[8]) }; })
+    .filter(function (x) { return owner || !/^private$/i.test(x.brand); });
+  return { ok: true, items: items.reverse().slice(0, 300) };
 }
 const AWARD_TAGS = ['best-performer', 'best-creative', 'top-contributor', 'rising-star', 'client-favourite', 'speed-star', 'team-player', 'idea-machine', 'custom'];
 function awardSave_(b, u) {
