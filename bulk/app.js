@@ -193,7 +193,8 @@
     document.body.innerHTML = `<div class="boot">${LOGO('boot')}<p>Opening Bulk deliveries…</p></div>`;
     try {
       S.me = await api.init(); S.role = S.realRole = S.me.role; S.realMe = Object.assign({}, S.me);
-      const [d, ps, wf] = await Promise.all([api.data(), api.projects(), api.workflow().catch(() => ({}))]);
+      const old = e => /unknown_action|unknown action/i.test(e && e.message || '');
+      const [d, ps, wf] = await Promise.all([api.data(), api.projects().catch(e => { if (old(e)) throw new Error('This company’s Tracker copy has not been updated for Bulk deliveries yet. A Tracker admin needs to open its Apps Script project, paste the latest Code.gs and deploy a new version (Deploy → Manage deployments → Edit → New version).'); throw e; }), api.workflow().catch(() => ({}))]);
       BK.setWf(wf);
       Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps });
       if (!P()) S.pid = (S.projects[0] || {}).pid || '';
@@ -208,11 +209,11 @@
     const orgs = [['Pickrr', 'pickrr.com', 'https://script.google.com/a/macros/pickrr.com/s/AKfycbx8xvohhaB7jNREyFxOT-7hC5tza6-iQUqTDNOlHcKPmQVchiph_fPlIXeorFmxEX0D/exec'], ['Shiprocket', 'shiprocket.com', 'https://script.google.com/a/macros/shiprocket.com/s/AKfycbxzeJ9hQqM6d-BB4F8FfMbqMlxhJTqwMBJsrsrLbovwi0WAlxXs2IJyL1jG6xcOObR9/exec']];
     let saved = ''; try { saved = localStorage.getItem('co.org') || ''; } catch (e) { /* none */ }
     const hit = orgs.find(o => o[1] === saved);
-    if (hit && !/[?&]stay\b/.test(location.search)) { location.replace(hit[2] + '?page=bulk'); return; }
+    if (hit && !/[?&](stay|switch)\b/.test(location.search)) { location.replace(hit[2] + '?page=bulk'); return; }
     document.body.innerHTML = `<div class="gate"><div class="gate-card"><div class="brandline">${LOGO('gate')}<b>Bulk deliveries</b></div><p class="muted">Sign in with the Google account you use for Tracker. Bulk deliveries shows the same requests, synced with Tracker.</p><div class="col2">${orgs.map(o => `<a class="btn pri big" href="${o[2]}?page=bulk" data-org="${o[1]}">${o[0]} <span class="muted2">@${o[1]}</span></a>`).join('')}</div><a class="btn ghost" href="?demo">Explore the demo instead</a></div></div>`;
     $$('[data-org]').forEach(a => a.onclick = () => { try { localStorage.setItem('co.org', a.dataset.org); } catch (e) { /* ignore */ } });
   }
-  function fatal(msg) { document.body.innerHTML = `<div class="gate"><div class="gate-card"><div class="brandline">${LOGO('err')}<b>Bulk deliveries</b></div><p>${esc(msg)}</p><button class="btn pri" onclick="location.reload()">Try again</button></div></div>`; }
+  function fatal(msg) { document.body.innerHTML = `<div class="gate"><div class="gate-card"><div class="brandline">${LOGO('err')}<b>Bulk deliveries</b></div><p>${esc(msg)}</p><button class="btn pri" onclick="location.reload()">Try again</button><p class="muted cap"><a class="lnk" href="https://anmolpickrr.github.io/Tracker/bulk/?switch" target="_top">Signed in with the wrong company account? Choose again</a></p></div></div>`; }
   async function poll() {
     if (document.hidden || api.mode === 'demo') return;
     try { const v = await api.ver(); if (v !== S.ver) await reload(); S.sync = 'live'; } catch (e) { S.sync = 'delayed'; }
