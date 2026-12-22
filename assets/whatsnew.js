@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-22-own-tasks-alarms', date: '2026-12-22', kind: 'fixed', who: 'all', title: 'Delivery reminders for everyone, and your own tasks matched the same way as the sheet',
+    what: 'Everyone sees the delivery reminders again, silently. The ringing alarm is only for Sagun and Abhist, each with their own ringtone.',
+    does: 'An unanswered reminder no longer holds back the next one. The dashboard now decides which tasks are yours the same way the web app does, so a task you can save is not shown as view-only.',
+    how: 'Nothing to do. Click anywhere on the dashboard once after opening it, so the browser allows sound.'
+  },
+  {
     id: '2026-12-21-tasks-view', date: '2026-12-21', kind: 'new', who: 'all', title: 'Everyone can see every task',
     what: 'Everyone now has the Tasks page, with every task in it.',
     does: 'You can open any task to read its brief or script and see its creative links, whoever it belongs to. Other people\'s tasks are view-only, and what you can change on your own tasks is the same as before.',

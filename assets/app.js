@@ -174,7 +174,7 @@
   }
   /* The 30-second check also tells the web app which page you are on and which task you are editing (shown to admins). */
   const EDITING = { uid: '', label: '' };
-  const probeVer = () => (A.mode === 'auth' ? callApi({ action: 'ver', at: { page: P.tab, task: EDITING.uid, taskLabel: EDITING.label } }) : keyGet({ mode: 'ver' }));
+  const probeVer = () => (A.mode === 'auth' ? callApi({ action: 'ver', alv: 2, at: { page: P.tab, task: EDITING.uid, taskLabel: EDITING.label } }) : keyGet({ mode: 'ver' }));
   const errText = (e) => (e === 'bad_key' ? 'The key was not accepted. Copy it again from the Apps Script execution log after running setup.' : e === 'forbidden' ? 'Your role does not allow this. Ask the admin for more access.' : 'The web app reported: ' + e);
 
   async function load(fresh) {
@@ -478,9 +478,23 @@
     };
     let memo = { rows: null, team: null, key: '', out: null };
     const ownScope = () => A.mode === 'auth' && !!A.user && !isAdmin() && !!A.user.perms && A.user.perms.scope !== 'all';
-    // a task is mine when I am its designer or one of its Content Owners (same names the server matches)
-    const isMineRow = (r) => { const me = String((typeof myDesigner === 'function' && myDesigner()) || (A.user && A.user.name) || '').toLowerCase().trim(); if (!me) return false; const f = me.split(/\s+/)[0];
-      return r.list.some((n) => n.toLowerCase() === me || n.toLowerCase().split(/\s+/)[0] === f && n.toLowerCase().startsWith(me)) || String(r.owner || '').toLowerCase().split(/[\s,;&\/+|]+/).includes(f); };
+    /* Is this task mine? Decided the same way as the web app (ownMatcher_), so a task someone may save is never shown to
+       them as view-only: any of my names (team name, profile name, "also written as") inside the designer cell, or my
+       first name as a word in the Content Owner cell. */
+    let mineMemo = { key: '', team: null, v: null };
+    const myKeys = () => {
+      const u = A.user || {}, tm = team(), me = (typeof myDesigner === 'function' && myDesigner()) || '', key = [me, u.teamName, u.name, u.googleName].join('|');
+      if (mineMemo.v && mineMemo.key === key && mineMemo.team === tm) return mineMemo.v;
+      const rec = me ? tm.resolve(me) : null, names = [me, u.teamName, u.name, u.googleName];
+      (S.team || []).filter((m) => rec && m.name === rec.name).forEach((m) => String(m.aliases || '').split(/[,;\n]/).forEach((a) => { if (a.indexOf('@') < 0) names.push(a); }));
+      const keys = [...new Set(names.map((n) => String(n || '').toLowerCase().trim()).filter((n) => n.length > 2))];
+      mineMemo = { key, team: tm, v: { keys, first: keys.length ? keys[0].split(' ')[0] : '', rec } };
+      return mineMemo.v;
+    };
+    const iDesign = (r) => { const m = myKeys(); if (!m.keys.length) return false; const d = [].concat(r.list || [], r.designers || '').join(' + ').toLowerCase();
+      return m.keys.some((n) => d.includes(n)) || (!!m.rec && (r.list || []).some((n) => team().resolve(n) === m.rec)); };
+    const iOwnContent = (r) => { const m = myKeys(); return !!m.first && String(r.owner || '').toLowerCase().split(/[\s,;&\/+|]+/).includes(m.first); };
+    const isMineRow = (r) => iDesign(r) || iOwnContent(r);
     const status = () => dash.data('tasks').status;
     const all = () => (S.status === 'ok' ? S.tasks : null);
     // rows(): tasks with the page filters applied. rows(true): every task (briefings and reminders ignore filters).
@@ -671,7 +685,7 @@
       a.download = filename; document.body.append(a); a.click();
       setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     };
-    return { today, addDays, diffDays, fmtDate, fmtMonth, thisMonth, prevMonth, monthEnd, addMonths, num, sumQty, CLOSED, VIDEO, team, member, isActive, canon, maskText, all, rows, status, stageMatch, stageColor, chip, td, links, topic, topicText, srcTag, cls, emptyRow, isWorkday, workdays, nthWorkday, sameWorkdaysEnd, notReady, goTasks, typeColors, topTypes, typeOf, tip, placeTip, sign, delta, period, label, csv, av, who, task, initials, inr, istHour, istTime, istDateTime, istParts, tone, toneInk, toneWash, toneFill, pctText };
+    return { iDesign, iOwnContent, isMineRow, today, addDays, diffDays, fmtDate, fmtMonth, thisMonth, prevMonth, monthEnd, addMonths, num, sumQty, CLOSED, VIDEO, team, member, isActive, canon, maskText, all, rows, status, stageMatch, stageColor, chip, td, links, topic, topicText, srcTag, cls, emptyRow, isWorkday, workdays, nthWorkday, sameWorkdaysEnd, notReady, goTasks, typeColors, topTypes, typeOf, tip, placeTip, sign, delta, period, label, csv, av, who, task, initials, inr, istHour, istTime, istDateTime, istParts, tone, toneInk, toneWash, toneFill, pctText };
   })();
 
   /* ================= Controls ================= */
@@ -4113,7 +4127,7 @@
       // Each task field is its own permission (set per person on the Access page; Admins have all of them):
       // status, Design ETA (open work), delivery date (the date of completed work), designer, requirement details.
       // (Dec 2026) someone else's task, for people who only manage their own: view-only (brief and links to look at, nothing to change)
-      const ro = A.mode === 'auth' && !!A.user && !isAdmin() && !!A.user.perms && A.user.perms.scope !== 'all' && !amDesigner(r) && !amOwner(r);
+      const ro = A.mode === 'auth' && !!A.user && !isAdmin() && !!A.user.perms && A.user.perms.scope !== 'all' && !CO.isMineRow(r);
       const canSt = !ro && perm('status'), canLink = !ro && perm('links'), canBrief = A.mode === 'auth' || perm('briefs'), done = !!(r.done || r.group === 'rejected');
       const canDate = !ro && (done ? perm('delivery') : perm('eta')), canAssign = !ro && perm('assign'), canDet = !ro && perm('details');
       const edit = canSt || canDate || canAssign || canDet, resch = canDate;
@@ -4369,8 +4383,8 @@
     // Who does what on this task: the designer/editor submits the creative and its editable file; the Content Owner
     // (Jahanvi, Gul, Anmol or anyone named there) submits the content. Admins can do both.
     const meName = () => (A.user && (myDesigner() || A.user.name)) || '';
-    const amOwner = (r) => !!meName() && CT.owns(r, meName());
-    const amDesigner = (r) => !!meName() && (r.list || []).some((n) => n.toLowerCase() === meName().toLowerCase());
+    const amOwner = (r) => !!meName() && (CT.owns(r, meName()) || CO.iOwnContent(r));
+    const amDesigner = (r) => CO.iDesign(r);
     // Content reviewers: the owner, Admins and anyone with the status switch (Sagun, Abhist). A writer's view of a task:
     // its Content Owner who is not its designer and not a reviewer sees only the content step, nothing about design.
     const cReviewer = () => A.mode !== 'auth' || isAdmin() || (perm('status') && !!A.user && !!A.user.perms && A.user.perms.scope === 'all');
@@ -6559,10 +6573,10 @@
   /* ================= Delivery alarms =================
      Four daily deadlines (IST): content and creative, each External and Internal. Settings come from the web app
      ("ver", every 30 s), so the owner's changes reach everyone. Each person gets the alarms for work they hold that is
-     due today or late; the owner and the "always" names get all four with the team's numbers. The alarm rings `lead`
-     minutes before the deadline, once per deadline per day (a page opened during that window catches up), and cannot be
-     switched off by team members: they can only snooze it (5 minutes, until the deadline) or answer it. The sound is a
-     vintage alarm clock made live with Web Audio (no audio files). */
+     due today or late; the owner and the "always" names get all four with the team's numbers. The reminder shows `lead`
+     minutes before the deadline, once per deadline per day (a page opened during that window catches up). It rings (sound
+     and vibration) only for the people listed, each with their own ringtone; everyone else gets the same reminder
+     silently. The sounds are made live with Web Audio (no audio files). */
   const AL = { tick: 0, cur: null, ctx: null, ring: null, snooze: {}, asked: false };
   const AL_DEF = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], only: true };
   const AL_KINDS = [['contentExt', 'Content', 'External'], ['contentInt', 'Content', 'Internal'], ['creativeExt', 'Creative', 'External'], ['creativeInt', 'Creative', 'Internal']];
@@ -6571,6 +6585,11 @@
   const alNow = () => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()); const g = (k) => (p.find((x) => x.type === k) || {}).value; return { day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(g('weekday')), min: +g('hour') * 60 + +g('minute'), sec: +g('second') }; };
   const alFmt = (t) => { const m = alMin(t); if (m == null) return t; const h = Math.floor(m / 60), mm = m % 60; return (h % 12 || 12) + ':' + String(mm).padStart(2, '0') + ' ' + (h < 12 ? 'AM' : 'PM'); };
   const alFirst = (n) => String(n || '').toLowerCase().trim().split(/[\s@._-]+/)[0];
+  // each of these has their own ringtone; anyone listed later gets the one picked on the Access page
+  const AL_OWN_TONE = { sagun: 'vintage', abhist: 'digital' };
+  const alMine = () => (A.user ? [alFirst(A.user.name), alFirst(A.user.email), alFirst(myDesigner())].filter(Boolean) : []);
+  const alTone = () => { const k = alMine().find((n) => AL_OWN_TONE[n]); return (k && AL_OWN_TONE[k]) || alCfg().tone; };
+  const alRings = () => alCfg().only === false || alListed();
   // only = true (Dec 2026): alarms ring only on the dashboards of the people listed (the owner adds more later)
   function alListed() {
     if (!A.user) return false;
@@ -6593,7 +6612,6 @@
   function alList() {
     const c = alCfg(), n = alNow(), out = [];
     if (A.mode !== 'auth' || !A.user || !S.tasks || !(c.days || []).includes(n.day)) return out;
-    if (c.only !== false && !alListed()) return out;
     AL_KINDS.forEach(([k, kind, cls]) => { const at = alMin(c[k]); if (at == null) return; const tasks = alTasks(kind, cls); if (!tasks.length && !alSpecial()) return; out.push({ k, kind, cls, at, time: c[k], ring: at - c.lead, tasks }); });
     return out.sort((a, b) => a.at - b.at);
   }
@@ -6601,7 +6619,9 @@
   const alDone = (k) => { try { return !!localStorage.getItem(alKey(k)); } catch (e) { return !!AL['d' + k]; } };
   const alMark = (k) => { AL['d' + k] = 1; try { localStorage.setItem(alKey(k), '1'); } catch (e) { /* this tab remembers */ } };
   function alCheck() {
-    if (AL.cur) { alPaint(); return; }
+    // a card that has finished ringing (or never rings) makes way for the next deadline, so none is missed
+    const busy = AL.cur && Date.now() - AL.cur.at0 < 120000;
+    if (busy) { alPaint(); return; }
     const n = alNow(), list = alList();
     for (const a of list) {
       const sn = AL.snooze[a.k];
@@ -6614,12 +6634,12 @@
   const alUnlock = () => {
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !AL.ctx) AL.ctx = new AC(); if (AL.ctx && AL.ctx.state === 'suspended') AL.ctx.resume(); } catch (e) { /* no audio */ }
     if (!AL.asked && 'Notification' in window && Notification.permission === 'default' && A.mode === 'auth') { AL.asked = true; try { Notification.requestPermission(); } catch (e) { /* not supported */ } }
-    if (AL.cur && AL.cur.muted) { AL.cur.muted = false; alSound(true); alPaint(); }
+    if (AL.cur && AL.cur.muted && AL.cur.ringing) { AL.cur.muted = false; alSound(true, AL.cur.test); alPaint(); }
   };
   ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, alUnlock, { passive: true }));
 
   /* ---------- the sound ---------- */
-  function alSound(on) {
+  function alSound(on, test) {
     if (AL.ring) { clearInterval(AL.ring.iv); try { AL.ring.g.gain.setTargetAtTime(0.0001, AL.ctx.currentTime, 0.05); setTimeout(((g) => () => g.disconnect())(AL.ring.g), 400); } catch (e) { /* stopped */ } AL.ring = null; }
     if (!on) return true;
     const c = alCfg(), ctx = AL.ctx; if (!ctx || ctx.state !== 'running') return false;
@@ -6638,7 +6658,7 @@
       chime: [2.4, (t) => { strike(t, 1319, 0.7, 1.4); strike(t + 0.42, 1047, 0.7, 1.6); strike(t + 0.84, 784, 0.7, 2); }],
       digital: [1.6, (t) => { for (let i = 0; i < 4; i++) beep(t + i * 0.14, 2048, 0.08, 0.22); }]
     };
-    const [len, play] = P[c.tone] || P.vintage;
+    const [len, play] = P[test && isOwner() && !alListed() ? c.tone : alTone()] || P.vintage;
     let next = ctx.currentTime + 0.05; const sched = () => { while (next < ctx.currentTime + 0.6) { play(next); next += len; } };
     sched(); AL.ring = { g, iv: setInterval(sched, 200) };
     return true;
@@ -6653,12 +6673,15 @@
     return svg;
   }
   function alFire(a, test) {
-    AL.cur = Object.assign({}, a, { test: !!test, at0: Date.now() });
-    const ok = alSound(true); AL.cur.muted = !ok;
+    // test = the owner or a listed person trying it from the header: the owner may hear the picked ringtone
+    const rings = alRings() || (!!test && isOwner());
+    alSound(false); clearTimeout(AL.stopT);
+    AL.cur = Object.assign({}, a, { test: !!test, at0: Date.now(), ringing: rings, quiet: !rings });
+    AL.cur.muted = rings && !alSound(true, test);
     alPaint(true);
-    try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) { /* none */ }
+    if (rings) try { if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) { /* none */ }
     if (!test && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-      try { const nt = new Notification('⏰ ' + a.kind + ' delivery · ' + a.cls + ' · due ' + alFmt(a.time), { body: a.tasks.length ? a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') + ' to deliver: ' + a.tasks.slice(0, 3).map((r) => r.brand + ' ' + (r.id || '')).join(', ') : 'Check the team\'s deliveries.', tag: 'co-alarm-' + a.k, requireInteraction: true, icon: 'assets/favicon.png' }); nt.onclick = () => { focus(); nt.close(); }; } catch (e) { /* not allowed here */ }
+      try { const nt = new Notification('⏰ ' + a.kind + ' delivery · ' + a.cls + ' · due ' + alFmt(a.time), { body: a.tasks.length ? a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') + ' to deliver: ' + a.tasks.slice(0, 3).map((r) => r.brand + ' ' + (r.id || '')).join(', ') : 'Check the team\'s deliveries.', tag: 'co-alarm-' + a.k, requireInteraction: true, silent: !rings, icon: 'assets/favicon.png' }); nt.onclick = () => { focus(); nt.close(); }; } catch (e) { /* not allowed here */ }
     }
     clearInterval(AL.title); const t0 = document.title; let f = 0; AL.title = setInterval(() => { document.title = (f++ % 2) ? t0 : '⏰ ' + a.kind + ' due ' + alFmt(a.time); if (!AL.cur) { clearInterval(AL.title); document.title = t0; } }, 1000);
     // keeps ringing for two minutes at most; the card stays until answered
@@ -6712,8 +6735,8 @@
     const a = list[0], mins = a.at - n.min, b = document.createElement('button'); b.type = 'button'; b.className = 'al-next' + (n.min >= a.ring ? ' hot' : '');
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.2 1.6M5 5l2.5-2M19 5l-2.5-2M8 20l-1.5 2M16 20l1.5 2"/></svg>';
     const t = document.createElement('span'); t.innerHTML = ''; const k = document.createElement('small'); k.textContent = a.kind + ' · ' + (a.cls === 'External' ? 'Ext' : 'Int'); const v = document.createElement('b'); v.textContent = mins >= 60 ? alFmt(a.time) : 'in ' + mins + ' min'; t.append(k, v); b.append(t);
-    b.title = 'Next delivery deadline: ' + a.kind + ' (' + a.cls + ') at ' + alFmt(a.time) + (a.tasks.length ? ', ' + a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') : '') + '. The alarm rings ' + alCfg().lead + ' minutes before.' + (list.length > 1 ? '\nThen: ' + list.slice(1).map((x) => x.kind + ' ' + x.cls + ' ' + alFmt(x.time)).join(', ') : '');
-    b.addEventListener('click', () => { alUnlock(); alFire(a, true); AL.cur.quiet = true; alSound(false); alPaint(); });
+    b.title = 'Next delivery deadline: ' + a.kind + ' (' + a.cls + ') at ' + alFmt(a.time) + (a.tasks.length ? ', ' + a.tasks.length + (a.tasks.length === 1 ? ' task' : ' tasks') : '') + (alRings() ? '. The alarm rings ' : '. A silent reminder shows ') + alCfg().lead + ' minutes before.' + (list.length > 1 ? '\nThen: ' + list.slice(1).map((x) => x.kind + ' ' + x.cls + ' ' + alFmt(x.time)).join(', ') : '');
+    b.addEventListener('click', () => { alUnlock(); alFire(a, true); AL.cur.quiet = true; AL.cur.muted = false; alSound(false); alPaint(); });
     el.append(b);
   });
 
