@@ -43,6 +43,11 @@
      change keeps showing the saved values, so nothing flickers back; cleared once the sheet confirms (or after 90 s). */
   const PEND = new Map();
   const SAVING = new Set();
+  // Task saves leave this page one at a time: the web app writes one at a time anyway, so sending several together
+  // (a bulk status update) only made the later ones give up waiting with "busy".
+  let saveLine = Promise.resolve();
+  const inTurn = (fn) => { const p = saveLine.then(fn); saveLine = p.catch(() => {}); return p; };
+  addEventListener('beforeunload', (e) => { if (SAVING.size) { e.preventDefault(); e.returnValue = ''; } });
   const savingPill = () => requestAnimationFrame(() => document.querySelectorAll('[data-uid]').forEach((e) => e.classList.toggle('is-saving', SAVING.has(e.dataset.uid))));
   // Chart categories in a fixed, validated order (never cycled past the last slot: the tail folds into "Other").
   const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c9)', 'var(--c10)', 'var(--c11)', 'var(--c12)'];
@@ -226,7 +231,7 @@
       S.teamRaw = CODATA.parseTeam(teamKey ? src[teamKey] : null);
       const known = S.teamRaw.flatMap((m) => [m.name].concat(String(m.aliases || '').split(',').map((x) => x.trim()).filter((x) => x.includes(' '))));
       S.tasks = CODATA.buildTasks(keys.map((k) => ({ kind: CODATA.kindOf(k, src[k].kind), rows: CODATA.parseSource(CODATA.kindOf(k, src[k].kind), src[k], k) })), undefined, known);
-      if (PEND.size) { const ign = S.tasks.ignored, now = Date.now(); PEND.forEach((p, uid) => { if (now - p.at > 90000) PEND.delete(uid); }); S.tasks = S.tasks.map((t) => { const p = PEND.get(t.uid); return p ? p.apply(t, p.fields) : t; }); S.tasks.ignored = ign; }
+      if (PEND.size) { const ign = S.tasks.ignored, now = Date.now(); PEND.forEach((p, uid) => { if (now - p.at > 90000 && !SAVING.has(uid)) PEND.delete(uid); }); S.tasks = S.tasks.map((t) => { const p = PEND.get(t.uid); return p ? p.apply(t, p.fields) : t; }); S.tasks.ignored = ign; }
       S.ignored = S.tasks.ignored || [];
       S.team = S.teamRaw;
       S.cols = {}; Object.keys(src).forEach((k) => { S.cols[k] = CODATA.columnsOf(src[k]); });
@@ -898,7 +903,7 @@
   const BUILD = ((document.querySelector('meta[name="co-build"]') || {}).content || '').trim();
   const REL = { next: '', asked: false };
   try { const u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u.pathname + (u.search || '') + location.hash); } } catch (e) { /* ignore */ }
-  const busyNow = () => !!document.querySelector('dialog[open]') || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && String(document.activeElement.value || '').trim() !== '');
+  const busyNow = () => SAVING.size > 0 || !!document.querySelector('dialog[open]') || (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && String(document.activeElement.value || '').trim() !== '');
   function goLatest() {
     try { sessionStorage.setItem('co.reloadFor', REL.next); } catch (e) { /* ignore */ }
     if (window.CO_GAS) { try { window.open(window.CO_GAS_URL || location.href, '_top'); } catch (e) { location.reload(); } return; }
@@ -4270,11 +4275,12 @@
         const mark = { fields, apply: applyLocal, at: Date.now() }; PEND.set(r.uid, mark); swap(r.uid, t); renderAll();
         SAVING.add(r.uid); savingPill();
         let res;
-        // A busy sheet, a slow answer or a network blip is retried by itself (twice, after 1.5 s and 4 s); the web app
+        // A busy sheet is retried by itself up to five times, a slow answer or network blip twice; the web app
         // treats a value already in the sheet as saved, so a retry after a slow first answer is safe.
         const temp = (e) => !(e instanceof AuthLost) && (e instanceof TypeError || /busy|try again|took too long|timed? ?out|failed to fetch|network|load failed|temporarily|unavailable|Service error|Internal error/i.test(String(e && e.message || e))) && !(e.body && e.body.error === 'changed');
-        const tryPost = async () => { for (let i = 0; ; i++) { try { return await post(payload); } catch (e) { if (i >= 2 || !temp(e)) throw e; if (i === 0) toast('Google Sheets is busy, still saving…'); await new Promise((w) => setTimeout(w, i ? 4000 : 1500)); } } };
-        try { res = await tryPost(); if (res && res.warn) setTimeout(() => toast(res.warn, true), 1200); }
+        const WAITS = [1500, 4000, 8000, 15000, 20000];
+        const tryPost = async () => { mark.at = Date.now(); for (let i = 0; ; i++) { try { return await post(payload); } catch (e) { if (i >= (/busy/i.test(String(e && e.message)) ? WAITS.length : 2) || !temp(e)) throw e; if (i === 0) toast('Google Sheets is busy, still saving…'); await new Promise((w) => setTimeout(w, WAITS[i])); } } };
+        try { res = await inTurn(tryPost); if (res && res.warn) setTimeout(() => toast(res.warn, true), 1200); }
         catch (err) {
           SAVING.delete(r.uid); savingPill();
           // put the task back as it was, then re-read the sheet (unless the same task was saved again meanwhile)

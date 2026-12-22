@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-23-save-queue', date: '2026-12-23', kind: 'fixed', who: 'all', title: 'Saving many tasks at once',
+    what: 'Some saves failed with "Google Sheets was busy with other saves", mostly when many tasks were updated together.',
+    does: 'Tasks are now saved one after another, and a busy sheet is retried for longer. The page asks before closing while saves are still going.',
+    how: 'Nothing to do. For any that already failed, use Retry on the Issues page.'
+  },
+  {
     id: '2026-12-23-wa-brand', date: '2026-12-23', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'WhatsApp update, brand by brand',
     what: 'The WhatsApp update is now arranged by brand, A to Z, with each brand appearing once.',
     does: 'Under each brand, every Content Owner is tagged with their creative IDs in order.',
