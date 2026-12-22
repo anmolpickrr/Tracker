@@ -615,3 +615,4 @@ details.skip{margin:6px 0}details.skip p{margin:2px 0}
 
 .sheetpick{display:grid;gap:8px;margin:4px 0 12px}.sheetpick .row{display:flex;gap:8px;align-items:center}.sheetpick .grow{flex:1;min-width:0}.sheetpick em{font-style:normal;opacity:.7}.sheetpick .warn{color:var(--bad,#c0392b)}
 .sheetpick .plbl{font-size:13px;font-weight:600;color:var(--ink,inherit)}.sheetpick .plbl em{font-weight:400}
+.fsheet{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 40px;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}.fsheet .grow{flex:1;min-width:220px}.fsheet .plbl{font-size:13px;font-weight:600}

@@ -973,6 +973,16 @@
       ${p.cfg.src ? '<button type="button" class="btn sm ghost" data-unlink>Unlink</button>' : ''}</div>
       ${pick.tabs ? `<label class="fld">Tab in ${esc(pick.title)}<select class="sel" name="sheetTab"><option value="">Choose the tab with this brand’s requests</option>${pick.tabs.map(t => `<option value="${esc(t.name)}" ${p.cfg.sheet && p.cfg.sheet.tab === t.name ? 'selected' : ''}>${esc(t.name)} · ${N(t.rows)} rows${t.fits ? '' : ' · no ETA/Type columns'}</option>`).join('')}</select></label>` : ''}
       ${pick.msg ? `<p class="cap ${/cannot|Paste/.test(pick.msg) ? 'warn' : 'muted'}">${esc(pick.msg)}</p>` : '<p class="cap muted">The tab needs Tracker’s request columns (Type, Design ETA, statuses). Share the sheet with the account that runs Tracker; Viewer is enough to read, Editor to save status changes.</p>'}</div>`;
+    function applySheet(id, tab, title) {
+      p.cfg.sheet = { id, tab, title }; const k = Object.keys(BK.tabsAll()).find(x => BK.tabName(x).toLowerCase() === tab.toLowerCase()) || BK.projKey(id, tab);
+      p.cfg.src = k; const sp = BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; }
+      const seen = new Set(p.cfg.types.filter(x => x.name).map(x => BK.norm(x.name)));
+      [...new Set(BK.tabTasks(k).map(x => x.type).filter(Boolean))].forEach(n => { if (!seen.has(BK.norm(n))) { seen.add(BK.norm(n)); p.cfg.types.push({ name: n, script: !/static/i.test(n), owner: '' }); } });
+      p.cfg.types = p.cfg.types.filter(x => x.name); if (!p.cfg.types.length) p.cfg.types.push({ name: '', script: false, owner: '' });
+      p.cfg.pattern = Array.from({ length: 7 }, () => ({})); p.cfg.langs = [];
+      if (!p.brand) p.brand = tab.replace(/[-_ ]?\d{2,4}$/, '').trim();
+    }
+    if (prefill && prefill.pick) { Object.assign(pick, prefill.pick); delete p.pick; applySheet(prefill.pick.id, prefill.pick.tab, prefill.pick.title); }
     const sheetBox = () => `<div class="sheetsrc"><b>${ICON.check || ''}Fetched from the ${esc(BK.tabName(p.cfg.src) || (p.cfg.sheet || {}).tab || '')} tab</b><span>Every row in that tab belongs to this project, and nothing else does. Dates, types and statuses come from the sheet; new rows show on their Design ETA day after the next sync. Nothing is created in other tabs.</span><span class="num muted">${BK.tabTasks(p.cfg.src).length ? `${N(BK.tabTasks(p.cfg.src).length)} rows · ${dl(p.from)} – ${dl(p.to)}` : 'Rows appear after you save (the tab is read on the next sync).'}</span></div></section>`;
     const sumHtml = () => {
       const tot = BK.planTotals(p, p.from, p.to), inP = p.brand ? S.tasks.filter(x => BK.inProject(x, p)) : [], have = inP.filter(BK.counts).length, miss = p.brand ? BK.missing(p, inP, t).length : 0;
@@ -1038,12 +1048,7 @@ ${p.cfg.src ? '' : `        <section class="step"><header><span class="sn">3</sp
     function change(e) {
       if (e.target.name === 'sheetTab') {
         read(); const tab = e.target.value; if (!tab) { delete p.cfg.sheet; if (p.cfg.src && /X[A-Za-z0-9]{1,6}$/.test(p.cfg.src)) delete p.cfg.src; return void setTimeout(draw); }
-        p.cfg.sheet = { id: pick.id, tab, title: pick.title }; const k = Object.keys(BK.tabsAll()).find(x => BK.tabName(x).toLowerCase() === tab.toLowerCase()) || BK.projKey(pick.id, tab);
-        p.cfg.src = k; const sp = BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; }
-        const seen = new Set(p.cfg.types.filter(x => x.name).map(x => BK.norm(x.name)));
-        [...new Set(BK.tabTasks(k).map(x => x.type).filter(Boolean))].forEach(n => { if (!seen.has(BK.norm(n))) { seen.add(BK.norm(n)); p.cfg.types.push({ name: n, script: !/static/i.test(n), owner: '' }); } });
-        p.cfg.types = p.cfg.types.filter(x => x.name); if (!p.cfg.types.length) p.cfg.types.push({ name: '', script: false, owner: '' });
-        if (!p.brand) { p.brand = tab.replace(/[-_ ]?\d{2,4}$/, '').trim(); }
+        applySheet(pick.id, tab, pick.title);
         return void setTimeout(draw);
       }
       if (e.target.name === 'brand' && isNew) { const was = p.cfg.src || ''; read(); linkTab(); if ((p.cfg.src || '') !== was || p.cfg.src) return void setTimeout(draw); totals(); return; } if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
@@ -1128,14 +1133,22 @@ ${p.cfg.src ? '' : `        <section class="step"><header><span class="sn">3</sp
           <div class="chips">${[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([d, l]) => `<button type="button" class="chip ${BK.addDays(t, -d) === from && to === t ? 'on' : ''}" data-rng="${d}">${l}</button>`).join('')}</div>
           <span class="grow"></span><select class="sel auto" id="fs" aria-label="Sort"><option value="n" ${sort === 'n' ? 'selected' : ''}>Most requests</option><option value="pd" ${sort === 'pd' ? 'selected' : ''}>Most per day</option><option value="ap" ${sort === 'ap' ? 'selected' : ''}>Highest approval</option></select>
           <select class="sel auto" id="fm" aria-label="Minimum per day">${[1, 2, 3, 5, 10].map(n => `<option value="${n}" ${n === min ? 'selected' : ''}>${n}+ per active day</option>`).join('')}</select></div>
+        <div class="fsheet"><span class="plbl">Set up from a sheet tab</span><input class="inp grow" id="fsu" value="${esc(sp.url)}" placeholder="Paste a Google Sheet link" aria-label="Google Sheet link"><button type="button" class="btn sm" data-ftabs ${sp.busy ? 'disabled' : ''}>${sp.busy ? 'Reading…' : 'Show tabs'}</button>
+          ${sp.tabs ? `<select class="sel auto" id="fst" aria-label="Tab"><option value="">Choose a tab in ${esc(sp.title)}</option>${sp.tabs.map(x => `<option value="${esc(x.name)}">${esc(x.name)} · ${N(x.rows)} rows${x.fits ? '' : ' · no ETA/Type columns'}</option>`).join('')}</select>` : ''}${sp.msg ? `<span class="cap warnc">${esc(sp.msg)}</span>` : ''}</div>
         <div class="fhead"><span>Brand</span><span>Volume</span><span>Pace</span><span>Approval</span><span class="num">${N(rows.length)} brands · ${N(tot)} requests</span></div>
         <div class="db flist">${list || `<div class="empty"><b>No brand matches</b><p class="muted cap">Widen the dates or lower the minimum per day.</p></div>`}</div></div>`;
       const el = modal(html, { cls: 'wide', onClick: click, onChange: change, onInput: e => { if (e.target.id === 'fq') { clearTimeout(ft); ft = setTimeout(() => { q = e.target.value; draw(true); }, 180); } } });
       if (keep) { const i = $('#fq', el); i.focus(); i.setSelectionRange(q.length, q.length); }
     };
-    let ft;
-    function change(e) { const id = e.target.id; if (id === 'ff') from = e.target.value; else if (id === 'ft') to = e.target.value; else if (id === 'fm') min = +e.target.value || 1; else if (id === 'fs') sort = e.target.value; else return; draw(); }
-    function click(e) {
+    let ft; const sp = { url: '', tabs: null, title: '', id: '', busy: false, msg: '' };
+    function change(e) { const id = e.target.id;
+      if (id === 'fst') { const tab = e.target.value; if (!tab) return; const ex = S.all.find(x => x.cfg && x.cfg.sheet && x.cfg.sheet.id === sp.id && x.cfg.sheet.tab === tab); if (ex) { S.pid = ex.pid; LS.set('pid', S.pid); $('#dlg').close(); render(); return toast(`${tab} is already set up as ${ex.pid}`); }
+        return setup(null, { pick: { id: sp.id, tab, title: sp.title, tabs: sp.tabs, url: sp.url } }); }
+      if (id === 'ff') from = e.target.value; else if (id === 'ft') to = e.target.value; else if (id === 'fm') min = +e.target.value || 1; else if (id === 'fs') sort = e.target.value; else return; draw(); }
+    async function click(e) {
+      if (e.target.closest('[data-ftabs]')) { sp.url = ($('#fsu') || {}).value.trim(); if (!sp.url) { sp.msg = 'Paste the Google Sheet link first.'; return draw(); } sp.busy = true; sp.msg = ''; draw();
+        try { const r2 = await api.sheetTabs(sp.url); Object.assign(sp, { tabs: r2.tabs || [], title: r2.title || 'the sheet', id: r2.id }); } catch (er) { sp.msg = er.message || 'This sheet cannot be opened.'; sp.tabs = null; }
+        sp.busy = false; return draw(); }
       const r = e.target.closest('[data-rng]'); if (r) { from = BK.addDays(t, -+r.dataset.rng); to = t; return draw(); }
       const o = e.target.closest('[data-open]'); if (o) { S.pid = o.dataset.open; LS.set('pid', S.pid); $('#dlg').close(); render(); return; }
       const b = e.target.closest('[data-mkp]'); if (!b) return;
