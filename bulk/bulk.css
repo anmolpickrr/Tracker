@@ -609,3 +609,6 @@ details.skip{margin:6px 0}details.skip p{margin:2px 0}
 .wcol .wdd{font-size:11.5px}
 :root[data-theme=dark] .btn.ok{color:#fff;background:#1d8a5b;border-color:#1d8a5b}
 @media (max-width:1100px){.weekg{grid-template-columns:repeat(7,minmax(120px,1fr));overflow-x:auto}}
+/* Sheet-driven project (brand tab) */
+.sheetsrc{display:grid;gap:4px;margin-top:12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--primary) 8%,transparent);border:1px solid color-mix(in srgb,var(--primary) 25%,transparent)}
+.sheetsrc b{color:var(--primary)}.sheetsrc span{font-size:13px;line-height:1.45}

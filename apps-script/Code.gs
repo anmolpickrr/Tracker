@@ -339,6 +339,7 @@ function readAll_(ver) {
     try {
       out.sources[name] = readTab_(s, name);
       out.sources[name].kind = kindOf_(name);
+      out.sources[name].tab = s.tab || '';
     } catch (err) {
       out.sources[name] = { error: String(err && err.message || err), optional: !!s.optional, kind: kindOf_(name) };
     }

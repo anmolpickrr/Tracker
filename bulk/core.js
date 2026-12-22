@@ -100,8 +100,19 @@
   }
 
   /* ---------- projects ---------- */
-  const inProject = (t, p) => norm(t.brand) === norm(p.brand) && dayOf(t) >= p.from && dayOf(t) <= p.to;
+  /* Sheet-driven projects (Dec 2026): a brand with its own tab in the paid workbook (e.g. Itel-27). The project reads
+     only that tab: every row there belongs to it, the plan is the rows themselves (no weekly pattern, nothing to create),
+     and the period follows the tab's Design ETAs, so new rows show up on their day with no setup. */
+  let TABS = {}, ALL = [];
+  const setSheet = (tabs, tasks) => { TABS = tabs || {}; ALL = tasks || []; };
+  const sheetSrc = p => (p && p.cfg && p.cfg.src) || '';
+  const tabName = k => TABS[k] || '';
+  const tabFor = brand => { const b = norm(brand); if (!b) return ''; const ks = Object.keys(TABS); return ks.find(k => ALL.some(t => t.src === k && norm(t.brand) === b)) || ks.find(k => norm(TABS[k]).startsWith(b)) || ''; };
+  const tabTasks = k => ALL.filter(t => t.src === k);
+  function sheetSpan(p) { const ds = tabTasks(sheetSrc(p)).map(dayOf).filter(Boolean).sort(); return ds.length ? { from: ds[0], to: ds[ds.length - 1] } : null; }
+  const inProject = (t, p) => sheetSrc(p) ? t.src === p.cfg.src : norm(t.brand) === norm(p.brand) && dayOf(t) >= p.from && dayOf(t) <= p.to;
   function slotsFor(p, date) {
+    if (sheetSrc(p)) return [];
     const cfg = p.cfg || {}, row = (cfg.pattern || [])[dow(date)] || {};
     const langs = cfg.langs && cfg.langs.length ? cfg.langs : [''];
     const out = [];
@@ -110,11 +121,13 @@
   }
   function planTotals(p, from, to) {
     const per = {}; let total = 0, days = 0;
+    if (sheetSrc(p)) { const ds = new Set(); tabTasks(sheetSrc(p)).forEach(t => { const d = dayOf(t); if (!counts(t) || !d || d < from || d > to) return; ds.add(d); total++; per[t.type] = (per[t.type] || 0) + 1; }); days = ds.size; return { per, total, days, avg: days ? total / days : 0 }; }
     for (let d = from; d <= to; d = addDays(d, 1)) { const s = slotsFor(p, d); if (s.length) days++; total += s.length; s.forEach(x => (per[x.type] = (per[x.type] || 0) + 1)); }
     return { per, total, days, avg: days ? total / days : 0 };
   }
   /* Planned slots with no request yet, from `from` to the project end. Matched per day and type. */
   function missing(p, tasks, from) {
+    if (sheetSrc(p)) return [];
     const have = {}; tasks.forEach(t => { if (counts(t)) { const k = dayOf(t) + '|' + norm(t.type); have[k] = (have[k] || 0) + 1; } });
     const out = [];
     for (let d = from > p.from ? from : p.from; d <= p.to; d = addDays(d, 1)) {
@@ -260,7 +273,8 @@
       const team = CODATA.parseTeam(teamKey ? src[teamKey] : null);
       const known = team.flatMap(m => [m.name].concat(String(m.aliases || '').split(',').map(x => x.trim()).filter(x => x.includes(' '))));
       const tasks = CODATA.buildTasks(keys.map(k => ({ kind: CODATA.kindOf(k, src[k].kind), rows: CODATA.parseSource(CODATA.kindOf(k, src[k].kind), src[k], k) })), undefined, known);
-      return { tasks: Array.from(tasks), team: team.filter(m => !/inactive|left/i.test(m.status || '')).map(m => m.name), ver: body.ver };
+      const tabs = {}; keys.forEach(k => { if (k !== 'paid' && CODATA.kindOf(k, src[k].kind) === 'paid' && src[k].tab) tabs[k] = src[k].tab; });
+      return { tabs, tasks: Array.from(tasks), team: team.filter(m => !/inactive|left/i.test(m.status || '')).map(m => m.name), ver: body.ver };
     },
     async ver() { const b = await this.run({ action: 'ver' }, 20000); return b.ver; },
     async projects() { return (await this.run({ action: 'bulkProjects' })).projects || []; },
@@ -361,6 +375,6 @@
     }
   };
 
-  window.BK = { wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
+  window.BK = { setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
     api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();

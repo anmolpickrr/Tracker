@@ -196,7 +196,7 @@
       const old = e => /unknown_action|unknown action/i.test(e && e.message || '');
       const [d, ps, wf] = await Promise.all([api.data(), api.projects().catch(e => { if (old(e)) throw new Error('This company’s Tracker copy has not been updated for Bulk deliveries yet. A Tracker admin needs to open its Apps Script project, paste the latest Code.gs and deploy a new version (Deploy → Manage deployments → Edit → New version).'); throw e; }), api.workflow().catch(() => ({}))]);
       BK.setWf(wf);
-      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps });
+      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps }); BK.setSheet(d.tabs, d.tasks); spanSheets();
       if (!P()) S.pid = (S.projects[0] || {}).pid || '';
       applyView(canSwitch() ? LS.get('preview', null) : null, true);
     } catch (e) { return fatal(e.message || String(e)); }
@@ -220,7 +220,7 @@
     syncPill();
   }
   async function reload(fresh) {
-    try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
+    try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); BK.setSheet(d.tabs, d.tasks); spanSheets(); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
   }
 
   /* ---------- derived lists ---------- */
@@ -262,8 +262,10 @@
     client: { label: 'Client', icon: 'brief', who: 'Brand reviewers', desc: 'Only their brand. Shared creatives to approve or send back with comments; internal stages stay hidden.' }
   };
   const canSwitch = () => S.realRole === 'lead';
+  /* Sheet-driven projects follow their tab: the period is the first to last Design ETA in it, so new rows need no setup. */
+  function spanSheets() { (S.all || []).forEach(p => { const sp = BK.sheetSrc(p) && BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; } }); }
   function setProjects(list) {
-    S.all = list || [];
+    S.all = list || []; spanSheets();
     S.projects = client() ? S.all.filter(p => BK.norm(p.brand) === BK.norm(S.me.clientBrand)) : S.all;
     if (!P()) S.pid = (S.projects[0] || {}).pid || '';
   }
@@ -429,7 +431,7 @@
         <div class="ttl"><div class="crumb"><span class="pid num">${esc(p.pid)}</span><span>${dl(p.from)} – ${dl(p.to)}</span>${p.cfg.langs && p.cfg.langs.length ? `<span>${p.cfg.langs.length} languages</span>` : ''}</div><h1 class="title">${esc(p.brand)}</h1></div>
         <span class="grow"></span>
         <span id="sync" data-tip="sync"></span>
-        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button><button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>` : ''}
+        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button>${BK.sheetSrc(p) ? `<span class="pill" title="Rows come straight from this tab">${ICON.down}<span>From ${esc(BK.tabName(BK.sheetSrc(p)))} tab</span></span>` : '<button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>'}` : ''}
         <button class="ib" id="csvBtn" data-tip="export" aria-label="Export CSV">${ICON.down}</button>
       </div>
       <div class="row">
@@ -917,10 +919,22 @@
     let dlg, saving = false;
     const col = i => `var(${TCOL[i % 8]})`;
     const presets = [['m', 'This month'], ['q', 'This quarter'], ['n3', 'Next 3 months'], ['y', 'This year']];
+    /* A brand with its own tab (e.g. Itel-27) is set up from that tab: types and period come from its rows. */
+    const linkTab = () => {
+      const k = p.brand ? BK.tabFor(p.brand) : '';
+      if (!k) { if (p.cfg.src && isNew) delete p.cfg.src; return; }
+      p.cfg.src = k; const sp = BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; }
+      const seen = new Set(p.cfg.types.filter(x => x.name).map(x => BK.norm(x.name)));
+      [...new Set(BK.tabTasks(k).map(x => x.type).filter(Boolean))].forEach(n => { if (!seen.has(BK.norm(n))) { seen.add(BK.norm(n)); p.cfg.types.push({ name: n, script: !/static/i.test(n), owner: '' }); } });
+      p.cfg.types = p.cfg.types.filter(x => x.name); if (!p.cfg.types.length) p.cfg.types.push({ name: '', script: false, owner: '' });
+      p.cfg.pattern = Array.from({ length: 7 }, () => ({})); p.cfg.langs = [];
+    };
+    linkTab();
+    const sheetBox = () => `<div class="sheetsrc"><b>${ICON.check || ''}Fetched from the ${esc(BK.tabName(p.cfg.src))} tab</b><span>Every row in that tab belongs to this project, and nothing else does. Dates, types and statuses come from the sheet; new rows show on their Design ETA day after the next sync. Nothing is created in other tabs.</span><span class="num muted">${N(BK.tabTasks(p.cfg.src).length)} rows · ${dl(p.from)} – ${dl(p.to)}</span></div></section>`;
     const sumHtml = () => {
       const tot = BK.planTotals(p, p.from, p.to), inP = p.brand ? S.tasks.filter(x => BK.inProject(x, p)) : [], have = inP.filter(BK.counts).length, miss = p.brand ? BK.missing(p, inP, t).length : 0;
-      return `<span class="eyebrow">Project totals</span><div class="bignum num">${N(tot.total)}</div><p class="sub">creatives planned · ${dl(p.from)} – ${dl(p.to)}</p>
-        <div class="sstats"><div><span>Working days</span><b class="num">${N(tot.days)}</b></div><div><span>Per day</span><b class="num">${tot.avg.toFixed(1)}</b></div><div><span>In Tracker</span><b class="num">${N(have)}</b></div><div><span>To create</span><b class="num">${N(miss)}</b></div></div>
+      return `<span class="eyebrow">Project totals</span><div class="bignum num">${N(tot.total)}</div><p class="sub">${p.cfg.src ? `rows in the ${esc(BK.tabName(p.cfg.src))} tab` : 'creatives planned'} · ${dl(p.from)} – ${dl(p.to)}</p>
+        <div class="sstats"><div><span>Working days</span><b class="num">${N(tot.days)}</b></div><div><span>Per day</span><b class="num">${tot.avg.toFixed(1)}</b></div><div><span>In Tracker</span><b class="num">${N(have)}</b></div><div><span>${p.cfg.src ? 'Delivered' : 'To create'}</span><b class="num">${N(p.cfg.src ? inP.filter(BK.isDone).length : miss)}</b></div></div>
         <span class="eyebrow">By type</span>${Object.entries(tot.per).map(([k, v]) => { const i = Math.max(0, p.cfg.types.findIndex(x => x.name === k)); return `<div class="tb"><span><i class="d" style="background:${col(i)}"></i>${esc(k)}</span><b class="num">${N(v)}</b><div class="bar"><i style="width:${pct(v, tot.total)}%;background:${col(i)}"></i></div></div>`; }).join('') || '<p class="sub">Add numbers to the weekly plan to see totals.</p>'}
         ${p.brand && !p.pid ? '' : ''}`;
     };
@@ -931,21 +945,21 @@
       <div class="sbody"><div class="smain">
         <section class="step"><header><span class="sn">1</span><div><h4>Brand and period</h4><p>Requests for this brand with a Design ETA in the period count towards the project.</p></div></header>
           <div class="g2"><label class="fld">Brand<input class="inp" name="brand" list="brandList" value="${esc(p.brand)}" placeholder="Type to search Tracker brands" ${isNew ? '' : 'readonly'}><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
-          <label class="fld"><span>Languages <em>· optional, each plan item is made in every language</em></span><input class="inp" name="langs" value="${esc(p.cfg.langs.join(', '))}" placeholder="e.g. Hindi, Tamil"></label></div>
-          <div class="g2 period"><label class="fld">From<input class="inp" type="date" name="from" value="${p.from}"></label><label class="fld">To<input class="inp" type="date" name="to" value="${p.to}"></label></div>
-          <div class="chips">${presets.map(([k, l]) => `<button type="button" class="chip" data-pre="${k}">${l}</button>`).join('')}</div></section>
+          ${p.cfg.src ? '<span></span>' : `<label class="fld"><span>Languages <em>· optional, each plan item is made in every language</em></span><input class="inp" name="langs" value="${esc(p.cfg.langs.join(', '))}" placeholder="e.g. Hindi, Tamil"></label>`}</div>
+          ${p.cfg.src ? sheetBox() : `          <div class="g2 period"><label class="fld">From<input class="inp" type="date" name="from" value="${p.from}"></label><label class="fld">To<input class="inp" type="date" name="to" value="${p.to}"></label></div>
+          <div class="chips">${presets.map(([k, l]) => `<button type="button" class="chip" data-pre="${k}">${l}</button>`).join('')}</div></section>`}
         <section class="step"><header><span class="sn">2</span><div><h4>Creative types</h4><p>Use Tracker’s type names so requests match. Script means a script or brief is approved first.</p></div></header>
           <datalist id="typeList">${types.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
           <div class="trows">${p.cfg.types.map((ty, i) => `<div class="trow"><i class="sw" style="background:${col(i)}"></i><input class="inp" data-tn="${i}" list="typeList" value="${esc(ty.name)}" placeholder="Creative type" aria-label="Creative type"><label class="switch sm" data-tip="Needs a script|Turn on if the client approves a script or brief before design starts."><input type="checkbox" data-ts="${i}" ${ty.script ? 'checked' : ''}><i></i>Script</label><select class="sel" data-to="${i}" aria-label="Default owner"><option value="">No default owner</option>${S.team.map(n => `<option ${n === ty.owner ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select><button type="button" class="ib" data-tdel="${i}" aria-label="Remove type" ${p.cfg.types.length < 2 ? 'disabled' : ''}>${ICON.x}</button></div>`).join('')}</div>
           <button type="button" class="btn sm ghost add" data-tadd>${ICON.plus}<span>Add creative type</span></button></section>
-        <section class="step"><header><span class="sn">3</span><div><h4>Weekly plan</h4><p>Requests per type on each weekday${L() > 1 ? `, before × ${L()} languages` : ''}. Leave a day empty for no deliveries.</p></div>
+${p.cfg.src ? '' : `        <section class="step"><header><span class="sn">3</span><div><h4>Weekly plan</h4><p>Requests per type on each weekday${L() > 1 ? `, before × ${L()} languages` : ''}. Leave a day empty for no deliveries.</p></div>
           <div class="hact">${p.brand ? '<button type="button" class="btn sm" data-learn data-tip="Learn from past requests|Fills the plan from this brand’s last 8 weeks in Tracker.">Learn from Tracker</button>' : ''}<button type="button" class="btn sm" data-pastebtn>Paste from Sheets</button></div></header>
           <div class="paste" hidden><textarea class="inp" id="paste" rows="3" placeholder="Paste a table: Day, Focus, then one column per creative type. Cells like “2 (City 300)” become quantity and product."></textarea><div class="row"><span class="grow"></span><button type="button" class="btn sm pri" data-paste>Fill plan</button></div></div>
           <div class="patw"><table class="pat"><thead><tr><th></th>${WD.map(w => `<th>${w}</th>`).join('')}<th class="r">Week</th></tr></thead><tbody>
             ${p.cfg.types.map((ty, i) => `<tr><th><i class="d" style="background:${col(i)}"></i>${esc(ty.name || 'Untitled')}</th>${WD.map((w, di) => `<td><input class="cell num" type="number" min="0" max="500" inputmode="numeric" data-pq="${di}|${esc(ty.name)}" value="${(p.cfg.pattern[di][ty.name] || {}).q || ''}" placeholder="–" aria-label="${w} ${esc(ty.name)}"></td>`).join('')}<td class="r num" data-tt="${i}"></td></tr>`).join('')}
             <tr class="foc"><th>Focus</th>${WD.map((w, di) => `<td><input class="cell txt" data-pf="${di}" value="${esc(p.cfg.pattern[di]._f || '')}" placeholder="—" title="${w} focus or product" aria-label="${w} focus"></td>`).join('')}<td></td></tr>
-            <tr class="tot"><th>Per day</th>${WD.map((w, di) => `<td class="num" data-dt="${di}"></td>`).join('')}<td class="r num" data-wt></td></tr></tbody></table></div></section>
-        <section class="step"><header><span class="sn">4</span><div><h4>Team and notes</h4><p>People working on this brand. They see it first in their list.</p></div><div class="hact"><span class="cap muted num" id="tmc"></span></div></header>
+            <tr class="tot"><th>Per day</th>${WD.map((w, di) => `<td class="num" data-dt="${di}"></td>`).join('')}<td class="r num" data-wt></td></tr></tbody></table></div></section>`}
+        <section class="step"><header><span class="sn">${p.cfg.src ? 3 : 4}</span><div><h4>Team and notes</h4><p>People working on this brand. They see it first in their list.</p></div><div class="hact"><span class="cap muted num" id="tmc"></span></div></header>
           <div class="people">${S.team.map(n => `<label class="person"><input type="checkbox" data-tm="${esc(n)}" ${p.cfg.team.includes(n) ? 'checked' : ''}><span class="av xs">${esc(n[0] || '?')}</span>${esc(n)}</label>`).join('') || '<span class="muted cap">Team names come from Tracker’s team list.</span>'}</div>
           <label class="fld"><span>Notes <em>· optional</em></span><textarea class="inp" name="notes" rows="2" placeholder="Brand guidelines, approvers, anything the team should know">${esc(p.cfg.notes || '')}</textarea></label></section>
       </div><aside class="ssum" id="ssum">${sumHtml()}</aside></div>
@@ -955,8 +969,8 @@
     };
     const read = () => {
       const v = n => (($(`[name="${n}"]`, dlg) || {}).value || '').trim();
-      p.brand = v('brand'); p.from = v('from'); p.to = v('to'); p.cfg.notes = v('notes');
-      p.cfg.langs = v('langs').split(',').map(s => s.trim()).filter(Boolean);
+      p.brand = v('brand'); if (!p.cfg.src) { p.from = v('from'); p.to = v('to'); } p.cfg.notes = v('notes');
+      p.cfg.langs = p.cfg.src ? [] : v('langs').split(',').map(s => s.trim()).filter(Boolean);
       const renames = {};
       $$('[data-tn]', dlg).forEach(x => { const ty = p.cfg.types[x.dataset.tn], nv = x.value.trim(); if (ty.name !== nv && ty.name) renames[ty.name] = nv; ty.name = nv; });
       $$('[data-pq]', dlg).forEach(x => { const [di, ty] = x.dataset.pq.split('|'); const r = p.cfg.pattern[di]; const q = Math.max(0, Math.round(+x.value || 0)); if (q) r[ty] = Object.assign(r[ty] || {}, { q }); else delete r[ty]; });
@@ -977,7 +991,7 @@
     };
     const err = m => { const e = $('#ferr', dlg); if (e) e.textContent = m; };
     function input(e) { const d = e.target.dataset; if (d.tn) return; read(); totals(); }
-    function change(e) { if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
+    function change(e) { if (e.target.name === 'brand' && isNew) { const was = p.cfg.src || ''; read(); linkTab(); if ((p.cfg.src || '') !== was || p.cfg.src) return void setTimeout(draw); totals(); return; } if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
     async function click(e) {
       const t2 = e.target;
       if (t2.closest('[data-tadd]')) { read(); p.cfg.types.push({ name: '', script: false, owner: '' }); draw(); const ins = $$('[data-tn]', dlg); ins[ins.length - 1].focus(); return; }
