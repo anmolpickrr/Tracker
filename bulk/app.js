@@ -190,17 +190,45 @@
   document.documentElement.dataset.theme = LS.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   async function boot() {
     if (!api) return landing();
-    document.body.innerHTML = `<div class="boot">${LOGO('boot')}<p>Opening Bulk deliveries…</p></div>`;
+    document.body.innerHTML = `<div class="boot">${LOGO('boot')}<p id="bootmsg">Opening Bulk deliveries…</p></div>`;
+    const say = t => { const m = document.getElementById('bootmsg'); if (m) m.textContent = t; };
+    // Saved copy from the last visit: draw it at once, then sign in and load live data in the background.
+    if (api.mode === 'live') {
+      const who = LS.get('who', ''), c = who && await BK.Store.get(who);
+      if (c && c.body && c.me && Date.now() - c.at < 7 * 864e5) {
+        try {
+          S.me = c.me; S.role = S.realRole = c.me.role; S.realMe = Object.assign({}, c.me); BK.setWf(c.wf || {});
+          const d = api.parse(c.body); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: c.ps || [], all: c.ps || [] }); BK.setSheet(d.tabs, d.tasks); spanSheets();
+          if (!P()) S.pid = (S.projects[0] || {}).pid || '';
+          applyView(canSwitch() ? LS.get('preview', null) : null, true);
+          S.sync = 'loading'; shell(); render();
+          return liveBoot(true);
+        } catch (e) { /* fall back to a normal load */ }
+      }
+    }
+    return liveBoot(false, say);
+  }
+  async function liveBoot(warm, say = () => {}) {
     try {
-      S.me = await api.init(); S.role = S.realRole = S.me.role; S.realMe = Object.assign({}, S.me);
+      say('Signing in…');
+      const me = await api.init();
+      if (warm && me.email !== S.me.email) { await BK.Store.clear(); LS.set('who', ''); return location.reload(); }
+      S.me = me; S.role = S.realRole = me.role; S.realMe = Object.assign({}, me); LS.set('who', me.email);
+      say('Loading requests from Tracker…');
       const old = e => /unknown_action|unknown action/i.test(e && e.message || '');
       const [d, ps, wf] = await Promise.all([api.data(), api.projects().catch(e => { if (old(e)) throw new Error('This company’s Tracker copy has not been updated for Bulk deliveries yet. A Tracker admin needs to open its Apps Script project, paste the latest Code.gs and deploy a new version (Deploy → Manage deployments → Edit → New version).'); throw e; }), api.workflow().catch(() => ({}))]);
       BK.setWf(wf);
       Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps }); BK.setSheet(d.tabs, d.tasks); spanSheets(); setTimeout(checkDeploys, 4000);
-      if (!P()) S.pid = (S.projects[0] || {}).pid || '';
-      applyView(canSwitch() ? LS.get('preview', null) : null, true);
-    } catch (e) { return fatal(e.message || String(e)); }
-    shell(); render(); loadEvents();
+      if (api.mode === 'live' && api.lastBody) BK.Store.put(me.email, { body: api.lastBody, me, ps, wf });
+      if (!P() || !S.projects.some(p => p.pid === S.pid)) S.pid = (S.projects[0] || {}).pid || '';
+      if (!warm) applyView(canSwitch() ? LS.get('preview', null) : null, true);
+    } catch (e) {
+      if (/access is|permissions/i.test(e.message || '')) { BK.Store.clear(); LS.set('who', ''); }
+      if (warm) { S.sync = 'delayed'; syncPill(); toast('Showing your last saved copy — live data could not load: ' + (e.message || e), true); setInterval(poll, 45000); return; }
+      return fatal(e.message || String(e));
+    }
+    S.sync = 'live'; if (warm) { render(true); syncPill(); } else { shell(); render(); }
+    loadEvents();
     if (api.mode === 'demo' && (/[?&]walk\b/.test(location.search) || !LS.get('walked', 0))) setTimeout(() => Walk.start(), 700);
     else if (!LS.get('toured.' + S.role, 0)) setTimeout(() => Tour.start(), 900);
     setInterval(poll, 45000);
@@ -220,7 +248,7 @@
     syncPill();
   }
   async function reload(fresh) {
-    try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); BK.setSheet(d.tabs, d.tasks); spanSheets(); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
+    try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); BK.setSheet(d.tabs, d.tasks); spanSheets(); if (api.mode === 'live' && api.lastBody && S.me) BK.Store.put(S.me.email, { body: api.lastBody, me: S.me, ps: S.all, wf: BK.wfAll() }); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
   }
 
   /* Admins: both Apps Script copies must run the newest code. Shown once per session when they do not. */
@@ -412,7 +440,7 @@
     };
   }
   function render(quiet) { pvBanner(); renderRail(); renderHead(); renderBody(); renderSide(); if (D.open && quiet) D.refresh(); }
-  function syncPill() { const s = $('#sync'); if (s) { s.className = 'pill sync ' + S.sync; s.innerHTML = `<i></i>${api.mode === 'demo' ? 'Demo data' : S.sync === 'live' ? 'Synced with Tracker' : 'Delayed'}`; } }
+  function syncPill() { const s = $('#sync'); if (s) { s.className = 'pill sync ' + S.sync; s.innerHTML = `<i></i>${api.mode === 'demo' ? 'Demo data' : S.sync === 'live' ? 'Synced with Tracker' : S.sync === 'loading' ? 'Updating…' : 'Delayed'}`; } }
 
   function renderRail() {
     const q = ($('#pq') && $('#pq').value || '').toLowerCase(), t = today();

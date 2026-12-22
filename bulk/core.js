@@ -260,6 +260,17 @@
     return sum;
   }
 
+  /* Last loaded data kept on this device (IndexedDB, per signed-in person) so the page draws at once on the next
+     visit while the live data loads. Replaced on every load; cleared when access is refused. */
+  const Store = (() => {
+    const db = () => new Promise((res, rej) => { try { const r = indexedDB.open('co-bulk', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+    return {
+      put: async (k, v) => { try { const d = await db(); d.transaction('d', 'readwrite').objectStore('d').put(Object.assign({ at: Date.now() }, v), k); } catch (e) { /* only a speed-up */ } },
+      get: async k => { try { const d = await db(); return await new Promise(res => { const r = d.transaction('d').objectStore('d').get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } },
+      clear: async () => { try { const d = await db(); d.transaction('d', 'readwrite').objectStore('d').clear(); } catch (e) { /* none */ } }
+    };
+  })();
+
   /* ---------- transport: Tracker's server (inside Apps Script) or the demo ---------- */
   const GAS = !!window.CO_GAS;
   const Live = {
@@ -278,8 +289,8 @@
       const u = b.user || {};
       return { name: u.name || u.email, email: u.email, role: u.owner || u.role === 'Admin' ? 'lead' : 'member', perms: u.perms || {}, photo: u.photo || '' };
     },
-    async data(fresh) {
-      const body = await this.run({ action: 'data', fresh: !!fresh }, 120000);
+    async data(fresh) { const body = await this.run({ action: 'data', fresh: !!fresh }, 120000); this.lastBody = body; return this.parse(body); },
+    parse(body) {
       const src = body.sources || {};
       const keys = Object.keys(src).filter(k => !src[k].error && CODATA.kindOf(k, src[k].kind) !== 'team');
       const teamKey = Object.keys(src).find(k => CODATA.kindOf(k, src[k].kind) === 'team');
@@ -391,5 +402,5 @@
   };
 
   window.BK = { clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
-    api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
+    Store, api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();
