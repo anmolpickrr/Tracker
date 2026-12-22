@@ -970,15 +970,15 @@ function taskColumns_(kind, head) {
   const col = function (n, nth) { let seen = 0; for (let i = 0; i < head.length; i++) if (head[i] === n) { if (seen === (nth || 0)) return i; seen++; } return -1; };
   const any = function () { for (let i = 0; i < arguments.length; i++) { const k = col(arguments[i]); if (k >= 0) return k; } return -1; };
   const find = function (re) { for (let i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
-  const c = { priority: col('priority'), qty: find(QTY_HEADER), link: col('creative link'), brief: col('creative brief'), owner: find(/content owner|^owner$/), file: col('open file'), cstatus: col('content status') >= 0 ? col('content status') : col('content') >= 0 ? col('content') : col('status') };
+  const c = { priority: col('priority'), qty: find(QTY_HEADER), link: col('creative link'), brief: col('creative brief'), owner: find(/content owner|^owner$/), file: col('open file'), cstatus: col('content status') >= 0 ? col('content status') : col('content status (our)') >= 0 ? col('content status (our)') : col('content') >= 0 ? col('content') : col('status') };
   if (kind === 'paid') {
     // Paid sheet: column A holds the ID; the second "Design ETA" column holds the design status.
     c.id = 0; c.eta = col('design eta', 0);
-    c.status = col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status');
+    c.status = col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status', 'design status (our)');
     c.designer = any('designer/editor', 'designer', 'creator');
   } else {
     const idc = any('creative_id', 'req. id', 'id');
-    c.id = idc >= 0 ? idc : 0; c.eta = any('design eta'); c.status = any('design status');
+    c.id = idc >= 0 ? idc : 0; c.eta = any('design eta'); c.status = any('design status', 'design status (our)');
     c.designer = any('creator', 'designer/editor', 'designer');
   }
   return c;
@@ -2609,20 +2609,20 @@ function bulkHistory_(body) {
       // the second "Design ETA" column holds the design status.
       ix = {
         id: 0, req: 1, eta: col('design eta', 0),
-        dstatus: col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status'),
+        dstatus: col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status', 'design status (our)'),
         designer: any('designer/editor', 'designer', 'creator')
       };
     } else {
       ix = {
         id: any('creative_id', 'req. id', 'id') >= 0 ? any('creative_id', 'req. id', 'id') : 0,
-        req: any('req. date', 'request date'), eta: any('design eta'), dstatus: any('design status'),
+        req: any('req. date', 'request date'), eta: any('design eta'), dstatus: any('design status', 'design status (our)'),
         designer: any('creator', 'designer/editor', 'designer')
       };
       if (ix.id === ix.req) ix.id = 0;
     }
     Object.assign(ix, {
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
-      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
+      priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content status (our)', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
       qty: find(QTY)
     });
@@ -2882,7 +2882,7 @@ function bulkHistory_(body) {
       if ((G.done || G.shared || G.review) && ['UNDER REVIEW', 'INCOMPLETE BRIEF', 'TBP'].includes(csU)) flags.push('Design finished but brief not approved');
       if (!clean(r.brand)) flags.push('No brand');
       if (!idU) flags.push('No Creative_ID');
-      else if (source === 'Paid' ? !/^SRAP\d/.test(idU) : !/^SRA\d/.test(idU)) flags.push(source === 'Paid' ? 'ID should start with SRAP (External sheet)' : 'ID should start with SRA (Internal sheet)');
+      else if (source === 'Paid' ? !/^SRAP(-[A-Z]+)?\d/.test(idU) : !/^SRA\d/.test(idU)) flags.push(source === 'Paid' ? 'ID should start with SRAP (External sheet)' : 'ID should start with SRA (Internal sheet)');
       if (clean(r.id) && idCount.get((r.src || '') + '|' + clean(r.id)) > 1) flags.push('Duplicate ID');
       let uid = (r.src || source) + ':' + (clean(r.id) || 'row' + (r.row || i + 2));
       while (seen.has(uid)) uid += '·';

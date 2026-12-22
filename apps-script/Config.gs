@@ -18,6 +18,9 @@ const CONFIG = {
   sources: {
     // Client creative requests ("Design Requirements (PAID)"), tab "2026".
     paid: { sheet: 'PASTE_PAID_SHEET_LINK', tab: '2026', kind: 'paid' },
+    // Bulk brand tab in the same sheet (IDs like SRAP-ITEL01). Status columns may be headed "Design Status (OUR)" / "Content Status (OUR)".
+    // The name must start with "paid". Add one line like this per brand tab.
+    paidItel: { sheet: 'PASTE_PAID_SHEET_LINK', tab: 'Itel-27', kind: 'paid', optional: true },
     // Marketing team requests ("Design Requirements"), tab "2026 (Mkt Team)".
     mkt: { sheet: 'PASTE_MARKETING_SHEET_LINK', tab: '2026 (Mkt Team)', kind: 'mkt' },
     // Earlier marketing history (Nov 2024 – Dec 2025) from the same sheet. Delete this line to leave it out.
