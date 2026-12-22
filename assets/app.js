@@ -2145,8 +2145,8 @@
      set a status on all of them (the task editor's own save, one by one, with retries and the activity log), and a
      ready-to-paste WhatsApp update grouped by brand. */
   const cgOwners = (r) => String(r.owner || '').split(/\s*(?:,|;|&|\/|\+|\n| and )\s*/).map((x) => x.trim()).filter(Boolean);
-  // The WhatsApp update: a short header, then one block per Content Owner (@Name), the brand in bold (WhatsApp *bold*)
-  // and one line per task: ID · creative – STATUS. Tasks with no owner come last.
+  // The WhatsApp update: one block per brand (WhatsApp *bold*), its Content Owners tagged (@Name) with one line per ID
+  // and the status word. Tasks with no owner come last within their brand.
   function cgWhatsApp(rows, word) {
     // brand by brand (A–Z), each brand once; inside it one @owner line per Content Owner, then their IDs in order
     const byId = (x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true });
