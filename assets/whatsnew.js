@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-23-alarm-tone', date: '2026-12-23', kind: 'improved', who: 'admin', title: 'New delivery alarm sound, for Sagun and Abhist only',
+    what: 'The four delivery alarms have a new ringtone, and only Sagun and Abhist see or hear them.',
+    does: 'No one else gets the header clock, the pop-up, the sound or the vibration.',
+    how: 'Click anywhere on the dashboard once after opening it, so the browser allows sound.'
+  },
+  {
     id: '2026-12-23-save-queue', date: '2026-12-23', kind: 'fixed', who: 'all', title: 'Saving many tasks at once',
     what: 'Some saves failed with "Google Sheets was busy with other saves", mostly when many tasks were updated together.',
     does: 'Tasks are now saved one after another, and a busy sheet is retried for longer. The page asks before closing while saves are still going.',

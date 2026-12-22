@@ -105,15 +105,15 @@ const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat
    within a minute. The owner and the names in `always` get all four alarms whatever they are assigned. */
 const ALARM_DEFAULTS = { contentExt: '15:30', contentInt: '18:00', creativeExt: '18:00', creativeInt: '19:00', lead: 15, days: [1, 2, 3, 4, 5], tone: 'vintage', volume: 80, style: 'full', always: ['Sagun', 'Abhist'], remote: 'chat', only: true };
 const ALARM_TONES = ['vintage', 'school', 'chime', 'digital'];
-/* The alarm settings one person's dashboard gets. People who are not listed (while "only listed people" is on) get the
-   reminders without any ringing: a current page (alv 2) is told "silent"; an older page, which would ring, gets no days. */
-function alarmsFor_(user, set, alv) {
+/* The alarm settings one person's dashboard gets. People who are not listed (while "only listed people" is on) get no
+   alarm days: they see and hear nothing. */
+function alarmsFor_(user, set) {
   const a = Object.assign({}, ALARM_DEFAULTS, (set || settings_()).alarms || {});
   if (a.only === false) return a;
   const f = function (x) { return String(x || '').toLowerCase().split(/[\s@.]+/)[0]; };
   const mine = [f(displayName_(user)), f(user.name), f(user.email)].filter(Boolean);
   const listed = (a.always || []).some(function (n) { return mine.indexOf(f(n)) >= 0; });
-  return listed ? a : Object.assign({}, a, alv >= 2 ? { silent: true } : { days: [], off: true });
+  return listed ? a : Object.assign({}, a, { days: [], off: true });
 }
 function alarms_() { const a = settings_().alarms || {}; return Object.assign({}, ALARM_DEFAULTS, a); }
 function alarmsClean_(a, cur) {
@@ -516,7 +516,7 @@ function doPost(e) {
     }
     if (body.action === 'ver') {
       const set = settings_();
-      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: alarmsFor_(user, set, Number(body.alv) || 0), presenceOn: set.presence, orderVer: PropertiesService.getScriptProperties().getProperty('ORDER_VER') || '', assist: assistStatus_() };
+      const out = { ok: true, ver: liveVersion_(), role: user.role, perms: permsOf_(user), custom: !!(user.perms && Object.keys(user.perms).length), update: updateStatus_(), calOff: isOwner_(user.email) ? PropertiesService.getScriptProperties().getProperty('CAL_API_OFF') || '' : '', remind: { morning: set.morning, evening: set.evening }, alarms: alarmsFor_(user, set), presenceOn: set.presence, orderVer: PropertiesService.getScriptProperties().getProperty('ORDER_VER') || '', assist: assistStatus_() };
       if (set.presence) presenceBeat_(user, body.at);
       if (isAdminUser_(user)) { out.pending = users_().list.filter(function (u) { return u.status === 'Pending'; }).length; if (set.presence) out.presence = presenceList_(); }
       return json_(out);
