@@ -157,6 +157,7 @@ function teamSource_() {
 
 /** Run once from the editor: creates the key, installs change detection, checks the sheets. */
 function setup() {
+  try { brandTabs_(); } catch (e) { /* keep Config.gs as is */ }
   const props = PropertiesService.getScriptProperties();
   let key = props.getProperty('API_KEY');
   if (!key && !authOn_()) key = createKey();
@@ -248,6 +249,7 @@ function onSheetChange(e) {
 /* ================= Reads ================= */
 
 function doGet(e) {
+  try { brandTabs_(); } catch (e) { /* keep Config.gs as is */ }
   const p = (e && e.parameter) || {};
   // Public: tells the dashboard whether to show Google sign-in. Contains no data.
   // Visiting the web app's own address opens the dashboard, served by Apps Script (works with "Anyone within" the
@@ -287,6 +289,7 @@ function dataText_(fresh, maxAge) {
 }
 
 function readAll_(ver) {
+  try { brandTabs_(); } catch (e) { /* keep Config.gs as is */ }
   const out = { ok: true, generatedAt: new Date().toISOString(), ver: ver || liveVersion_(), sources: {} };
   Object.keys(CONFIG.sources).forEach(function (name) {
     const s = CONFIG.sources[name];
@@ -447,6 +450,7 @@ function health_() {
 /* ================= Writes ================= */
 
 function doPost(e) {
+  try { brandTabs_(); } catch (e) { /* keep Config.gs as is */ }
   TEAM_MEMO_ = null; // the team list is read fresh for every request
   let body = {};
   try { body = JSON.parse(e.postData.contents || '{}'); } catch (err) { return json_({ ok: false, error: 'bad_json' }); }
@@ -1178,6 +1182,7 @@ function appPage_(page) {
 }
 /** Called by the page with google.script.run: the same request doPost handles, as text. */
 function gasCall(text) {
+  try { brandTabs_(); } catch (e) { /* keep Config.gs as is */ }
   let body = {}; try { body = JSON.parse(text || '{}'); } catch (e) { return JSON.stringify({ ok: false, error: 'bad_json' }); }
   if (body.action === 'gasSignin') { TEAM_MEMO_ = null; return JSON.stringify(gasSignin_(body)); }
   if (body.action === 'signin') return JSON.stringify({ ok: false, error: 'bad_token' }); // Google sign-in is not used inside Apps Script
@@ -2295,6 +2300,23 @@ function postChat_(kind, url) {
 }
 
 /* ================= Helpers ================= */
+
+/* Brand tabs in the paid workbook (Dec 2026). Config.gs is never replaced by auto-update, so a tab added to the
+   paid sheet would stay invisible until someone edits Config.gs by hand. Each tab listed here (or in CONFIG.brandTabs)
+   is read from the same workbook as the main paid source, unless Config.gs already gives it a real link. Read-only:
+   nothing in the sheet is added, renamed or moved. A tab that does not exist shows as a sync note, never an error. */
+const BRAND_TABS_ = ['Itel-27'];
+function brandTabs_() {
+  const src = CONFIG.sources || {}, paid = src.paid;
+  if (!paid || /^PASTE_/.test(String(paid.sheet || ''))) return;
+  (CONFIG.brandTabs || BRAND_TABS_).forEach(function (tab) {
+    let key = null;
+    Object.keys(src).forEach(function (k) { if (String(src[k].tab || '').toLowerCase() === String(tab).toLowerCase() && kindOf_(k) === 'paid') key = k; });
+    if (key && !/^PASTE_/.test(String(src[key].sheet || ''))) return;
+    if (!key) key = 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '');
+    src[key] = Object.assign({}, src[key] || {}, { sheet: paid.sheet, tab: tab, kind: 'paid', optional: true });
+  });
+}
 
 function sheetId_(link) {
   if (/^PASTE_/.test(String(link || ''))) throw new Error('Paste the sheet link into CONFIG at the top of the script (still says ' + link + ').');
