@@ -109,7 +109,6 @@
       ['#views', 'Four views', 'Week to plan deliveries day by day (drag to reschedule), Month for the overview, Board to move work between stages, Table to sort, select and export.'],
       ['.cal,.board,.tbl', 'Day by day', 'Each day shows approved / planned per creative type. Click a day to open its requests; select several to update them at once.'],
       ['#setupBtn', 'Project setup', 'Set the period, creative types and the weekly plan. Paste your plan straight from Google Sheets.'],
-      ['#importBtn', 'Import from sheet', 'New requirements come only from the linked Google Sheet. Import adds them to Tracker once, by brand and project, and places them on the week calendar.'],
       ['.side', 'Activity and team', 'Every change from here or from Tracker, and each person’s load for the project.']],
     member: [['.kpis', 'Your work', 'What is due today, late, or sent back for changes, for you.'],
       ['#mineChip', 'Only mine', 'On by default. Turn it off to see the whole project.'],
@@ -348,7 +347,7 @@
     steps: [
       { role: 'lead', title: 'Welcome to the sample project', body: 'Nova Mobile has a monthly bulk order: statics, videos, UGC and motion graphics in 5 languages. You will follow one sample request, <b>Diwali offer · Hindi</b>, from plan to approved delivery, switching between the Admin, Team and Client views on the way.', go: 'Open the project', run() { Walk.home(); } },
       { role: 'lead', title: '1 · The monthly plan', body: 'Setup holds the period, creative types, owners and the weekly plan (how many of each type, each weekday). The totals panel shows the month, per-day numbers and what is already in Tracker.', go: 'Open setup', run() { setup(P()); }, spot: '#setupBtn' },
-      { role: 'lead', title: '2 · Import the requirements', body: 'Requirements are added only in the linked Google Sheet. <b>Import from sheet</b> creates them in Tracker once (no duplicates on re-import), with SRAP IDs, and spreads them over the week up to each due date. Here we add one sample request.', go: 'Add the sample request', async run() { await Walk.make(); }, spot: '.cal' },
+      { role: 'lead', title: '2 · Requirements come from the brand tab', body: 'Requirements are added only as rows in the brand’s Tracker tab (for example Itel-27). Link the project to that tab in <b>Setup</b> and every row appears here by its date. Here we add one sample request.', go: 'Add the sample request', async run() { await Walk.make(); }, spot: '.cal' },
       { role: 'member', title: '3 · Team: start work', body: 'Now you are <b>Riya</b>, the designer. Her view puts her own work first: My queue on the right, Only mine on. She opens the request and presses Start.', go: 'Start as Riya', async run() { await Walk.act('work'); } },
       { role: 'member', title: '4 · Team: submit for review', body: 'When the creative is ready, Riya adds the Drive link. That moves it to <b>Internal review</b> in Tracker too, so nobody updates two places.', go: 'Submit the link', async run() { await Walk.act('review', { link: 'https://drive.google.com/demo/diwali-v1' }); } },
       { role: 'lead', title: '5 · Admin: review and share', body: 'Back as the Creative Head. Internal review is the check before the client sees anything. It looks good, so it is shared with the client.', go: 'Share with client', async run() { await Walk.act('client'); } },
@@ -466,7 +465,7 @@
         <div class="ttl"><div class="crumb"><span class="pid num">${esc(p.pid)}</span><span>${dl(p.from)} – ${dl(p.to)}</span>${p.cfg.langs && p.cfg.langs.length ? `<span>${p.cfg.langs.length} languages</span>` : ''}</div><h1 class="title">${esc(p.brand)}</h1></div>
         <span class="grow"></span>
         <span id="sync" data-tip="sync"></span>
-        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button>${BK.sheetSrc(p) ? `<span class="pill" title="Rows come straight from this tab">${ICON.down}<span>From ${esc(BK.tabName(BK.sheetSrc(p)))} tab</span></span>` : `<button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>`}` : ''}
+        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button>${BK.sheetSrc(p) ? `<span class="pill" title="Rows come straight from this tab">${ICON.down}<span>From ${esc(BK.tabName(BK.sheetSrc(p)))} tab</span></span>` : ''}` : ''}
         <button class="ib" id="csvBtn" data-tip="export" aria-label="Export CSV">${ICON.down}</button>
       </div>
       <div class="row">
