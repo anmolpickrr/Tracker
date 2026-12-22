@@ -768,7 +768,7 @@ function updateTask_(body, mine, pm, contentMine) {
   // Changed in the sheet since the dashboard last loaded it? Refuse, so nothing is overwritten without being seen.
   const was = body.before || {};
   const asDesign = function (st) { return st === 'Awaiting brief' || st === 'To be planned' ? 'To be picked' : st; }; // To be planned = the old name
-  if (was.status != null && f.status != null && c.status >= 0 && !(f.link != null && f.status === 'Under review')) { const cur = asDesign(CODATA.stageOf(disp(c.status), '')[0]); if (cur !== asDesign(was.status) && cur !== f.status) return { ok: false, error: 'changed', field: 'Design status', now: cur }; }
+  if (was.status != null && f.status != null && c.status >= 0 && !(f.link != null && f.status === 'Under review')) { const cur = asDesign(CODATA.stageOf(c.dclient >= 0 ? CODATA.withClient(disp(c.status), disp(c.dclient), true) : disp(c.status), '')[0]); if (cur !== asDesign(was.status) && cur !== f.status) return { ok: false, error: 'changed', field: 'Design status', now: cur }; }
   if (was.file != null && f.file != null && c.file >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.file + 1))); if (cur !== clean_(was.file) && cur !== clean_(f.file)) return { ok: false, error: 'changed', field: 'Open File', now: cur }; }
   if (was.brief != null && f.brief != null && c.brief >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.brief + 1))); if (cur !== clean_(was.brief) && cur !== clean_(f.brief)) return { ok: false, error: 'changed', field: 'Creative Brief', now: cur }; }
   if (was.link != null && f.link != null && c.link >= 0) { const cur = clean_(cellUrl_(sheet.getRange(row, c.link + 1))); if (cur !== clean_(was.link) && cur !== clean_(f.link)) return { ok: false, error: 'changed', field: 'Creative link', now: cur }; }
@@ -783,6 +783,16 @@ function updateTask_(body, mine, pm, contentMine) {
     if (lack.length) return { ok: false, error: 'The Backend tab has no ' + lack.map(function (k) { return '"' + NAMES[k] + '"'; }).join(' or ') + ' column, so this cannot be saved there. Add the column to Backend (same heading as the main tab).' };
   }
   const statusVal = f.status != null ? statusValue_(wS, wS.getRange(wR, wc.status + 1), wc.status, String(f.status)) : null;
+  // Sharing again (design or script) starts a new client round: the client column goes back to TBP, so an old
+  // "Changes" does not stick to the new version. Only when that column holds Changes or Rejected.
+  if (f.status === 'Shared' && f.dclient == null && wc.dclient >= 0 && /^(changes|changes requested|revision|rejected)$/i.test(clean_(wS.getRange(wR, wc.dclient + 1).getDisplayValue()))) f.dclient = 'To be picked';
+  if (f.cstatus === 'Shared' && f.cclient == null && wc.cclient >= 0 && /^(changes|changes requested|revision|rejected)$/i.test(clean_(wS.getRange(wR, wc.cclient + 1).getDisplayValue()))) f.cclient = 'To be picked';
+  // Client approval columns: only 'To be picked' (reset), 'Changes requested' or 'Delivered' (approved).
+  const CLIENT_OK = ['To be picked', 'Changes requested', 'Delivered'];
+  if (f.dclient != null && (!(wc.dclient >= 0) || CLIENT_OK.indexOf(String(f.dclient)) < 0)) return { ok: false, error: !(wc.dclient >= 0) ? 'No Design Status (CLIENT) column in this tab' : 'Unknown client status' };
+  if (f.cclient != null && (!(wc.cclient >= 0) || CLIENT_OK.indexOf(String(f.cclient)) < 0)) return { ok: false, error: !(wc.cclient >= 0) ? 'No Content Status (CLIENT) column in this tab' : 'Unknown client status' };
+  const dclientVal = f.dclient != null ? statusValue_(wS, wS.getRange(wR, wc.dclient + 1), wc.dclient, String(f.dclient)) : null;
+  const cclientVal = f.cclient != null ? statusValue_(wS, wS.getRange(wR, wc.cclient + 1), wc.cclient, String(f.cclient)) : null;
 
   // Every cell written is recorded with its value before and after.
   const changes = [];
@@ -843,6 +853,8 @@ function updateTask_(body, mine, pm, contentMine) {
     v = v || want[0];
     track(wc.cstatus, function (cell) { cell.setValue(v); }); written.cstatus = v;
   }
+  if (f.dclient != null) { track(wc.dclient, function (cell) { cell.setValue(dclientVal); }); written.dclient = dclientVal; }
+  if (f.cclient != null) { track(wc.cclient, function (cell) { cell.setValue(cclientVal); }); written.cclient = cclientVal; }
   if (f.qty != null) { const q = parseInt(f.qty, 10); track(wc.qty, function (cell) { cell.setValue(q); }); written.qty = q; }
   // what each written cell shows now (one read), for the activity log
   if (touched.length) {
@@ -1029,6 +1041,8 @@ function taskColumns_(kind, head) {
     c.id = idc >= 0 ? idc : 0; c.eta = any('design eta'); c.status = any('design status', 'design status (our)');
     c.designer = any('creator', 'designer/editor', 'designer');
   }
+  // Client columns (brand tabs such as Itel-27): the client's own approval, kept apart from our status.
+  c.dclient = col('design status (client)'); c.cclient = col('content status (client)');
   return c;
 }
 
@@ -2662,6 +2676,22 @@ function bulkHistory_(body) {
   }
   const QTY = /^(no\.?\s*of\s*creatives?|number of creatives?|qty|quantity|creatives?\s*count|count of creatives?)$/;
   // kind: 'paid' | 'mkt' (the tab's layout); key: the source's name in the web app's CONFIG (used for edits)
+  /* Tabs with a client column next to ours (Itel-27, Dec 2026): the client's word decides what happened after we finished.
+       client DONE / Approved                      -> Done (approved)
+       client Changes, while ours is Shared/Done   -> Changes (back with the team; ours moving on to WIP etc. wins)
+       client Rejected, while ours is Shared/Done  -> Rejected
+       ours Done, client not approved yet          -> Shared (with the client, waiting for approval)
+     Anything else keeps our status. Tabs without the column are unchanged. */
+  const UP = (x) => clean(x).toUpperCase().replace(/\s+/g, ' ');
+  function withClient(ours, client, has) {
+    if (!has) return ours;
+    const o = UP(ours), c = UP(client), withClientNow = ['SHARED', 'DONE', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'APPROVED', 'NO UPDATE'].includes(o);
+    if (['DONE', 'APPROVED', 'DELIVERED', 'COMPLETED', 'COMPLETE'].includes(c)) return withClientNow || !o || o === 'TBP' ? 'DONE' : ours;
+    if (withClientNow && ['CHANGES', 'CHANGES REQUESTED', 'REVISION'].includes(c)) return 'CHANGES';
+    if (withClientNow && c === 'REJECTED') return 'REJECTED';
+    if (['DONE', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'APPROVED'].includes(o)) return 'SHARED';
+    return ours;
+  }
   function parseSource(kind, src, key) {
     const name = (src && src.kind) || kindOf(kind);
     if (!src || !Array.isArray(src.rows)) return [];
@@ -2687,6 +2717,7 @@ function bulkHistory_(body) {
       if (ix.id === ix.req) ix.id = 0;
     }
     Object.assign(ix, {
+      dclient: any('design status (client)'), cclient: any('content status (client)'),
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
       priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content status (our)', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
@@ -2699,8 +2730,9 @@ function bulkHistory_(body) {
       return {
         src: key || kind, row: rowNums[i] || null,
         id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
-        channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(v(r, 'cstatus')),
-        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: v(r, 'dstatus'), designer: v(r, 'designer'),
+        channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(withClient(v(r, 'cstatus'), v(r, 'cclient'), ix.cclient >= 0)),
+        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
+        design_our: v(r, 'dstatus'), design_client: v(r, 'dclient'), content_client: v(r, 'cclient'), has_client_cols: ix.dclient >= 0 || ix.cclient >= 0,
         open_file: v(r, 'file'), has_file_col: ix.file >= 0, has_cs_col: ix.cstatus >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
       };
@@ -2970,6 +3002,7 @@ function bulkHistory_(body) {
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
         brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file), fileCol: !!r.has_file_col,
+        has_client_cols: !!r.has_client_cols, design_our: clean(r.design_our), design_client: clean(r.design_client), content_client: clean(r.content_client),
         flags: flags.join('; ')
       };
     });
@@ -2984,7 +3017,7 @@ function bulkHistory_(body) {
   }
   const OPEN_STAGES = ['To be picked', 'WIP', 'Changes requested'];
 
-  const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
+  const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, withClient, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CODATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 /* ==== END data.js ==== */

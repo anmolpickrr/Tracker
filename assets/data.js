@@ -28,6 +28,22 @@
   }
   const QTY = /^(no\.?\s*of\s*creatives?|number of creatives?|qty|quantity|creatives?\s*count|count of creatives?)$/;
   // kind: 'paid' | 'mkt' (the tab's layout); key: the source's name in the web app's CONFIG (used for edits)
+  /* Tabs with a client column next to ours (Itel-27, Dec 2026): the client's word decides what happened after we finished.
+       client DONE / Approved                      -> Done (approved)
+       client Changes, while ours is Shared/Done   -> Changes (back with the team; ours moving on to WIP etc. wins)
+       client Rejected, while ours is Shared/Done  -> Rejected
+       ours Done, client not approved yet          -> Shared (with the client, waiting for approval)
+     Anything else keeps our status. Tabs without the column are unchanged. */
+  const UP = (x) => clean(x).toUpperCase().replace(/\s+/g, ' ');
+  function withClient(ours, client, has) {
+    if (!has) return ours;
+    const o = UP(ours), c = UP(client), withClientNow = ['SHARED', 'DONE', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'APPROVED', 'NO UPDATE'].includes(o);
+    if (['DONE', 'APPROVED', 'DELIVERED', 'COMPLETED', 'COMPLETE'].includes(c)) return withClientNow || !o || o === 'TBP' ? 'DONE' : ours;
+    if (withClientNow && ['CHANGES', 'CHANGES REQUESTED', 'REVISION'].includes(c)) return 'CHANGES';
+    if (withClientNow && c === 'REJECTED') return 'REJECTED';
+    if (['DONE', 'DELIVERED', 'COMPLETED', 'COMPLETE', 'APPROVED'].includes(o)) return 'SHARED';
+    return ours;
+  }
   function parseSource(kind, src, key) {
     const name = (src && src.kind) || kindOf(kind);
     if (!src || !Array.isArray(src.rows)) return [];
@@ -53,6 +69,7 @@
       if (ix.id === ix.req) ix.id = 0;
     }
     Object.assign(ix, {
+      dclient: any('design status (client)'), cclient: any('content status (client)'),
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
       priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content status (our)', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
@@ -65,8 +82,9 @@
       return {
         src: key || kind, row: rowNums[i] || null,
         id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
-        channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(v(r, 'cstatus')),
-        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: v(r, 'dstatus'), designer: v(r, 'designer'),
+        channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(withClient(v(r, 'cstatus'), v(r, 'cclient'), ix.cclient >= 0)),
+        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
+        design_our: v(r, 'dstatus'), design_client: v(r, 'dclient'), content_client: v(r, 'cclient'), has_client_cols: ix.dclient >= 0 || ix.cclient >= 0,
         open_file: v(r, 'file'), has_file_col: ix.file >= 0, has_cs_col: ix.cstatus >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
       };
@@ -336,6 +354,7 @@
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
         brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file), fileCol: !!r.has_file_col,
+        has_client_cols: !!r.has_client_cols, design_our: clean(r.design_our), design_client: clean(r.design_client), content_client: clean(r.content_client),
         flags: flags.join('; ')
       };
     });
@@ -350,6 +369,6 @@
   }
   const OPEN_STAGES = ['To be picked', 'WIP', 'Changes requested'];
 
-  const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
+  const api = { kindOf, parseDate, parseSource, parseTeam, stageOf, withClient, groupOf, GROUPS, buildTasks, designerSplitter, columnsOf, OPEN_STAGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CODATA = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -99,6 +99,19 @@
     return Object.assign({}, (MOVES[k] || {}).fields);
   }
 
+  /* Tabs with client columns (Itel-27): the client's approval or change request is written to the (CLIENT) column,
+     not over our own status, and sharing again resets it. Tabs without them get the usual fields. */
+  function clientFields(k, t, f) {
+    if (!t || !t.has_client_cols) return f;
+    if (k === 'done') return { dclient: 'Delivered' };
+    if (k === 'changes') return { dclient: 'Changes requested' };
+    if (k === 'client') return Object.assign({}, f, { dclient: 'To be picked' });
+    if (k === 'scriptDone') return { cclient: 'Delivered' };
+    if (k === 'scriptChanges') return { cclient: 'Changes requested' };
+    if (k === 'scriptShared') return Object.assign({}, f, { cclient: 'To be picked' });
+    return f;
+  }
+
   /* ---------- projects ---------- */
   /* Sheet-driven projects (Dec 2026): a brand with its own tab in the paid workbook (e.g. Itel-27). The project reads
      only that tab: every row there belongs to it, the plan is the rows themselves (no weekly pattern, nothing to create),
@@ -375,6 +388,6 @@
     }
   };
 
-  window.BK = { setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
+  window.BK = { clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
     api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();

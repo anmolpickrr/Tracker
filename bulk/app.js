@@ -682,15 +682,16 @@
     if (k === 'eta') { const bad = ts.filter(t => BK.addedOf(t) && extra.eta < BK.addedOf(t)); if (bad.length) { toast(`${bad.length === 1 ? 'This request was' : bad.length + ' requests were'} added on ${dl(BK.addedOf(bad[0]))}; pick that day or later`, true); ts = ts.filter(t => !bad.includes(t)); if (!ts.length) return; } }
     const wstep = BK.wfStepFor(k);
     if (wstep) { try { await api.step(ts.map(t => t.id), wstep, (P() || {}).pid, k === 'scriptChanges' ? extra.note : ''); ts.forEach(t => { const w = BK.wfAll()[t.id] = Object.assign({}, BK.wfAll()[t.id]); w.step = wstep; }); } catch (e) { return toast(e.message, true); } }
-    if (!Object.keys(fields).length) { ts.forEach(t => S.sel.delete(t.uid)); toast(`${label}: ${N(ts.length)} request${ts.length === 1 ? '' : 's'}`); render(true); setTimeout(loadEvents, 800); return; }
+    const fieldsOf = t => BK.clientFields(k, t, fields);
+    if (!ts.some(t => Object.keys(fieldsOf(t)).length)) { ts.forEach(t => S.sel.delete(t.uid)); toast(`${label}: ${N(ts.length)} request${ts.length === 1 ? '' : 's'}`); render(true); setTimeout(loadEvents, 800); return; }
     const before = ts.map(t => ({ t, s: Object.assign({}, t) }));
     ts.forEach(t => applyLocal(t, fields)); ts.forEach(t => S.sel.delete(t.uid)); render(true);
     let okN = 0; const fails = []; const q = ts.slice();
     const prog = ts.length > 3 ? toast(`${label}: 0 of ${ts.length}…`, false, null, true) : null;
-    await Promise.all(Array.from({ length: Math.min(POOL, q.length) }, async () => { while (q.length) { const t = q.shift(); try { await api.update(t, fields); okN++; if (prog) prog(`${label}: ${okN} of ${ts.length}…`); } catch (e) { fails.push([t, e.message]); } } }));
+    await Promise.all(Array.from({ length: Math.min(POOL, q.length) }, async () => { while (q.length) { const t = q.shift(); try { const ft = fieldsOf(t); if (Object.keys(ft).length) await api.update(t, ft); okN++; if (prog) prog(`${label}: ${okN} of ${ts.length}…`); } catch (e) { fails.push([t, e.message]); } } }));
     if (extra.note && k !== 'scriptChanges') try { await api.note(ts.map(t => t.id), extra.note, k === 'changes' ? 'changes' : 'note'); } catch (e) { /* the status still saved */ }
     fails.forEach(([t]) => { const b = before.find(x => x.t === t); Object.assign(t, b.s); });
-    const undoable = okN && !fields.link && !wstep && api.mode !== 'client';
+    const undoable = okN && !fields.link && !wstep && api.mode !== 'client' && !ts.some(t => t.has_client_cols);
     toast(fails.length ? `${label}: ${okN} saved, ${fails.length} failed — ${fails[0][1]}` : `${label}: ${N(okN)} request${okN === 1 ? '' : 's'} · saved to Tracker`, !!fails.length,
       undoable ? { label: 'Undo', fn: () => undo(before.filter(b => !fails.some(f => f[0] === b.t))) } : null);
     render(true); setTimeout(() => { loadEvents(); if (api.mode !== 'demo') reload(); }, 2500);
