@@ -1500,12 +1500,29 @@ function serialToDate_(before, after) {
 }
 
 /* ---- emails ---- */
+/* Owner's rule (Dec 2026): automated emails go only to the owners (Config.gs), the account the web app runs as, and
+   Sagun and Abhist. Every email the dashboard sends goes through mail_, which drops every other address. */
+const MAIL_NAMES = ['sagun', 'abhist'];
+function mailOk_(email) {
+  const e = String(email || '').trim().toLowerCase(); if (!e) return false;
+  if (isOwner_(e)) return true;
+  try { if (e === String(Session.getEffectiveUser().getEmail()).toLowerCase()) return true; } catch (x) { /* not available */ }
+  const u = userByEmail_(e); if (!u || u.status !== 'Approved') return false;
+  return MAIL_NAMES.indexOf(String(displayName_(u) || '').trim().toLowerCase().split(/\s+/)[0]) >= 0;
+}
+/* true when sent to at least one allowed address. No cc or bcc is passed on. */
+function mail_(o) {
+  const to = String(o.to || '').split(',').filter(mailOk_);
+  if (!to.length) return false;
+  MailApp.sendEmail({ to: to.join(','), subject: o.subject, body: o.body, htmlBody: o.htmlBody, name: o.name });
+  return true;
+}
 function notifyAdmins_(g, pr) {
   if (!CONFIG.access.emailAdmins) return;
   try {
     const to = owners_();
     if (!to.length) return;
-    MailApp.sendEmail({
+    mail_({
       to: to.join(','), subject: 'Creative Ops Tracker: ' + (g.name || g.email) + ' asked for access',
       body: (g.name || g.email) + ' (' + g.email + ') asked for access to the Creative Ops Tracker.\n' + (pr.team ? '\nTeam / role: ' + pr.team : '') + (pr.note ? '\nNote: ' + pr.note : '') +
         '\n\nApprove or decline it on the Access tab: ' + CONFIG.access.dashboardUrl + '#access\n\nNobody gets any access until an admin approves it.'
@@ -1515,7 +1532,7 @@ function notifyAdmins_(g, pr) {
 function notifyApproved_(u) {
   if (!CONFIG.access.emailAdmins || !u) return;
   try {
-    MailApp.sendEmail({ to: u.email, subject: 'You now have access to the Creative Ops Tracker', body: 'Hi' + (u.name ? ' ' + u.name.split(' ')[0] : '') + ',\n\nYou have ' + u.role + ' access to the Creative Ops Tracker. Sign in with this Google account: ' + CONFIG.access.dashboardUrl });
+    mail_({ to: u.email, subject: 'You now have access to the Creative Ops Tracker', body: 'Hi' + (u.name ? ' ' + u.name.split(' ')[0] : '') + ',\n\nYou have ' + u.role + ' access to the Creative Ops Tracker. Sign in with this Google account: ' + CONFIG.access.dashboardUrl });
   } catch (err) { console.error('mail: ' + err); }
 }
 
@@ -1836,7 +1853,7 @@ function alarmText_(kind, cls, time, lead, tasks, team) {
 }
 function alarmDeliver_(u, text, subject, mode) {
   if (mode === 'chat' && chatAppKey_()) { const why = chatAppSend_(u.email, text); if (!why) return 'chat'; console.log('alarm chat ' + u.email + ': ' + why); }
-  try { MailApp.sendEmail({ to: u.email, subject: subject, body: text.replace(/\*/g, ''), name: 'Creative Ops Tracker' }); return 'email'; } catch (e) { console.log('alarm mail: ' + e); return ''; }
+  try { return mail_({ to: u.email, subject: subject, body: text.replace(/\*/g, ''), name: 'Creative Ops Tracker' }) ? 'email' : ''; } catch (e) { console.log('alarm mail: ' + e); return ''; }
 }
 function alarmPush_(now) {
   const a = alarms_(); if (a.remote === 'off') return;
@@ -1972,7 +1989,7 @@ function sendDigests_(kind, onlyTo) {
     notes.forEach(function (n) { (n.actions || []).forEach(function (a) { if (!a.done && a.email === u.email) myActions.push({ note: n.title, text: a.text, due: a.due }); }); });
     const html = digestHtml_(kind, u, team, mine, myActions, today);
     try {
-      MailApp.sendEmail({ to: u.email, subject: (kind === 'morning' ? 'Morning briefing' : 'Evening wrap-up') + ' · ' + team.overdue.length + ' overdue, ' + team.today.length + ' due today · Creative Ops', htmlBody: html, name: 'Creative Ops Tracker' });
+      mail_({ to: u.email, subject: (kind === 'morning' ? 'Morning briefing' : 'Evening wrap-up') + ' · ' + team.overdue.length + ' overdue, ' + team.today.length + ' due today · Creative Ops', htmlBody: html, name: 'Creative Ops Tracker' });
     } catch (err) { console.error('mail: ' + err); }
   });
 }
@@ -2021,7 +2038,7 @@ function sendNoteReminders_(now) {
       (n.followUps ? '<h3 style="font:600 14px Arial;margin:18px 0 6px">Follow-ups</h3><p style="white-space:pre-wrap;margin:0">' + esc_(n.followUps) + '</p>' : '') +
       (open.length ? '<h3 style="font:600 14px Arial;margin:18px 0 6px">Open action items</h3><ul style="padding-left:18px;margin:0">' + open.map(function (a) { return '<li>' + esc_(a.text) + (a.assignee ? ' <span style="color:#666">· ' + esc_(a.assignee) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '') +
       '<p style="margin:22px 0 0"><a href="' + esc_(CONFIG.access.dashboardUrl) + '#notes" style="background:#d6f36b;color:#111;text-decoration:none;padding:10px 18px;border-radius:999px;font:600 14px Arial">Open notes</a></p></div>';
-    Object.keys(to).forEach(function (e) { const u = userByEmail_(e); if (!u || u.status !== 'Approved') return; try { MailApp.sendEmail({ to: e, subject: 'Reminder: ' + n.title, htmlBody: html, name: 'Creative Ops Tracker' }); } catch (err) { console.error('mail: ' + err); } });
+    Object.keys(to).forEach(function (e) { const u = userByEmail_(e); if (!u || u.status !== 'Approved') return; try { mail_({ to: e, subject: 'Reminder: ' + n.title, htmlBody: html, name: 'Creative Ops Tracker' }); } catch (err) { console.error('mail: ' + err); } });
     sh.getRange(n.row, 18).setValue("'" + n.reminder);
   });
 }

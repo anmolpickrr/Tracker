@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-22-mail', date: '2026-12-22', kind: 'improved', who: 'all', title: 'Fewer emails from the dashboard',
+    what: 'Automated emails now go only to the owner\'s accounts, Sagun and Abhist.',
+    does: 'Morning and evening briefings, note reminders, delivery alerts and access messages are no longer emailed to anyone else. Reminders on the dashboard are unchanged.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-22-own-tasks-alarms', date: '2026-12-22', kind: 'fixed', who: 'all', title: 'Delivery reminders for everyone, and your own tasks matched the same way as the sheet',
     what: 'Everyone sees the delivery reminders again, silently. The ringing alarm is only for Sagun and Abhist, each with their own ringtone.',
     does: 'An unanswered reminder no longer holds back the next one. The dashboard now decides which tasks are yours the same way the web app does, so a task you can save is not shown as view-only.',
