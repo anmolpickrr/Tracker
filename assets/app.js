@@ -2143,24 +2143,24 @@
   });
   /* Bulk actions (Dec 2026): with Select on, a bar at the bottom of the page: how many are picked, select all shown,
      set a status on all of them (the task editor's own save, one by one, with retries and the activity log), and a
-     ready-to-paste WhatsApp update grouped by each task's Content Owner. */
+     ready-to-paste WhatsApp update grouped by brand. */
   const cgOwners = (r) => String(r.owner || '').split(/\s*(?:,|;|&|\/|\+|\n| and )\s*/).map((x) => x.trim()).filter(Boolean);
   // The WhatsApp update: a short header, then one block per Content Owner (@Name), the brand in bold (WhatsApp *bold*)
   // and one line per task: ID · creative – STATUS. Tasks with no owner come last.
   function cgWhatsApp(rows, word) {
-    const groups = new Map();
-    rows.forEach((r) => { const os = cgOwners(r), k = os.length ? os.join(', ') : ''; if (!groups.has(k)) groups.set(k, { os, rows: [] }); groups.get(k).rows.push(r); });
-    const blocks = [...groups.values()].sort((x, y) => (x.os.length ? 0 : 1) - (y.os.length ? 0 : 1) || (x.os[0] || '').localeCompare(y.os[0] || '')).map((g) => {
-      const byBrand = new Map(); g.rows.forEach((r) => { const k = r.brand || 'Other'; if (!byBrand.has(k)) byBrand.set(k, []); byBrand.get(k).push(r); });
-      const lines = [g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)'];
-      [...byBrand].sort((x, y) => x[0].localeCompare(y[0])).forEach(([brand, rs], bi) => {
-        if (bi) lines.push('');
-        lines.push('*' + brand + '*');
-        rs.sort((x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true })).forEach((r) => { lines.push((r.id || '—') + ' – *' + word + '*'); });
-      });
-      return lines.join('\n');
+    // brand by brand (A–Z), each brand once; inside it one @owner line per Content Owner, then their IDs in order
+    const byId = (x, y) => String(x.id).localeCompare(String(y.id), undefined, { numeric: true });
+    const brands = new Map();
+    rows.forEach((r) => {
+      const brand = String(r.brand || 'Other').trim(), bk = brand.toLowerCase(), os = cgOwners(r), ok = os.map((o) => o.toLowerCase()).sort().join(', ');
+      if (!brands.has(bk)) brands.set(bk, { brand, owners: new Map() });
+      const g = brands.get(bk).owners; if (!g.has(ok)) g.set(ok, { os, rows: [] }); g.get(ok).rows.push(r);
     });
-    return blocks.join('\n\n───────────\n\n');
+    return [...brands.values()].sort((x, y) => x.brand.localeCompare(y.brand)).map((b) => {
+      const groups = [...b.owners.entries()].sort((x, y) => (x[0] ? 0 : 1) - (y[0] ? 0 : 1) || x[0].localeCompare(y[0])).map(([, g]) =>
+        [g.os.length ? g.os.map((o) => '@' + o).join(' ') : '@(no content owner)'].concat(g.rows.sort(byId).map((r) => (r.id || '—') + ' – *' + word + '*')).join('\n'));
+      return '*' + b.brand + '*\n' + groups.join('\n\n');
+    }).join('\n\n───────────\n\n');
   }
   function cgBar() {
     let bar = document.getElementById('cg-bar');
@@ -2192,7 +2192,7 @@
   function cgMsg(rows) {
     let d = document.getElementById('cg-msg'); if (d) d.remove();
     d = document.createElement('dialog'); d.id = 'cg-msg'; d.className = 'cg-msg'; d.setAttribute('aria-label', 'WhatsApp message'); document.body.append(d);
-    const h = cgEl('div', 'cg-msg-h'); h.append(cgEl('h2', 'co-h2', 'WhatsApp update'), cgEl('p', 'co-note', rows.length + (rows.length === 1 ? ' creative' : ' creatives') + ', grouped by Content Owner. Edit if needed, then copy.'));
+    const h = cgEl('div', 'cg-msg-h'); h.append(cgEl('h2', 'co-h2', 'WhatsApp update'), cgEl('p', 'co-note', rows.length + (rows.length === 1 ? ' creative' : ' creatives') + ', grouped by brand. Edit if needed, then copy.'));
     const word = cgEl('select', 'co-select'); word.setAttribute('aria-label', 'Status word'); ['DONE', 'SHARED', 'CHANGES', 'APPROVED'].forEach((x) => word.append(new Option(x, x)));
     const ta = document.createElement('textarea'); ta.className = 'co-input cg-msg-t'; ta.spellcheck = false; ta.value = cgWhatsApp(rows, 'DONE');
     word.addEventListener('change', () => { ta.value = cgWhatsApp(rows, word.value); });

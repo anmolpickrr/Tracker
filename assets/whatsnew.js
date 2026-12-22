@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-23-wa-brand', date: '2026-12-23', kind: 'improved', who: 'page:tasks', go: 'creatives', title: 'WhatsApp update, brand by brand',
+    what: 'The WhatsApp update is now arranged by brand, A to Z, with each brand appearing once.',
+    does: 'Under each brand, every Content Owner is tagged with their creative IDs in order.',
+    how: 'Creatives → Select → WhatsApp message.'
+  },
+  {
     id: '2026-12-22-sheet-link', date: '2026-12-22', kind: 'new', who: 'all', title: 'Links typed into the sheet move the task to Under review',
     what: 'A creative link typed or pasted into a task sheet now moves the task to Under review, the same as saving it in the dashboard.',
     does: 'It applies when the link is new or replaced. If you paste over several rows at once, tasks already Done or Shared stay as they are.',
