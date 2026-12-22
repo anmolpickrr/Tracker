@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-22-sheet-link', date: '2026-12-22', kind: 'new', who: 'all', title: 'Links typed into the sheet move the task to Under review',
+    what: 'A creative link typed or pasted into a task sheet now moves the task to Under review, the same as saving it in the dashboard.',
+    does: 'It applies when the link is new or replaced. If you paste over several rows at once, tasks already Done or Shared stay as they are.',
+    how: 'Nothing to do.'
+  },
+  {
     id: '2026-12-22-mail', date: '2026-12-22', kind: 'improved', who: 'all', title: 'Fewer emails from the dashboard',
     what: 'Automated emails now go only to the owner\'s accounts, Sagun and Abhist.',
     does: 'Morning and evening briefings, note reminders, delivery alerts and access messages are no longer emailed to anyone else. Reminders on the dashboard are unchanged.',

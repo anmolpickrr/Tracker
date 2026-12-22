@@ -230,6 +230,49 @@ function onSheetEdit(e) {
   bumpVersion_(); clearCache_();
   if (secondary_()) return; // the main copy logs edits
   try { auditSheetEdit_(e); } catch (err) { console.error('audit: ' + err); }
+  try { sheetLinkRule_(e); } catch (err) { console.error('link rule: ' + err); }
+}
+
+/* Owner's rule (Dec 2026): a creative link typed or pasted into a task sheet moves the task to Under review, like a
+   link saved from the dashboard. Left alone: an emptied or unchanged cell, anything that is not a web link, an edit that
+   also sets the status (whole rows pasted), and, for pastes over several rows (Google gives no old values, so a re-paste
+   looks new), tasks already Done or Shared. */
+function sheetLinkRule_(e) {
+  if (!e || !e.range) return;
+  const range = e.range, sheet = range.getSheet(), ss = sheet.getParent();
+  const name = sourceFor_(ss, sheet);
+  if (!name || kindOf_(name) === 'team') return;
+  const head = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getDisplayValues()[0].map(function (h) { return clean_(h).toLowerCase(); });
+  const c = taskColumns_(kindOf_(name), head);
+  if (!(c.link >= 0 && c.status >= 0 && c.id >= 0)) return;
+  const from = range.getColumn() - 1, to = from + range.getNumColumns() - 1;
+  if (c.link < from || c.link > to || (c.status >= from && c.status <= to)) return;
+  const first = Math.max(2, range.getRow()), last = Math.min(range.getRow() + range.getNumRows() - 1, first + 49);
+  const single = range.getNumRows() === 1 && range.getNumColumns() === 1;
+  let who = ''; try { who = e.user && e.user.getEmail ? e.user.getEmail() : ''; } catch (x) { /* not shared by Google */ }
+  const changes = [];
+  for (let row = first; row <= last; row++) {
+    const url = clean_(cellUrl_(sheet.getRange(row, c.link + 1)));
+    if (!/^https?:\/\/\S+\.\S+/i.test(url) || (single && clean_(e.oldValue) === url)) continue;
+    const id = clean_(sheet.getRange(row, c.id + 1).getDisplayValue());
+    if (!id) continue;
+    // a sheet with a Backend tab is written there, the same as a save from the dashboard
+    const b = backendRow_(sheet, id);
+    if (b && b.error) { console.log('link rule ' + id + ': ' + b.error); continue; }
+    const wS = b ? b.sheet : sheet, wR = b ? b.row : row, col = b ? taskColumns_('mkt', b.head).status : c.status;
+    if (!(col >= 0)) continue;
+    const cell = wS.getRange(wR, col + 1), was = clean_(sheet.getRange(row, c.status + 1).getDisplayValue());
+    const stage = CODATA.stageOf(was, '')[0];
+    if (stage === 'Under review' || (!single && /^(DONE|SHARED)$/i.test(was))) continue;
+    try {
+      const value = statusValue_(wS, cell, col, 'Under review');
+      cell.setValue(value);
+      changes.push({ who: who || UNKNOWN_EDITOR, role: 'Sheet editor', action: 'Task updated', sheet: ss.getName(), tab: wS.getName(), record: id, row: wR, field: 'Design Status', before: was, after: value, details: 'A creative link was added in the sheet', via: 'Sheet rule' });
+    } catch (err) { console.log('link rule ' + id + ': ' + err); }
+  }
+  if (!changes.length) return;
+  SpreadsheetApp.flush(); bumpVersion_(); clearCache_();
+  audit_(changes);
 }
 
 /** Trigger handler: rows or columns added or removed, or other changes. */
