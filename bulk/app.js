@@ -196,7 +196,7 @@
       const old = e => /unknown_action|unknown action/i.test(e && e.message || '');
       const [d, ps, wf] = await Promise.all([api.data(), api.projects().catch(e => { if (old(e)) throw new Error('This company’s Tracker copy has not been updated for Bulk deliveries yet. A Tracker admin needs to open its Apps Script project, paste the latest Code.gs and deploy a new version (Deploy → Manage deployments → Edit → New version).'); throw e; }), api.workflow().catch(() => ({}))]);
       BK.setWf(wf);
-      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps }); BK.setSheet(d.tabs, d.tasks); spanSheets();
+      Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver, projects: ps, all: ps }); BK.setSheet(d.tabs, d.tasks); spanSheets(); setTimeout(checkDeploys, 4000);
       if (!P()) S.pid = (S.projects[0] || {}).pid || '';
       applyView(canSwitch() ? LS.get('preview', null) : null, true);
     } catch (e) { return fatal(e.message || String(e)); }
@@ -221,6 +221,13 @@
   }
   async function reload(fresh) {
     try { const [d, wf] = await Promise.all([api.data(fresh), api.workflow().catch(() => null)]); if (wf) BK.setWf(wf); Object.assign(S, { tasks: d.tasks, team: d.team, ver: d.ver }); BK.setSheet(d.tabs, d.tasks); spanSheets(); S.sync = 'live'; render(true); loadEvents(); } catch (e) { S.sync = 'delayed'; syncPill(); }
+  }
+
+  /* Admins: both Apps Script copies must run the newest code. Shown once per session when they do not. */
+  async function checkDeploys() {
+    if (!lead() || api.mode === 'demo' || S.deployChecked) return; S.deployChecked = true;
+    try { const r = await api.deployCheck(); if (r && r.inSync === false) { const bad = (r.copies || []).filter(c => !c.ok); toast(`Server copies out of sync — ${bad.map(c => `${c.copy}: ${c.problems.join('; ')}`).join(' · ')}`, true, null, true); } }
+    catch (e) { /* an older server without this check: nothing to show */ }
   }
 
   /* ---------- derived lists ---------- */

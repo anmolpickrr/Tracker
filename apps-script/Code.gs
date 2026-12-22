@@ -96,7 +96,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin', bulkWorkflow: 'Viewer', bulkStep: 'Viewer', bulkSheetRead: 'Admin', bulkImport: 'Admin' };
+const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin', bulkWorkflow: 'Viewer', bulkStep: 'Viewer', bulkSheetRead: 'Admin', bulkImport: 'Admin', bulkDeployCheck: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -2495,6 +2495,7 @@ function bulk_(body, user) {
   if (a === 'bulkProjects') return { ok: true, projects: bulkList_() };
   if (a === 'bulkHistory') return bulkHistory_(body);
   if (a === 'bulkWorkflow') return { ok: true, wf: bulkWorkflow_() };
+  if (a === 'bulkDeployCheck') return deployCheck_();
   if (a === 'bulkStep') return bulkStep_(body, user, adm);
   if (a === 'bulkNote') { // a comment or change request on tasks, kept in the audit log with the task's other changes
     const text = clean_(body.text).slice(0, 1000), ids = (Array.isArray(body.ids) ? body.ids : []).slice(0, 500).map(clean_).filter(String);
@@ -3468,12 +3469,16 @@ function persistent_(key, bad, times) { const c = CacheService.getScriptCache(),
 function updateStatus_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('UPDATE_STATUS') || '{}'); } catch (e) { return {}; } }
 function hash_(t) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, t)); }
 function autoUpdate_(log) {
+  let ghHash = '';
+  try { autoUpdateRun_(log, function (h) { ghHash = h; }); } finally { reportDeploy_(ghHash); }
+}
+function autoUpdateRun_(log, seen) {
   const p = PropertiesService.getScriptProperties(), st = updateStatus_(), say = function (m) { if (log) console.log(m); };
   const save = function (o) { p.setProperty('UPDATE_STATUS', JSON.stringify(Object.assign(st, o, { checked: Date.now() }))); };
   if (p.getProperty('AUTO_UPDATE') === 'off') { say('Automatic updates are off (script property AUTO_UPDATE = off).'); return; }
   try {
     const get = function (f) { return withRetry_(function () { const r = UrlFetchApp.fetch(UPDATE_SRC + f + '?t=' + Date.now(), { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) throw new Error('GitHub ' + f + ': HTTP ' + r.getResponseCode()); return r.getContentText(); }); };
-    const code = get('Code.gs'), manifest = get('appsscript.json'), h = hash_(code + manifest);
+    const code = get('Code.gs'), manifest = get('appsscript.json'), h = hash_(code + manifest); seen(h);
     if (h === st.hash) {
       // Waiting for the one-click switch: clear the note once the live web app runs the installed version.
       if (/needs one click/.test(st.err || '')) { try { const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/deployments', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }); const ds = (JSON.parse(r.getContentText()).deployments || []).filter(function (d) { return d.deploymentConfig && d.deploymentConfig.versionNumber; }); if (ds.some(function (d) { return d.deploymentConfig.versionNumber >= st.version; })) { save({ err: '', busy: 0 }); say('Live on version ' + st.version + '.'); } else say(st.err); } catch (e) { /* try again next run */ } return; }
@@ -3521,6 +3526,55 @@ function autoUpdate_(log) {
     say('Automatic update failed: ' + m);
   }
 }
+/* ============================ Both copies in sync ============================
+ * Every update run (10 minutes) each copy writes one row about itself to the "Deployments" tab of the shared access
+ * book: the code it has installed, the version the live web app serves, and the newest code on GitHub. The Bulk
+ * dashboard and the deployCheck action compare the rows, so nobody has to open Deploy > Manage deployments. */
+const DEPLOY_HEAD = ['Copy', 'Script ID', 'Installed code', 'GitHub code', 'Installed version', 'Live version', 'Updated at', 'Checked at', 'Note'];
+function deploySheet_() {
+  const ss = accessBook_(); let sh = ss.getSheetByName('Deployments');
+  if (!sh) { sh = ss.insertSheet('Deployments'); sh.appendRow(DEPLOY_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function liveVersion2_() {
+  const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/deployments', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  if (r.getResponseCode() >= 300) return '';
+  // the company-only web app (the old "Anyone" one can no longer move, so it is left out)
+  const deps = (JSON.parse(r.getContentText() || '{}').deployments || []).filter(function (d) { return d.deploymentConfig && d.deploymentConfig.versionNumber && (d.entryPoints || []).some(function (e) { const acc = String(((e.webApp || {}).entryPointConfig || {}).access || ''); return e.entryPointType === 'WEB_APP' && !/^ANYONE(_ANONYMOUS)?$/.test(acc); }); });
+  return deps.length ? Math.max.apply(null, deps.map(function (d) { return d.deploymentConfig.versionNumber; })) : '';
+}
+function reportDeploy_(githubHash) {
+  try {
+    if (!hasAccessBook_() && !sharedBookId_()) return;
+    const st = updateStatus_(), id = ScriptApp.getScriptId(), sh = deploySheet_();
+    const copy = secondary_() ? 'Second copy' : 'Main copy';
+    let live = ''; try { live = liveVersion2_(); } catch (e) { live = ''; }
+    const row = [copy, id, st.hash || '', githubHash || '', st.version || '', live, st.at ? new Date(st.at) : '', new Date(), st.err || ''];
+    const ids = sh.getLastRow() > 1 ? sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    const i = ids.indexOf(id);
+    if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+  } catch (e) { console.log('deploy report: ' + e); }
+}
+/* Both copies, compared: each must run the newest GitHub code, its live web app must serve that version, and its
+   row must be fresh (a copy whose 10-minute timer stopped goes stale). */
+function deployCheck_() {
+  let gh = ''; try { const g = function (f) { return UrlFetchApp.fetch(UPDATE_SRC + f + '?t=' + Date.now(), { muteHttpExceptions: true }).getContentText(); }; gh = hash_(g('Code.gs') + g('appsscript.json')); } catch (e) { gh = ''; }
+  const sh = deploySheet_(), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, DEPLOY_HEAD.length).getValues() : [];
+  const now = Date.now();
+  const copies = rows.map(function (r) {
+    const checked = r[7] instanceof Date ? r[7].getTime() : 0, problems = [];
+    if (gh && r[2] !== gh) problems.push(r[2] === r[3] && r[3] !== gh ? 'GitHub has newer code; it installs on the next run' : 'not on the newest GitHub code');
+    if (r[4] && r[5] && Number(r[5]) !== Number(r[4])) problems.push('live web app serves version ' + r[5] + ', installed is ' + r[4]);
+    if (!checked || now - checked > 45 * 60e3) problems.push('no update run for ' + (checked ? Math.round((now - checked) / 60e3) + ' minutes' : 'ever') + ' (its timer may be off: run setup() in that copy)');
+    if (r[8]) problems.push(String(r[8]));
+    return { copy: r[0], installed: r[4], live: r[5], updatedAt: r[6] instanceof Date ? r[6].toISOString() : '', checkedAt: checked ? new Date(checked).toISOString() : '', ok: !problems.length, problems: problems };
+  });
+  if (copies.length < 2) copies.push({ copy: copies.length ? 'Other copy' : 'Copies', ok: false, problems: [copies.length ? 'only one copy has reported; the other needs one update run with this code (paste Code.gs once, or wait for its timer)' : 'no copy has reported yet'] });
+  return { ok: true, github: gh, inSync: copies.every(function (c) { return c.ok; }), copies: copies };
+}
+/** Run from the editor to see both copies side by side in the log. */
+function checkDeployments() { reportDeploy_(''); console.log(JSON.stringify(deployCheck_(), null, 2)); }
+
 /** The second copy's 10-minute job: only keeps itself up to date. */
 function updateTick() { try { appPageWarm_(); } catch (e) { /* next time */ } autoUpdate_(false); }
 /** Run from the editor (choose updateNow, then Run) to install the newest version from GitHub straight away. */

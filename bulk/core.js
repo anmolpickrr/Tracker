@@ -290,6 +290,7 @@
       return { tabs, tasks: Array.from(tasks), team: team.filter(m => !/inactive|left/i.test(m.status || '')).map(m => m.name), ver: body.ver };
     },
     async ver() { const b = await this.run({ action: 'ver' }, 20000); return b.ver; },
+    async deployCheck() { return this.run({ action: 'bulkDeployCheck' }, 60000); },
     async projects() { return (await this.run({ action: 'bulkProjects' })).projects || []; },
     async saveProject(p) { return this.run({ action: 'bulkProjectSave', p }); },
     async deleteProject(pid) { return this.run({ action: 'bulkProjectDelete', p: { pid } }); },
@@ -348,6 +349,7 @@
     },
     async data() { return { tasks: this.T, team: ['Riya', 'Kabir', 'Arjun', 'Sana', 'Meera'], ver: 'demo' }; },
     async ver() { return 'demo'; },
+    async deployCheck() { return { ok: true, inSync: true, copies: [] }; },
     async projects() { return this.P; },
     async saveProject(p) { if (!p.pid) { let n = 1; const base = 'SRAID-' + p.brand.replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase()); while (this.P.some(x => x.pid === base + String(n).padStart(2, '0'))) n++; p.pid = base + String(n).padStart(2, '0'); this.P.push(p); } else this.P[this.P.findIndex(x => x.pid === p.pid)] = p; return { pid: p.pid, projects: this.P }; },
     async deleteProject(pid) { this.P = this.P.filter(p => p.pid !== pid); return { projects: this.P }; },
