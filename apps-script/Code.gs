@@ -3483,6 +3483,10 @@ function autoUpdateRun_(log, seen) {
       // Waiting for the one-click switch: clear the note once the live web app runs the installed version.
       if (/needs one click/.test(st.err || '')) { try { const r = UrlFetchApp.fetch('https://script.googleapis.com/v1/projects/' + ScriptApp.getScriptId() + '/deployments', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true }); const ds = (JSON.parse(r.getContentText()).deployments || []).filter(function (d) { return d.deploymentConfig && d.deploymentConfig.versionNumber; }); if (ds.some(function (d) { return d.deploymentConfig.versionNumber >= st.version; })) { save({ err: '', busy: 0 }); say('Live on version ' + st.version + '.'); } else say(st.err); } catch (e) { /* try again next run */ } return; }
       say('Already up to date (' + (st.version ? 'version ' + st.version : 'no version yet') + ').'); save({ err: '', busy: 0 }); return; }
+    // Pushes often come in bursts and every install uses one of the 200 versions Google allows: install a new
+    // GitHub code only once it has stayed the same for 15 minutes (updateNow installs at once).
+    if (!log) { if (st.pending !== h) { save({ pending: h, pendingAt: Date.now(), busy: 0 }); say('New code on GitHub; installing once it is unchanged for 15 minutes.'); return; }
+      if (Date.now() - (st.pendingAt || 0) < 15 * 60e3) { say('Waiting for the GitHub code to settle.'); return; } }
     // Safety: the new code must parse and still be the dashboard's web app.
     try { new Function(code); } catch (e) { if (e instanceof SyntaxError) { save({ err: 'The newest Code.gs on GitHub has an error and was not installed: ' + e.message }); say(st.err); return; } }
     if (!/function doPost\(/.test(code) || !/function doGet\(/.test(code)) { save({ err: 'The newest Code.gs on GitHub does not look complete; not installed.' }); return; }
@@ -3517,6 +3521,8 @@ function autoUpdateRun_(log, seen) {
   } catch (e) {
     const m = String(e.message || e);
     const proj = (m.match(/project (\d+)/) || [])[1];
+    // Google keeps at most 200 versions per script. Not a busy moment: it stays until old versions are deleted.
+    if (/Cannot create more versions/i.test(m)) { save({ busy: 0, err: 'This script has reached Google\'s limit of 200 saved versions, so new code cannot go live. In Apps Script open Project history (clock icon), delete old versions (keep the newest few), then run updateNow once.' }); say('Version limit reached.'); return; }
     // Google's API busy for a moment: try again on the next run (10 minutes); only a problem if it lasts an hour.
     if (transient_(m) && !/has not been used|disabled|SERVICE_DISABLED/i.test(m)) { const n = (st.busy || 0) + 1; save({ busy: n, err: n >= 6 ? 'Google\'s Apps Script service has not answered for about an hour (' + m.slice(0, 120) + '). Updates continue by themselves when it is back; nothing to do unless this stays.' : '' }); say('Google was busy (' + n + ' in a row); trying again next run: ' + m); return; }
     // The code and a new version were installed, but Google refuses to re-point a web app shared with "Anyone"
