@@ -466,7 +466,7 @@
         <div class="ttl"><div class="crumb"><span class="pid num">${esc(p.pid)}</span><span>${dl(p.from)} – ${dl(p.to)}</span>${p.cfg.langs && p.cfg.langs.length ? `<span>${p.cfg.langs.length} languages</span>` : ''}</div><h1 class="title">${esc(p.brand)}</h1></div>
         <span class="grow"></span>
         <span id="sync" data-tip="sync"></span>
-        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button>${BK.sheetSrc(p) ? `<span class="pill" title="Rows come straight from this tab">${ICON.down}<span>From ${esc(BK.tabName(BK.sheetSrc(p)))} tab</span></span>` : '<button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>'}` : ''}
+        ${lead() ? `<button class="btn sm" id="setupBtn" data-tip="setup">${ICON.gear}<span>Setup</span></button>${BK.sheetSrc(p) ? `<span class="pill" title="Rows come straight from this tab">${ICON.down}<span>From ${esc(BK.tabName(BK.sheetSrc(p)))} tab</span></span>` : `<button class="btn sm vio" id="importBtn" data-tip="import">${ICON.down}<span>Import from sheet</span></button>`}` : ''}
         <button class="ib" id="csvBtn" data-tip="export" aria-label="Export CSV">${ICON.down}</button>
       </div>
       <div class="row">
