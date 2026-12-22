@@ -297,7 +297,7 @@
   };
   const canSwitch = () => S.realRole === 'lead';
   /* Sheet-driven projects follow their tab: the period is the first to last Design ETA in it, so new rows need no setup. */
-  function spanSheets() { (S.all || []).forEach(p => { const sp = BK.sheetSrc(p) && BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; } }); }
+  function spanSheets() { BK.setProjs(S.all); (S.all || []).forEach(p => { const sp = BK.sheetSrc(p) && BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; } }); }
   function setProjects(list) {
     S.all = list || []; spanSheets();
     S.projects = client() ? S.all.filter(p => BK.norm(p.brand) === BK.norm(S.me.clientBrand)) : S.all;
@@ -965,7 +965,15 @@
       p.cfg.pattern = Array.from({ length: 7 }, () => ({})); p.cfg.langs = [];
     };
     linkTab();
-    const sheetBox = () => `<div class="sheetsrc"><b>${ICON.check || ''}Fetched from the ${esc(BK.tabName(p.cfg.src))} tab</b><span>Every row in that tab belongs to this project, and nothing else does. Dates, types and statuses come from the sheet; new rows show on their Design ETA day after the next sync. Nothing is created in other tabs.</span><span class="num muted">${N(BK.tabTasks(p.cfg.src).length)} rows · ${dl(p.from)} – ${dl(p.to)}</span></div></section>`;
+    /* Pick any Google Sheet and the tab that holds this brand's requests. */
+    let pick = { url: '', title: (p.cfg.sheet || {}).title || '', tabs: null, busy: false, msg: '' };
+    const pickBox = () => `<div class="sheetpick"><span class="plbl">Requests sheet <em>· optional, pick the Google Sheet tab that holds this brand’s requests</em></span>
+      <div class="row"><input class="inp grow" name="sheetUrl" value="${esc(pick.url)}" placeholder="${p.cfg.sheet ? esc((p.cfg.sheet.title || 'Linked sheet') + ' · ' + p.cfg.sheet.tab) : 'Paste a Google Sheet link to pick its tab'}" aria-label="Google Sheet link">
+      <button type="button" class="btn sm" data-tabs ${pick.busy ? 'disabled' : ''}>${pick.busy ? 'Reading…' : 'Show tabs'}</button>
+      ${p.cfg.src ? '<button type="button" class="btn sm ghost" data-unlink>Unlink</button>' : ''}</div>
+      ${pick.tabs ? `<label class="fld">Tab in ${esc(pick.title)}<select class="sel" name="sheetTab"><option value="">Choose the tab with this brand’s requests</option>${pick.tabs.map(t => `<option value="${esc(t.name)}" ${p.cfg.sheet && p.cfg.sheet.tab === t.name ? 'selected' : ''}>${esc(t.name)} · ${N(t.rows)} rows${t.fits ? '' : ' · no ETA/Type columns'}</option>`).join('')}</select></label>` : ''}
+      ${pick.msg ? `<p class="cap ${/cannot|Paste/.test(pick.msg) ? 'warn' : 'muted'}">${esc(pick.msg)}</p>` : '<p class="cap muted">The tab needs Tracker’s request columns (Type, Design ETA, statuses). Share the sheet with the account that runs Tracker; Viewer is enough to read, Editor to save status changes.</p>'}</div>`;
+    const sheetBox = () => `<div class="sheetsrc"><b>${ICON.check || ''}Fetched from the ${esc(BK.tabName(p.cfg.src) || (p.cfg.sheet || {}).tab || '')} tab</b><span>Every row in that tab belongs to this project, and nothing else does. Dates, types and statuses come from the sheet; new rows show on their Design ETA day after the next sync. Nothing is created in other tabs.</span><span class="num muted">${BK.tabTasks(p.cfg.src).length ? `${N(BK.tabTasks(p.cfg.src).length)} rows · ${dl(p.from)} – ${dl(p.to)}` : 'Rows appear after you save (the tab is read on the next sync).'}</span></div></section>`;
     const sumHtml = () => {
       const tot = BK.planTotals(p, p.from, p.to), inP = p.brand ? S.tasks.filter(x => BK.inProject(x, p)) : [], have = inP.filter(BK.counts).length, miss = p.brand ? BK.missing(p, inP, t).length : 0;
       return `<span class="eyebrow">Project totals</span><div class="bignum num">${N(tot.total)}</div><p class="sub">${p.cfg.src ? `rows in the ${esc(BK.tabName(p.cfg.src))} tab` : 'creatives planned'} · ${dl(p.from)} – ${dl(p.to)}</p>
@@ -981,6 +989,7 @@
         <section class="step"><header><span class="sn">1</span><div><h4>Brand and period</h4><p>Requests for this brand with a Design ETA in the period count towards the project.</p></div></header>
           <div class="g2"><label class="fld">Brand<input class="inp" name="brand" list="brandList" value="${esc(p.brand)}" placeholder="Type to search Tracker brands" ${isNew ? '' : 'readonly'}><datalist id="brandList">${brands.map(b => `<option value="${esc(b)}">`).join('')}</datalist></label>
           ${p.cfg.src ? '<span></span>' : `<label class="fld"><span>Languages <em>· optional, each plan item is made in every language</em></span><input class="inp" name="langs" value="${esc(p.cfg.langs.join(', '))}" placeholder="e.g. Hindi, Tamil"></label>`}</div>
+          ${pickBox()}
           ${p.cfg.src ? sheetBox() : `          <div class="g2 period"><label class="fld">From<input class="inp" type="date" name="from" value="${p.from}"></label><label class="fld">To<input class="inp" type="date" name="to" value="${p.to}"></label></div>
           <div class="chips">${presets.map(([k, l]) => `<button type="button" class="chip" data-pre="${k}">${l}</button>`).join('')}</div></section>`}
         <section class="step"><header><span class="sn">2</span><div><h4>Creative types</h4><p>Use Tracker’s type names so requests match. Script means a script or brief is approved first.</p></div></header>
@@ -1026,12 +1035,31 @@ ${p.cfg.src ? '' : `        <section class="step"><header><span class="sn">3</sp
     };
     const err = m => { const e = $('#ferr', dlg); if (e) e.textContent = m; };
     function input(e) { const d = e.target.dataset; if (d.tn) return; read(); totals(); }
-    function change(e) { if (e.target.name === 'brand' && isNew) { const was = p.cfg.src || ''; read(); linkTab(); if ((p.cfg.src || '') !== was || p.cfg.src) return void setTimeout(draw); totals(); return; } if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
+    function change(e) {
+      if (e.target.name === 'sheetTab') {
+        read(); const tab = e.target.value; if (!tab) { delete p.cfg.sheet; if (p.cfg.src && /X[A-Za-z0-9]{1,6}$/.test(p.cfg.src)) delete p.cfg.src; return void setTimeout(draw); }
+        p.cfg.sheet = { id: pick.id, tab, title: pick.title }; const k = Object.keys(BK.tabsAll()).find(x => BK.tabName(x).toLowerCase() === tab.toLowerCase()) || BK.projKey(pick.id, tab);
+        p.cfg.src = k; const sp = BK.sheetSpan(p); if (sp) { p.from = sp.from; p.to = sp.to; }
+        const seen = new Set(p.cfg.types.filter(x => x.name).map(x => BK.norm(x.name)));
+        [...new Set(BK.tabTasks(k).map(x => x.type).filter(Boolean))].forEach(n => { if (!seen.has(BK.norm(n))) { seen.add(BK.norm(n)); p.cfg.types.push({ name: n, script: !/static/i.test(n), owner: '' }); } });
+        p.cfg.types = p.cfg.types.filter(x => x.name); if (!p.cfg.types.length) p.cfg.types.push({ name: '', script: false, owner: '' });
+        if (!p.brand) { p.brand = tab.replace(/[-_ ]?\d{2,4}$/, '').trim(); }
+        return void setTimeout(draw);
+      }
+      if (e.target.name === 'brand' && isNew) { const was = p.cfg.src || ''; read(); linkTab(); if ((p.cfg.src || '') !== was || p.cfg.src) return void setTimeout(draw); totals(); return; } if (e.target.dataset.tn) { read(); draw(); } else { read(); totals(); } }
     async function click(e) {
       const t2 = e.target;
       if (t2.closest('[data-tadd]')) { read(); p.cfg.types.push({ name: '', script: false, owner: '' }); draw(); const ins = $$('[data-tn]', dlg); ins[ins.length - 1].focus(); return; }
       const del = t2.closest('[data-tdel]'); if (del) { read(); if (p.cfg.types.length > 1) { const [x] = p.cfg.types.splice(+del.dataset.tdel, 1); p.cfg.pattern.forEach(r => delete r[x.name]); } draw(); return; }
       const pre = t2.closest('[data-pre]'); if (pre) { read(); const [y, m] = t.split('-').map(Number), k = pre.dataset.pre; const ms = k === 'q' ? Math.floor((m - 1) / 3) * 3 + 1 : k === 'y' ? 1 : m; const len = k === 'm' ? 1 : k === 'y' ? 12 : 3; p.from = `${y}-${String(ms).padStart(2, '0')}-01`; p.to = new Date(Date.UTC(y, ms - 1 + len, 0)).toISOString().slice(0, 10); $('[name="from"]', dlg).value = p.from; $('[name="to"]', dlg).value = p.to; $$('[data-pre]', dlg).forEach(b => b.classList.toggle('on', b === pre)); totals(); return; }
+      if (t2.closest('[data-tabs]')) {
+        read(); pick.url = (($('[name="sheetUrl"]', dlg) || {}).value || '').trim(); if (!pick.url) { pick.msg = 'Paste the Google Sheet link first.'; return draw(); }
+        pick.busy = true; pick.msg = ''; draw();
+        try { const r = await api.sheetTabs(pick.url); Object.assign(pick, { tabs: r.tabs || [], title: r.title || 'the sheet', id: r.id, msg: (r.tabs || []).length ? '' : 'This sheet has no visible tabs.' }); }
+        catch (er) { pick.msg = er.message || 'This sheet cannot be opened.'; pick.tabs = null; }
+        pick.busy = false; return draw();
+      }
+      if (t2.closest('[data-unlink]')) { read(); delete p.cfg.src; delete p.cfg.sheet; pick = { url: '', title: '', tabs: null, busy: false, msg: '' }; return draw(); }
       if (t2.closest('[data-pastebtn]')) { const b = $('.paste', dlg); b.hidden = !b.hidden; if (!b.hidden) $('#paste', dlg).focus(); return; }
       if (t2.closest('[data-paste]')) { read(); const pat = parsePaste($('#paste', dlg).value, p.cfg.types); if (pat) { p.cfg.pattern = pat; draw(); toast('Weekly plan filled from the sheet'); } else err('No column matched a creative type. Check the type names match the sheet headers.'); return; }
       if (t2.closest('[data-learn]')) { read(); const a = BK.addDays(t, -56); const pat = BK.learnPattern(S.tasks, p.brand, a, t); if (!pat.some(r => Object.keys(r).some(k => k !== '_f'))) return err(`No requests for ${p.brand} in the last 8 weeks.`); p.cfg.pattern = pat; const seen = new Set(p.cfg.types.map(x => x.name).filter(Boolean)); p.cfg.types = p.cfg.types.filter(x => x.name); pat.forEach(r => Object.keys(r).forEach(k => { if (k !== '_f' && !seen.has(k)) { seen.add(k); p.cfg.types.push({ name: k, script: false, owner: '' }); } })); draw(); toast('Plan learnt from the last 8 weeks of requests'); return; }
@@ -1045,7 +1073,9 @@ ${p.cfg.src ? '' : `        <section class="step"><header><span class="sn">3</sp
       if (isNew && S.projects.some(x => BK.norm(x.brand) === BK.norm(p.brand) && x.from <= p.to && x.to >= p.from)) return err(`${p.brand} already has a project in this period.`);
       saving = true; busy(ok, true, isNew ? 'Creating…' : 'Saving…');
       try {
+        const was = p0 && p0.cfg && p0.cfg.sheet ? p0.cfg.sheet.id + '|' + p0.cfg.sheet.tab : '', now = p.cfg.sheet ? p.cfg.sheet.id + '|' + p.cfg.sheet.tab : '';
         const r = await api.saveProject(p);
+        if (now && now !== was && api.mode === 'live') setTimeout(() => reload(true), 300); // read the newly linked tab
         setProjects(r.projects || (await api.projects())); S.pid = r.pid || p.pid; LS.set('pid', S.pid);
         if (S.month < p.from.slice(0, 7) || S.month > p.to.slice(0, 7)) S.month = p.from.slice(0, 7);
         dlg.close(); render(); loadEvents(); toast(isNew ? `Project ${S.pid} created` : 'Project saved');

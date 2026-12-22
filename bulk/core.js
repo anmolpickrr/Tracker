@@ -118,8 +118,11 @@
      and the period follows the tab's Design ETAs, so new rows show up on their day with no setup. */
   let TABS = {}, ALL = [];
   const setSheet = (tabs, tasks) => { TABS = tabs || {}; ALL = tasks || []; };
-  const sheetSrc = p => (p && p.cfg && p.cfg.src) || '';
-  const tabName = k => TABS[k] || '';
+  const sheetSrc = p => (p && p.cfg && /^paid/.test(p.cfg.src || '') && p.cfg.src) || '';
+  // Same key as projKey_ in Code.gs, for a sheet + tab picked in Setup.
+  const projKey = (id, tab) => 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '').slice(0, 24) + 'X' + String(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 6);
+  const tabName = k => TABS[k] || (ALLP.find(p => p.cfg && p.cfg.src === k && p.cfg.sheet) || { cfg: { sheet: {} } }).cfg.sheet.tab || '';
+  let ALLP = []; const setProjs = ps => { ALLP = ps || []; };
   const tabFor = brand => { const b = norm(brand); if (!b) return ''; const ks = Object.keys(TABS); return ks.find(k => ALL.some(t => t.src === k && norm(t.brand) === b)) || ks.find(k => norm(TABS[k]).startsWith(b)) || ''; };
   const tabTasks = k => ALL.filter(t => t.src === k);
   function sheetSpan(p) { const ds = tabTasks(sheetSrc(p)).map(dayOf).filter(Boolean).sort(); return ds.length ? { from: ds[0], to: ds[ds.length - 1] } : null; }
@@ -311,6 +314,7 @@
     async history(ids) { return (await this.run({ action: 'bulkHistory', ids }, 90000)).events || []; },
     async workflow() { return (await this.run({ action: 'bulkWorkflow' }, 60000)).wf || {}; },
     async step(ids, step, pid, note) { return this.run({ action: 'bulkStep', ids, step, pid, note }); },
+    async sheetTabs(url) { return this.run({ action: 'bulkSheetTabs', url }, 60000); },
     async readSheet(url) { return this.run({ action: 'bulkSheetRead', url }, 120000); },
     async importReqs(pid, rows) { return this.run({ action: 'bulkImport', pid, rows }, 240000); }
   };
@@ -362,7 +366,7 @@
     async ver() { return 'demo'; },
     async deployCheck() { return { ok: true, inSync: true, copies: [] }; },
     async projects() { return this.P; },
-    async saveProject(p) { if (!p.pid) { let n = 1; const base = 'SRAID-' + p.brand.replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase()); while (this.P.some(x => x.pid === base + String(n).padStart(2, '0'))) n++; p.pid = base + String(n).padStart(2, '0'); this.P.push(p); } else this.P[this.P.findIndex(x => x.pid === p.pid)] = p; return { pid: p.pid, projects: this.P }; },
+    async saveProject(p) { if (p.cfg && p.cfg.sheet) p.cfg.src = p.cfg.sheet.tab === 'Nova-27' && TABS.paidNova27 ? 'paidNova27' : projKey(p.cfg.sheet.id, p.cfg.sheet.tab); if (!p.pid) { let n = 1; const base = 'SRAID-' + p.brand.replace(/[^A-Za-z0-9]/g, '').replace(/^./, c => c.toUpperCase()); while (this.P.some(x => x.pid === base + String(n).padStart(2, '0'))) n++; p.pid = base + String(n).padStart(2, '0'); this.P.push(p); } else this.P[this.P.findIndex(x => x.pid === p.pid)] = p; return { pid: p.pid, projects: this.P }; },
     async deleteProject(pid) { this.P = this.P.filter(p => p.pid !== pid); return { projects: this.P }; },
     async update(t, f) {
       const x = this.T.find(y => y.uid === t.uid); const was = x.stage;
@@ -382,6 +386,7 @@
       return this.W;
     },
     async step(ids, step) { ids.forEach(id => { this.W[id] = Object.assign({}, this.W[id], { step }); this.E.push({ id, at: new Date().toISOString(), who: 'You', field: 'Script step', after: (STEP[step] || {}).label || step, action: 'Task updated' }); }); return { ok: true }; },
+    async sheetTabs() { return { id: 'demoSheet0123456789abcdef', title: 'Demo · Brand requests', tabs: [{ name: 'Nova-27', rows: 24, fits: true }, { name: 'Notes', rows: 3, fits: false }] }; },
     async readSheet() {
       const t = IST(), d = n => { const [y, m, dd] = addDays(t, n).split('-'); return `${dd}/${m}/${y}`; };
       return { title: 'Demo · Bulk requirements', id: 'demo', tabs: [
@@ -401,6 +406,6 @@
     }
   };
 
-  window.BK = { clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
+  window.BK = { tabsAll: () => TABS, projKey, setProjs, clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
     Store, api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();

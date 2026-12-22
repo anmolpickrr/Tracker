@@ -612,3 +612,6 @@ details.skip{margin:6px 0}details.skip p{margin:2px 0}
 /* Sheet-driven project (brand tab) */
 .sheetsrc{display:grid;gap:4px;margin-top:12px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--primary) 8%,transparent);border:1px solid color-mix(in srgb,var(--primary) 25%,transparent)}
 .sheetsrc b{color:var(--primary)}.sheetsrc span{font-size:13px;line-height:1.45}
+
+.sheetpick{display:grid;gap:8px;margin:4px 0 12px}.sheetpick .row{display:flex;gap:8px;align-items:center}.sheetpick .grow{flex:1;min-width:0}.sheetpick em{font-style:normal;opacity:.7}.sheetpick .warn{color:var(--bad,#c0392b)}
+.sheetpick .plbl{font-size:13px;font-weight:600;color:var(--ink,inherit)}.sheetpick .plbl em{font-weight:400}

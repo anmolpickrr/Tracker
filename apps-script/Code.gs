@@ -96,7 +96,7 @@ function allowed_(u, action) {
   if (action === 'packageSave' || action === 'packageDelete') return p.packages === 'edit';
   return true;
 }
-const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin', bulkWorkflow: 'Viewer', bulkStep: 'Viewer', bulkSheetRead: 'Admin', bulkImport: 'Admin', bulkDeployCheck: 'Admin' };
+const NEEDS = { contentLog: 'Viewer', alarmPushTest: 'Viewer', inbox: 'Viewer', soundPrefs: 'Viewer', notifySend: 'Viewer', studio: 'Viewer', charImage: 'Viewer', charMake: 'Viewer', profileSave: 'Viewer', awardSave: 'Viewer', awardDelete: 'Viewer', cheer: 'Viewer', domainRules: 'Admin', domainRuleSave: 'Admin', music: 'Viewer', musicAdd: 'Viewer', musicDel: 'Viewer', musicLink: 'Viewer', followups: 'Viewer', folderFiles: 'Viewer', followupLog: 'Viewer', followupUndo: 'Viewer', me: 'Viewer', ver: 'Viewer', data: 'Viewer', signout: 'Viewer', directory: 'Viewer', notes: 'Viewer', noteSave: 'Viewer', noteDelete: 'Viewer', noteRestore: 'Viewer', noteTrash: 'Viewer', noteFile: 'Viewer', noteFileUpload: 'Viewer', noteAction: 'Viewer', noteDone: 'Viewer', prefs: 'Viewer', feed: 'Viewer', history: 'Viewer', assist: 'Viewer', speak: 'Viewer', meetings: 'Viewer', daily: 'Viewer', beat: 'Viewer', dayplan: 'Viewer', packages: 'Viewer', pricing: 'Viewer', pricingSave: 'Viewer', packageSave: 'Viewer', packageDelete: 'Viewer', presence: 'Viewer', suOrder: 'Viewer', updateTask: 'Viewer', brief: 'Viewer', issueReport: 'Viewer', issues: 'Viewer', issueAct: 'Viewer', settings: 'Admin', saveSettings: 'Admin', setMember: 'Admin', health: 'Admin', users: 'Admin', setAccess: 'Admin', audit: 'Admin', bulkProjects: 'Viewer', bulkHistory: 'Viewer', bulkNote: 'Viewer', bulkProjectSave: 'Admin', bulkProjectDelete: 'Admin', bulkCreate: 'Admin', bulkWorkflow: 'Viewer', bulkStep: 'Viewer', bulkSheetRead: 'Admin', bulkImport: 'Admin', bulkDeployCheck: 'Admin', bulkSheetTabs: 'Admin' };
 /* Daily reminders (IST). Optional overrides in Config.gs: reminders: { morning: 10, evening: 18, email: true } */
 /* Admin settings (saved from the dashboard's Access page) override Config.gs, which overrides these defaults. */
 const SETTING_DEFAULTS = { morning: '10:00', evening: '18:00', email: true, chat: '', presence: true, model: 'auto' };
@@ -2374,6 +2374,42 @@ function brandTabs_() {
     if (!key) key = 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '');
     src[key] = Object.assign({}, src[key] || {}, { sheet: paid.sheet, tab: tab, kind: 'paid', optional: true });
   });
+  // Tabs picked in a bulk project's Setup (any Google Sheet the script account can open), read like the tabs above.
+  projectTabs_().forEach(function (t) {
+    if (Object.keys(src).some(function (k) { return kindOf_(k) === 'paid' && String(src[k].tab || '').toLowerCase() === t.tab.toLowerCase() && sheetIdOr_(src[k].sheet) === t.id; })) return;
+    if (!src[t.key]) src[t.key] = { sheet: t.id, tab: t.tab, kind: 'paid', optional: true };
+  });
+}
+/* Source key for a sheet + tab picked in Setup. The page computes the same key (bulk/core.js projKey). */
+function projKey_(id, tab) { return 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '').slice(0, 24) + 'X' + String(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 6); }
+function sheetIdOr_(link) { const m = String(link || '').match(/\/d\/([a-zA-Z0-9_-]{20,})/) || String(link || '').match(/^([a-zA-Z0-9_-]{20,})$/); return m ? m[1] : ''; }
+function projectTabs_() {
+  const C = CacheService.getScriptCache(), hit = C.get('projtabs');
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* read again */ } }
+  let out = [];
+  try {
+    if (hasAccessBook_()) {
+      const sh = accessBook_().getSheetByName('Bulk projects');
+      if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 10).getValues().forEach(function (r) {
+        if (String(r[9]) === 'TRUE' || r[9] === true) return;
+        let c = {}; try { c = JSON.parse(r[4] || '{}'); } catch (e) { return; }
+        const s = c.sheet || {}; if (/^[A-Za-z0-9_-]{20,}$/.test(String(s.id || '')) && s.tab) out.push({ id: String(s.id), tab: String(s.tab), key: projKey_(s.id, s.tab) });
+      });
+    }
+  } catch (e) { out = []; }
+  try { C.put('projtabs', JSON.stringify(out), 600); } catch (e) { /* only a speed-up */ }
+  return out;
+}
+/* Setup: the tabs of a Google Sheet, so an admin can pick the one that holds a brand's requests. */
+function bulkSheetTabs_(body) {
+  const id = sheetIdOr_(String(body.url || '').trim());
+  if (!id) return { ok: false, error: 'Paste the link of a Google Sheet' };
+  let ss; try { ss = SpreadsheetApp.openById(id); } catch (e) { return { ok: false, error: 'This sheet cannot be opened. Share it (Viewer is enough) with the account that runs Tracker.' }; }
+  const tabs = ss.getSheets().filter(function (sh) { return !sh.isSheetHidden(); }).map(function (sh) {
+    const n = Math.max(0, sh.getLastRow() - 1), head = sh.getLastColumn() ? sh.getRange(1, 1, 1, Math.min(sh.getLastColumn(), 40)).getDisplayValues()[0].join('|').toLowerCase() : '';
+    return { name: sh.getName(), rows: n, fits: /eta/.test(head) && /type/.test(head) };
+  });
+  return { ok: true, id: id, title: ss.getName(), tabs: tabs };
 }
 
 function sheetId_(link) {
@@ -2505,6 +2541,7 @@ function bulk_(body, user) {
   }
   if (!adm) return { ok: false, error: 'Only admins can change bulk projects' };
   if (a === 'bulkSheetRead') return bulkSheetRead_(body);
+  if (a === 'bulkSheetTabs') return bulkSheetTabs_(body);
   if (!hasAccessBook_()) return { ok: false, error: 'The dashboard sheet is not set up (run setup)' };
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -2512,11 +2549,19 @@ function bulk_(body, user) {
       const p = body.p || {}, sh = bulkSheet_(), now = new Date();
       const rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
       let pid = clean_(p.pid), at = pid ? rows.indexOf(pid) : -1;
-      if (a === 'bulkProjectDelete') { if (at < 0) return { ok: false, error: 'Project not found' }; sh.getRange(at + 2, 8, 1, 3).setValues([[user.email, now, true]]); audit_([{ who: user.email, role: user.role, action: 'Bulk project deleted', record: pid, via: 'Bulk' }]); return { ok: true, projects: bulkList_() }; }
+      if (a === 'bulkProjectDelete') { if (at < 0) return { ok: false, error: 'Project not found' }; CacheService.getScriptCache().remove('projtabs'); sh.getRange(at + 2, 8, 1, 3).setValues([[user.email, now, true]]); audit_([{ who: user.email, role: user.role, action: 'Bulk project deleted', record: pid, via: 'Bulk' }]); return { ok: true, projects: bulkList_() }; }
       const brand = clean_(p.brand).slice(0, 80), from = clean_(p.from), to = clean_(p.to);
       if (!brand || !plain_(brand)) return { ok: false, error: 'Brand is required' };
       if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return { ok: false, error: 'Pick a valid project period' };
-      const cfg = JSON.stringify(p.cfg || {}); if (cfg.length > 45000) return { ok: false, error: 'Project setup is too large' };
+      const c0 = p.cfg || {};
+      if (c0.sheet) { // a sheet + tab picked in Setup: it must open, and the tab must exist
+        const sid = sheetIdOr_(c0.sheet.id), tab = clean_(c0.sheet.tab).slice(0, 100);
+        let okTab = false; try { okTab = !!(sid && tab && SpreadsheetApp.openById(sid).getSheetByName(tab)); } catch (e) { okTab = false; }
+        if (!okTab) return { ok: false, error: 'That sheet tab cannot be opened. Share the sheet with the account that runs Tracker, then pick the tab again.' };
+        c0.sheet = { id: sid, tab: tab, title: clean_(c0.sheet.title).slice(0, 120) }; c0.src = projKey_(sid, tab);
+      }
+      CacheService.getScriptCache().remove('projtabs');
+      const cfg = JSON.stringify(c0); if (cfg.length > 45000) return { ok: false, error: 'Project setup is too large' };
       if (at < 0) {
         const base = 'SRAID-' + bulkSlug_(brand); let n = 1; while (rows.indexOf(base + (n < 10 ? '0' : '') + n) >= 0) n++;
         pid = base + (n < 10 ? '0' : '') + n;
