@@ -616,3 +616,71 @@ details.skip{margin:6px 0}details.skip p{margin:2px 0}
 .sheetpick{display:grid;gap:8px;margin:4px 0 12px}.sheetpick .row{display:flex;gap:8px;align-items:center}.sheetpick .grow{flex:1;min-width:0}.sheetpick em{font-style:normal;opacity:.7}.sheetpick .warn{color:var(--bad,#c0392b)}
 .sheetpick .plbl{font-size:13px;font-weight:600;color:var(--ink,inherit)}.sheetpick .plbl em{font-weight:400}
 .fsheet{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 40px;border-bottom:1px solid var(--line,rgba(0,0,0,.08))}.fsheet .grow{flex:1;min-width:220px}.fsheet .plbl{font-size:13px;font-weight:600}
+
+/* ===== Calendar & status refresh (Dec 2026) =====================================================
+   One quiet palette: type = a small dot and plain label; status = the only colour that speaks (stripe + pill).
+   Saturday and Sunday are weekly offs (narrow, hatched, never prominent); public holidays get a soft amber note. */
+:root{
+  --t1:#6b5bd2;--t2:#d0704c;--t3:#3a958a;--t4:#b8922f;--t5:#a95a8a;--t6:#4f7fc4;--t7:#76923a;--t8:#8a867d;
+  --g-script:#b8892b;--g-plan:#8a867d;--g-work:#6550b0;--g-review:#4f7fc4;--g-client:#2f8fa0;--g-changes:#d6583a;--g-done:#2e8b57;--g-hold:#b3afa6;
+  --off-bg:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--line) 55%,transparent) 6px 7px);
+  --hol:#b8892b;
+}
+:root[data-theme=dark]{
+  --t1:#9a8ef0;--t2:#e68a66;--t3:#5cbfb1;--t4:#d8b456;--t5:#d083b2;--t6:#7ea6ec;--t7:#a3c062;--t8:#9a978f;
+  --g-script:#d8b456;--g-plan:#8f8c85;--g-work:#9a8ef0;--g-review:#7ea6ec;--g-client:#5cc3d4;--g-changes:#f07a5c;--g-done:#5fd99f;--g-hold:#5c5a55;--hol:#d8b456;
+}
+/* month grid: five working days wide, weekend columns narrow */
+.cal{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.62fr));gap:8px}
+button.day.off .tls{display:none}button.day.off .top{flex-wrap:wrap;gap:2px}
+.cal .wd{font:600 11px var(--fb);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 4px 4px}
+.cal .wd.off{opacity:.55}
+.cal .pad{min-height:0}
+.day{border-radius:12px;padding:10px 11px 9px;gap:6px;border-color:var(--line-2);box-shadow:none}
+.day:hover{border-color:color-mix(in srgb,var(--fg) 20%,var(--line));transform:none;box-shadow:0 6px 18px -12px rgba(30,30,30,.35)}
+.day.out{opacity:.5}.day.past:not(.today){background:var(--panel)}.day.past:not(.today) .dn{color:var(--muted)}
+.day .dn{font:600 14px var(--fd)}
+.day .ct{font:600 11.5px var(--fm);color:var(--fg-2)}.day .ct.ok{color:var(--g-done)}
+.day.off{background:var(--off-bg),var(--panel-2);border-style:dashed;border-color:var(--line);min-height:0;cursor:default}
+div.day.off .dn{color:var(--muted);font-weight:500}
+button.day.off{cursor:pointer}
+.day.hol{background:color-mix(in srgb,var(--hol) 7%,var(--panel));border-color:color-mix(in srgb,var(--hol) 30%,var(--line))}
+.hol-t{display:inline-flex;align-self:flex-start;max-width:100%;font:600 10.5px var(--fb);color:color-mix(in srgb,var(--hol) 80%,var(--fg));background:color-mix(in srgb,var(--hol) 14%,transparent);border-radius:6px;padding:2px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{font-size:11.5px;color:var(--fg-2)}.tl .d{width:6px;height:6px;border-radius:2px}.tl em.ok{color:var(--g-done)}.tl em.miss{color:var(--g-changes)}
+.day .pb{height:3px;border-radius:3px;background:var(--line-2);margin-top:auto}.day .pb i{background:var(--g-done);border-radius:3px}
+/* legend */
+.cal-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:12px 2px 0;font-size:11.5px;color:var(--muted)}
+.cal-key span{display:inline-flex;align-items:center;gap:6px}.cal-key .grow{flex:1}
+.cal-key i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cal-key .k-today{border:2px solid var(--primary)}.cal-key .k-hol{background:color-mix(in srgb,var(--hol) 30%,var(--panel))}
+.cal-key .k-off{background:var(--off-bg),var(--panel-2);border:1px dashed var(--line)}
+.cal-key .d{width:7px;height:7px;border-radius:50%}
+/* week: weekend columns collapse unless something is scheduled */
+.weekg.slim-off{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.5fr))}
+.wcol.off{background:var(--off-bg),var(--panel-2);border-style:dashed}
+.wcol.off .wempty,.wcol.off .wdn{color:var(--muted)}
+.wcol.hol{border-color:color-mix(in srgb,var(--hol) 35%,var(--line))}
+.wcol .hol-t{margin:0 10px 6px}
+.wcard{border-left:0;position:relative;padding-left:13px}
+.wcard:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--s,var(--c))}
+.wcard .wt{color:var(--muted);font-weight:500}.wcard .wt i{background:var(--c);width:6px;height:6px;border-radius:2px}
+.wcard.done{opacity:.72}
+/* board card: status stripe + pill; type chip calmer */
+.card{padding-left:14px}
+.card:before{display:block;content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--s,var(--c))}
+.ctype{background:transparent;padding:0;color:var(--fg-2);font-weight:600}
+.ctags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.ctags .pill.st{font-size:11px;padding:2px 8px}
+/* status pills: one style everywhere */
+.pill.st{font-weight:600;font-size:11.5px;padding:3px 9px;background:color-mix(in srgb,var(--c) 12%,var(--panel));color:color-mix(in srgb,var(--c) 78%,var(--fg))}
+.pill.st i{width:6px;height:6px}
+/* stepper: skipped script steps for types without a script */
+.stepper li.skip{opacity:.4}.stepper li.skip span{text-decoration:line-through}
+@media (max-width:860px){.cal,.weekg{grid-template-columns:repeat(7,minmax(0,1fr))}.cal-key{display:none}}
+
+.wcard .pill.st,.card .pill.st{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wcard .wm{min-width:0;flex-wrap:wrap;row-gap:4px}
+.wcard .wt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wcard .pill.st{background:none;padding:0;white-space:normal;text-align:left;line-height:1.25;font-size:11px;align-items:flex-start}
+.wcard .pill.st i{margin-top:4px}
+.pill.st i{flex:none}

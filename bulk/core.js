@@ -8,11 +8,25 @@
   const dow = iso => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday
   const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+  /* ---------- working days: Saturday and Sunday are weekly offs; Indian public holidays are marked ----------
+     National holidays are fixed dates. Festival dates move each year: these follow the published central-government
+     lists as far as known and should be checked against the official list each January (edit here). */
+  const HOLIDAYS = {
+    '2026-01-26': 'Republic Day', '2026-03-04': 'Holi', '2026-03-21': 'Eid ul-Fitr', '2026-04-03': 'Good Friday',
+    '2026-05-01': 'Labour Day', '2026-08-15': 'Independence Day', '2026-10-02': 'Gandhi Jayanti', '2026-10-20': 'Dussehra',
+    '2026-11-08': 'Diwali', '2026-11-24': 'Guru Nanak Jayanti', '2026-12-25': 'Christmas',
+    '2027-01-01': "New Year's Day", '2027-01-14': 'Makar Sankranti / Pongal', '2027-01-26': 'Republic Day', '2027-03-10': 'Eid ul-Fitr',
+    '2027-03-22': 'Holi', '2027-03-26': 'Good Friday', '2027-05-01': 'Labour Day', '2027-08-15': 'Independence Day',
+    '2027-10-02': 'Gandhi Jayanti', '2027-10-09': 'Dussehra', '2027-10-29': 'Diwali', '2027-11-14': 'Guru Nanak Jayanti', '2027-12-25': 'Christmas'
+  };
+  const holiday = iso => HOLIDAYS[iso] || '';
+  const isWeekend = iso => dow(iso) >= 5;
+
   /* ---------- lanes: Tracker stages grouped for bulk work ---------- */
   const LANES = [
-    { k: 'script',  label: 'Script / brief',  c: '--g-script',  stages: ['Awaiting brief'], tip: 'Brief or script not ready yet. Design can start once the content status is Done.' },
+    { k: 'script',  label: 'Brief & script',  c: '--g-script',  stages: ['Awaiting brief'], tip: 'Brief or script not ready yet. Design can start once the content status is Done.' },
     { k: 'plan',    label: 'To be picked',    c: '--g-plan',    stages: ['To be picked'], tip: 'Ready for a designer to start.' },
-    { k: 'work',    label: 'In production',   c: '--g-work',    stages: ['WIP'], tip: 'Being designed or edited.' },
+    { k: 'work',    label: 'In design',   c: '--g-work',    stages: ['WIP'], tip: 'Being designed or edited.' },
     { k: 'review',  label: 'Internal review', c: '--g-review',  stages: ['Under review'], tip: 'Submitted by the team; the Creative Head checks it before it goes to the client.' },
     { k: 'client',  label: 'With client',     c: '--g-client',  stages: ['Shared', 'No update'], tip: 'Shared with the client and waiting for approval. Never counted as late.' },
     { k: 'changes', label: 'Changes',         c: '--g-changes', stages: ['Changes requested'], tip: 'The client or reviewer asked for changes. Counts as a revision.' },
@@ -41,14 +55,16 @@
      Design onwards comes from Tracker's own stages. The script steps before design are kept in the dashboard's
      "Bulk workflow" tab (wf), so Tracker's sheets are not changed; Script shared / approved also set Tracker's content status as before. */
   const STEPS = [
-    { k: 'brief', n: 1, label: 'Brief received', short: 'Brief', c: '--g-script' },
-    { k: 'reviewed', n: 2, label: 'Brief reviewed', short: 'Reviewed', c: '--g-script' },
+    { k: 'brief', n: 1, label: 'Brief received', short: 'Brief received', c: '--g-script' },
+    { k: 'reviewed', n: 2, label: 'Brief reviewed', short: 'Brief reviewed', c: '--g-script' },
     { k: 'script_shared', n: 3, label: 'Script shared', short: 'Script shared', c: '--g-client', client: 'Script to approve' },
     { k: 'script_changes', n: 4, label: 'Script changes required', short: 'Script changes', c: '--g-changes', warn: true },
-    { k: 'design', n: 5, label: 'In design', short: 'Design', c: '--g-work' },
+    { k: 'ready', n: 5, label: 'Ready for design', short: 'To be picked', c: '--g-plan' },
+    { k: 'design', n: 5, label: 'In design', short: 'In design', c: '--g-work' },
+    { k: 'review', n: 5, label: 'Internal review', short: 'Internal review', c: '--g-review' },
     { k: 'shared', n: 6, label: 'Creative shared', short: 'Creative shared', c: '--g-client', client: 'Creative to approve' },
-    { k: 'changes', n: 7, label: 'Changes required', short: 'Changes', c: '--g-changes', warn: true },
-    { k: 'done', n: 8, label: 'Approved & delivered', short: 'Delivered', c: '--g-done' },
+    { k: 'changes', n: 7, label: 'Creative changes required', short: 'Creative changes', c: '--g-changes', warn: true },
+    { k: 'done', n: 8, label: 'Approved & delivered', short: 'Approved', c: '--g-done' },
     { k: 'closed', n: 0, label: 'On hold / dropped', short: 'On hold', c: '--g-hold' }
   ];
   const DOTS = ['Brief received', 'Brief reviewed', 'Script shared', 'Script approved', 'Design', 'Creative shared', 'Client approval', 'Delivered'];
@@ -61,6 +77,8 @@
     if (l === 'done') return 'done';
     if (l === 'changes') return 'changes';
     if (l === 'client') return 'shared';
+    if (l === 'plan') return 'ready';
+    if (l === 'review') return 'review';
     if (l !== 'script') return 'design';
     const w = (WF[t.id] || {}).step;
     if (['brief', 'reviewed', 'script_shared', 'script_changes'].includes(w)) return w;
@@ -407,6 +425,6 @@
     }
   };
 
-  window.BK = { tabsAll: () => TABS, projKey, setProjs, clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
+  window.BK = { holiday, isWeekend, HOLIDAYS, tabsAll: () => TABS, projKey, setProjs, clientFields, setSheet, sheetSrc, tabName, tabFor, tabTasks, sheetSpan, wfAll: () => WF, STEPS, STEP, DOTS, stepOf, setWf, addedOf, wfStepFor, parseReqs, parseDate, distribute, projectFor, IST, addDays, dow, norm, LANES, laneOf, laneDef, counts, isDone, isLate, dayOf, MOVES, actionsFor, fieldsFor, inProject, slotsFor, planTotals, missing, bulkCandidates, learnPattern, timeline, GAS,
     Store, api: GAS ? Live : /[?&]demo\b/.test(location.search) ? Demo : null, Demo };
 })();

@@ -65,7 +65,7 @@
     k_review: ['Internal review', 'Submitted by the team and waiting for the Creative Head before going to the client.'],
     k_client: ['With client', 'Shared and waiting for the client. Never counted as late.'],
     k_changes: ['Changes', 'Requests sent back for changes, with the total number of revisions this month.'],
-    k_late: ['Late', 'Past their Design ETA and not yet submitted (To be picked, In production or Changes).'],
+    k_late: ['Late', 'Past their Design ETA and not yet submitted (To be picked, In design or Creative changes).'],
     k_missing: ['Not created yet', 'Planned in this project but not yet a request in Tracker. Use “Create requests” to add them.'],
     k_ftr: ['First-time right', 'Share of approved requests that needed no changes.'],
     cal: ['Delivery calendar', 'Each day shows approved / planned per creative type. Click a day for its requests; drag a request onto another day to move its ETA.'],
@@ -551,23 +551,27 @@
   function calendar() {
     const p = P(), first = S.month + '-01', last = lastDay(S.month), t = today(), lead0 = BK.dow(first);
     const by = {}; visible('cal').forEach(x => (by[BK.dayOf(x)] = by[BK.dayOf(x)] || []).push(x));
-    let h = WD.map(w => `<div class="wd">${w}</div>`).join(''); for (let i = 0; i < lead0; i++) h += '<div class="pad"></div>';
+    let h = WD.map((w, i) => `<div class="wd ${i >= 5 ? 'off' : ''}">${w}</div>`).join(''); for (let i = 0; i < lead0; i++) h += '<div class="pad"></div>';
     for (let d = first; d <= last; d = BK.addDays(d, 1)) {
       const L = (by[d] || []).filter(BK.counts), slots = d >= p.from && d <= p.to ? BK.slotsFor(p, d) : [];
       const per = {}; slots.forEach(s => { (per[s.type] = per[s.type] || [0, 0, 0])[1]++; });
       L.forEach(x => { const r = per[x.type] = per[x.type] || [0, 0, 0]; r[2]++; if (BK.isDone(x)) r[0]++; });
       const plan = Object.values(per).reduce((a, r) => a + Math.max(r[1], r[2]), 0), done = L.filter(BK.isDone).length, late = L.filter(x => BK.isLate(x, t)).length;
       const flags = ['client', 'changes', 'review'].filter(g => L.some(x => BK.laneOf(x) === g));
-      const out = d < p.from || d > p.to;
-      h += `<button class="day ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''} ${D.day === d && D.open ? 'sel' : ''}" data-day="${d}" aria-label="${dl(d)}: ${done} of ${plan} approved">
-        <div class="top"><span class="dn">${+d.slice(8)}</span><span class="dw">${WD[BK.dow(d)]}</span><span class="grow"></span>${plan ? `<span class="ct num">${done}<small>/${plan}</small></span>` : ''}</div>
+      const out = d < p.from || d > p.to, off = BK.isWeekend(d), hol = BK.holiday(d);
+      if (off && !L.length) { h += `<div class="day off ${d === t ? 'today' : ''}" aria-label="${dl(d)}: weekly off"><div class="top"><span class="dn">${+d.slice(8)}</span></div>${hol ? `<span class="hol-t">${esc(hol)}</span>` : ''}</div>`; continue; }
+      h += `<button class="day ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''} ${off ? 'off' : ''} ${hol ? 'hol' : ''} ${D.day === d && D.open ? 'sel' : ''}" data-day="${d}" aria-label="${dl(d)}${hol ? ' (' + esc(hol) + ')' : ''}: ${done} of ${plan} approved">
+        <div class="top"><span class="dn">${+d.slice(8)}</span><span class="grow"></span>${plan ? `<span class="ct num ${done >= plan ? 'ok' : ''}">${done}<small>/${plan}</small></span>` : ''}</div>
+        ${hol ? `<span class="hol-t" title="Public holiday">${esc(hol)}</span>` : ''}
         <div class="tls">${Object.keys(per).slice(0, Object.keys(per).length > 3 ? 2 : 3).map(ty => { const r = per[ty], tot = Math.max(r[1], r[2]); return `<div class="tl"><i class="d" style="background:var(${typeColor(ty)})"></i><span>${esc(ty)}</span><em class="num ${r[0] >= tot && tot ? 'ok' : r[2] < r[1] ? 'miss' : ''}">${r[0]}/${tot}</em></div>`; }).join('')}${Object.keys(per).length > 3 ? `<div class="tl more">+${Object.keys(per).length - 2} more types</div>` : ''}</div>
         <div class="foot">${late ? `<b class="lt num">${late} late</b>` : ''}<span class="grow"></span>${flags.map(g => `<i class="fl" style="background:var(${BK.laneDef(g).c})"></i>`).join('')}</div>
         ${plan ? `<div class="pb"><i style="width:${pct(done, plan)}%"></i></div>` : ''}
       </button>`;
     }
-    return `<div class="cal" data-tip="cal">${h}</div>`;
+    return `<div class="cal" data-tip="cal">${h}</div>${calLegend()}`;
   }
+
+  const calLegend = () => `<div class="cal-key" aria-hidden="true"><span><i class="k-today"></i>Today</span><span><i class="k-hol"></i>Public holiday</span><span><i class="k-off"></i>Weekly off (Sat, Sun)</span><span class="grow"></span>${BK.STEPS.filter(s => s.n && !['reviewed', 'script_changes'].includes(s.k)).map(s => `<span><i class="d" style="background:var(${s.c})"></i>${esc(s.short)}</span>`).join('')}</div>`;
 
   /* ---------- week: seven columns with every request, drag to reschedule ---------- */
   function week() {
@@ -577,20 +581,22 @@
     let h = '';
     for (let i = 0; i < 7; i++) {
       const d = BK.addDays(a, i), L = (by[d] || []).sort((x, y) => rank(x) - rank(y)), done = L.filter(BK.isDone).length, late = L.filter(x => BK.isLate(x, t)).length;
-      const out = d < p.from || d > p.to;
-      h += `<div class="wcol ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''}" data-day="${d}">
+      const out = d < p.from || d > p.to, off = i >= 5, hol = BK.holiday(d);
+      h += `<div class="wcol ${d === t ? 'today' : ''} ${d < t ? 'past' : ''} ${out ? 'out' : ''} ${off && !L.length ? 'off' : ''} ${hol ? 'hol' : ''}" data-day="${d}">
         <button class="wh" data-dayh="${d}" aria-label="Open ${WD[i]} ${dl(d)}"><span class="wdn">${WD[i]}</span><span class="wdd num">${dl(d)}</span><span class="grow"></span>${L.length ? `<span class="wct num ${done === L.length ? 'ok' : ''}">${done}<small>/${L.length}</small></span>` : ''}</button>
+        ${hol ? `<div class="hol-t">${esc(hol)}</div>` : ''}
         ${L.length ? `<div class="pb"><i style="width:${pct(done, L.length)}%"></i></div>` : ''}
-        <div class="wl">${L.slice(0, CAP).map(wcard).join('')}${L.length > CAP ? `<button class="btn sm ghost w" data-dayh="${d}">+ ${N(L.length - CAP)} more</button>` : ''}${L.length ? '' : `<p class="wempty">${out ? 'Outside the project' : 'Nothing scheduled'}</p>`}</div>
+        <div class="wl">${L.slice(0, CAP).map(wcard).join('')}${L.length > CAP ? `<button class="btn sm ghost w" data-dayh="${d}">+ ${N(L.length - CAP)} more</button>` : ''}${L.length ? '' : `<p class="wempty">${off ? 'Weekly off' : hol ? 'Holiday' : out ? 'Outside the project' : 'Nothing scheduled'}</p>`}</div>
         ${late ? `<div class="wfoot"><b class="lt num">${late} late</b></div>` : ''}
       </div>`;
     }
-    return `<div class="weekg" data-tip="week">${h}</div>`;
+    const wkEndBusy = [5, 6].some(i => (by[BK.addDays(a, i)] || []).length);
+    return `<div class="weekg ${wkEndBusy ? '' : 'slim-off'}" data-tip="week">${h}</div>`;
   }
   const stepPill = t => { const st = BK.STEP[BK.stepOf(t)]; return `<span class="pill st" style="--c:var(${st.c})"><i></i>${esc(st.short)}</span>`; };
   const wcard = t => {
     const done = BK.isDone(t), late = BK.isLate(t, today()), parts = String(t.topic || '').split(/\s*·\s*/), lang = parts.length > 1 ? parts.pop() : '', title = parts.join(' · ') || t.type;
-    return `<button class="wcard ${done ? 'done' : ''} ${late ? 'is-late' : ''} ${S.sel.has(t.uid) ? 'sel' : ''}" data-it="${esc(t.uid)}" ${client() ? '' : `data-drag="${esc(t.uid)}"`} style="--c:var(${typeColor(t.type)})">
+    return `<button class="wcard ${done ? 'done' : ''} ${late ? 'is-late' : ''} ${S.sel.has(t.uid) ? 'sel' : ''}" data-it="${esc(t.uid)}" ${client() ? '' : `data-drag="${esc(t.uid)}"`} style="--c:var(${typeColor(t.type)});--s:var(${BK.STEP[BK.stepOf(t)].c})">
       <span class="wt"><i></i>${esc(t.type)}${lang ? ` · ${esc(lang)}` : ''}</span><b title="${esc(t.topic || '')}">${esc(title)}</b>
       <span class="wm">${done ? `<span class="okc">${ICON.check || '✓'} Delivered</span>` : stepPill(t)}<span class="grow"></span><span class="cid num">${esc(t.id)}</span></span></button>`;
   };
@@ -620,7 +626,9 @@
   function stepper(t) {
     const st = BK.STEP[BK.stepOf(t)], n = st.n;
     if (!n) return `<p class="muted cap">${esc(st.label)}</p>`;
-    return `<ol class="stepper">${BK.DOTS.map((l, i) => { const k = i + 1, cls = k < n ? 'd' : k === n ? (st.warn ? 'w' : 'c') : ''; return `<li class="${cls}"><i>${k < n || (k === n && k === 8) ? '✓' : k}</i><span>${k === n && st.warn ? esc(st.label) : esc(l)}</span></li>`; }).join('')}</ol>`;
+    // Every type follows the same 8 steps. A type without a script (e.g. Static) shows the script steps as skipped.
+    const ty = (P() && P().cfg.types || []).find(x => BK.norm(x.name) === BK.norm(t.type)), noScript = ty && ty.script === false;
+    return `<ol class="stepper">${BK.DOTS.map((l, i) => { const k = i + 1, cls = noScript && k >= 3 && k <= 4 ? 'skip' : k < n ? 'd' : k === n ? (st.warn ? 'w' : 'c') : ''; return `<li class="${cls}"><i>${k < n || (k === n && k === 8) ? '✓' : k}</i><span>${k === n && st.warn ? esc(st.label) : esc(l)}</span></li>`; }).join('')}</ol>`;
   }
 
   function board() {
@@ -636,10 +644,10 @@
     const td = today(), late = BK.isLate(t, td), parts = String(t.topic || '').split(/\s*·\s*/), lang = parts.length > 1 ? parts.pop() : '', title = parts.join(' · ') || 'No topic';
     const due = !t.eta ? '' : late ? `<span class="due late" title="Late: Design ETA ${dl(t.eta)}">${ICON.clock}${dl(t.eta)}</span>` : t.eta === td && !BK.isDone(t) ? `<span class="due today">${ICON.clock}Today</span>` : `<span class="due">${dl(t.eta)}</span>`;
     const rv = (SUM[t.id] || {}).revs, who = t.designers || '';
-    return `<button class="card ${S.sel.has(t.uid) ? 'sel' : ''} ${late ? 'is-late' : ''}" data-it="${esc(t.uid)}" data-drag="${esc(t.uid)}" style="--c:var(${typeColor(t.type)})">
+    return `<button class="card ${S.sel.has(t.uid) ? 'sel' : ''} ${late ? 'is-late' : ''}" data-it="${esc(t.uid)}" data-drag="${esc(t.uid)}" style="--c:var(${typeColor(t.type)});--s:var(${BK.STEP[BK.stepOf(t)].c})">
       <div class="ch"><span class="ctype"><i></i>${esc(t.type)}</span>${due}</div>
       <div class="ct" title="${esc(t.topic || '')}">${esc(title)}</div>
-      ${lang ? `<div class="ctags"><span>${esc(lang)}</span></div>` : ''}
+      <div class="ctags">${lang ? `<span>${esc(lang)}</span>` : ''}${stepPill(t)}</div>
       <div class="cf"><span class="cwho">${who ? `<span class="av xs">${esc(who[0])}</span>${esc(who)}` : '<span class="av xs un">?</span><em>Unassigned</em>'}</span><span class="cmeta">${rv ? `<span class="rv num" title="${rv} revision${rv > 1 ? 's' : ''}">R${rv}</span>` : ''}${t.link ? `<span class="lk" title="Creative linked">${ICON.link}</span>` : ''}<span class="cid num">${esc(t.id)}</span></span></div></button>`;
   };
 
@@ -654,7 +662,7 @@
         <td class="mono">${esc(t.id)}</td><td class="num ${BK.isLate(t, today()) ? 'late' : ''}">${dl(t.eta)}</td><td><span class="tpill"><i class="d" style="background:var(${typeColor(t.type)})"></i>${esc(t.type)}</span></td><td class="clip">${esc(t.topic || '—')}</td><td>${stPill(t)}</td><td>${esc(t.designers || '—')}</td><td class="num">${s.revs || 0}</td></tr>`; }).join('')}
       </tbody></table></div>${L.length > shown.length ? `<div class="more"><button class="btn sm" data-more>Show ${N(Math.min(150, L.length - shown.length))} more of ${N(L.length - shown.length)}</button></div>` : ''}`;
   }
-  const stPill = t => { const l = BK.laneDef(BK.laneOf(t)); return `<span class="pill st" style="--c:var(${l.c})"><i></i>${esc(t.stage === 'Awaiting brief' ? 'Script / brief' : t.stage)}</span>`; };
+  const stPill = t => stepPill(t); // one status vocabulary everywhere (calendar, week, board, table, panel)
 
   function onBody(e) {
     const t = e.target; if (t.matches('input[type=checkbox]')) return;
@@ -704,7 +712,7 @@
   }
   function moveTo(ts, lane) {
     const map = { plan: 'plan', work: 'work', review: 'review', client: 'client', changes: 'changes', done: 'done', closed: 'closed' };
-    const k = map[lane]; if (!k) return toast('Requests move into Script / brief from the sheet’s content status', true);
+    const k = map[lane]; if (!k) return toast('Requests move into Brief & script from the sheet’s content status', true);
     if (lane === 'client' && !lead()) return toast('Only a lead shares with the client', true);
     const ts2 = ts.filter(t => BK.laneOf(t) !== lane); if (!ts2.length) return;
     doAction(ts2, k);
