@@ -456,9 +456,9 @@
   function renderHead() {
     const p = P(), h = $('#head');
     if (!p) { h.innerHTML = `<div class="row"><h1 class="title">Bulk deliveries</h1><span class="grow"></span><span id="sync"></span></div>`; syncPill(); return; }
-    const [y, m] = S.month.split('-'), all = visible('lane');
+    const [y, m] = S.month.split('-'), all = view() === 'appr' ? projTasks().filter(BK.counts) : visible('lane');
     const tc = {}; all.forEach(t => (tc[t.type] = (tc[t.type] || 0) + 1));
-    const types = [...new Set((p.cfg.types || []).map(t => t.name).concat(Object.keys(tc)))];
+    const types = [...new Set((p.cfg.types || []).map(t => t.name).concat(Object.keys(tc)))].filter(t => tc[t] || !/^unspecified$/i.test(t));
     const nf = F.lanes.size + (F.who ? 1 : 0) + (F.late ? 1 : 0);
     h.innerHTML = `
       <div class="row hrow">
@@ -628,7 +628,8 @@
     if (!n) return `<p class="muted cap">${esc(st.label)}</p>`;
     // Every type follows the same 8 steps. A type without a script (e.g. Static) shows the script steps as skipped.
     const ty = (P() && P().cfg.types || []).find(x => BK.norm(x.name) === BK.norm(t.type)), noScript = ty && ty.script === false;
-    return `<ol class="stepper">${BK.DOTS.map((l, i) => { const k = i + 1, cls = noScript && k >= 3 && k <= 4 ? 'skip' : k < n ? 'd' : k === n ? (st.warn ? 'w' : 'c') : ''; return `<li class="${cls}"><i>${k < n || (k === n && k === 8) ? '✓' : k}</i><span>${k === n && st.warn ? esc(st.label) : esc(l)}</span></li>`; }).join('')}</ol>`;
+    return `<ol class="stepper">${BK.DOTS.map((l, i) => { const k = i + 1, cls = noScript && k >= 3 && k <= 4 ? 'skip' : k < n ? 'd' : k === n ? (st.warn ? 'w' : 'c') : '';
+      if (cls === 'skip') return `<li class="skip" title="${esc(t.type)} has no script step"><i>–</i><span>${esc(l)}</span></li>`; return `<li class="${cls}"><i>${k < n || (k === n && k === 8) ? '✓' : k}</i><span>${k === n && st.warn ? esc(st.label) : esc(l)}</span></li>`; }).join('')}</ol>`;
   }
 
   function board() {
@@ -791,7 +792,7 @@
         <div class="row acts">${acts.map(a => `<button class="btn sm ${a.cls}" data-act="${a.k}">${esc(a.label)}</button>`).join('') || '<span class="muted cap">No action needed from you right now.</span>'}</div></div>
         <div class="db">
           <div class="blk"><div class="meta">
-            <div><small>Owner</small><b>${esc(t.designers || 'Unassigned')}</b></div><div><small>Added</small><b class="num">${dl(BK.addedOf(t))}</b></div><div><small>Design ETA</small><b class="num">${dl(t.eta)}</b></div>
+            <div><small>Owner</small><b>${esc(t.designers || 'Unassigned')}</b></div><div><small>Added</small><b class="num">${BK.addedOf(t) ? dl(BK.addedOf(t)) : '<span class="muted" title="This tab has no request date column">Not in sheet</span>'}</b></div><div><small>Design ETA</small><b class="num">${dl(t.eta)}</b></div>
             <div><small>First shared</small><b class="num">${tl(s.firstShared)}</b></div><div><small>Approved</small><b class="num">${tl(s.approved)}</b></div><div><small>Revisions</small><b class="num">${s.revs || 0}${s.scriptRevs ? ` <small class="muted">+${s.scriptRevs} script</small>` : ''}</b></div></div>
             <div class="row links">${t.link ? `<a class="btn sm" href="${esc(t.link)}" target="_blank" rel="noopener">Open creative</a>` : ''}${t.brief ? `<a class="btn sm ghost" href="${esc(t.brief)}" target="_blank" rel="noopener">Open brief</a>` : ''}</div></div>
           ${!client() ? `<div class="blk"><h5>Plan</h5><div class="grid2"><label class="fld">Design ETA<input class="inp" type="date" id="mvd" value="${esc(t.eta || '')}" min="${esc(BK.addedOf(t))}"></label>${lead() ? `<label class="fld">Owner<select class="sel" id="asg"><option value="">Unassigned</option>${S.team.map(n => `<option ${t.designers === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div></div>` : ''}

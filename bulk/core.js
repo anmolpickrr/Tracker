@@ -142,9 +142,10 @@
   const tabName = k => TABS[k] || (ALLP.find(p => p.cfg && p.cfg.src === k && p.cfg.sheet) || { cfg: { sheet: {} } }).cfg.sheet.tab || '';
   let ALLP = []; const setProjs = ps => { ALLP = ps || []; };
   const tabFor = brand => { const b = norm(brand); if (!b) return ''; const ks = Object.keys(TABS); return ks.find(k => ALL.some(t => t.src === k && norm(t.brand) === b)) || ks.find(k => norm(TABS[k]).startsWith(b)) || ''; };
-  const tabTasks = k => ALL.filter(t => t.src === k);
+  const isReq = t => !!String(t.id || '').trim(); // a row with no Creative ID is a blank or stray row, not a request
+  const tabTasks = k => ALL.filter(t => t.src === k && isReq(t));
   function sheetSpan(p) { const ds = tabTasks(sheetSrc(p)).map(dayOf).filter(Boolean).sort(); return ds.length ? { from: ds[0], to: ds[ds.length - 1] } : null; }
-  const inProject = (t, p) => sheetSrc(p) ? t.src === p.cfg.src : norm(t.brand) === norm(p.brand) && dayOf(t) >= p.from && dayOf(t) <= p.to;
+  const inProject = (t, p) => !isReq(t) ? false : sheetSrc(p) ? t.src === p.cfg.src : norm(t.brand) === norm(p.brand) && dayOf(t) >= p.from && dayOf(t) <= p.to;
   function slotsFor(p, date) {
     if (sheetSrc(p)) return [];
     const cfg = p.cfg || {}, row = (cfg.pattern || [])[dow(date)] || {};

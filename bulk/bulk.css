@@ -675,7 +675,7 @@ button.day.off{cursor:pointer}
 .pill.st{font-weight:600;font-size:11.5px;padding:3px 9px;background:color-mix(in srgb,var(--c) 12%,var(--panel));color:color-mix(in srgb,var(--c) 78%,var(--fg))}
 .pill.st i{width:6px;height:6px}
 /* stepper: skipped script steps for types without a script */
-.stepper li.skip{opacity:.4}.stepper li.skip span{text-decoration:line-through}
+.stepper li.skip i{background:transparent;border:1.5px dashed var(--line);color:var(--muted)}.stepper li.skip span{color:var(--muted)}.stepper li.skip em{font-style:normal;font-size:9.5px;opacity:.8}
 @media (max-width:860px){.cal,.weekg{grid-template-columns:repeat(7,minmax(0,1fr))}.cal-key{display:none}}
 
 .wcard .pill.st,.card .pill.st{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -684,3 +684,6 @@ button.day.off{cursor:pointer}
 .wcard .pill.st{background:none;padding:0;white-space:normal;text-align:left;line-height:1.25;font-size:11px;align-items:flex-start}
 .wcard .pill.st i{margin-top:4px}
 .pill.st i{flex:none}
+.stepper i{flex:none;min-width:21px;aspect-ratio:1}
+.stepper li.skip::before{background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 7px)}
+.stepper li{padding:0 2px;min-width:0}.stepper li span{max-width:100%;overflow-wrap:break-word;hyphens:auto}
