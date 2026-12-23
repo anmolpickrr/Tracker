@@ -60,6 +60,7 @@
         dstatus: col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status', 'design status (our)'),
         designer: any('designer/editor', 'designer', 'creator')
       };
+      if (head[1] === 'week') ix.req = any('req. date', 'request date'); // brand tabs (Itel-27) put Week in column B
     } else {
       ix = {
         id: any('creative_id', 'req. id', 'id') >= 0 ? any('creative_id', 'req. id', 'id') : 0,
@@ -73,17 +74,23 @@
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
       priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content status (our)', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
-      qty: find(QTY)
+      qty: find(QTY),
+      // Brand tabs (Dec 2026, Itel-27): Delivery Date, Product, Language and Dimension columns
+      ddate: any('delivery date'), product: any('product'), lang: any('language'), dim: any('dimension', 'size', 'ratio')
     });
+    // A tab named after a brand (Itel-27) fills a blank Brand cell with that brand.
+    const tabBrand = src.brand || (src.tab ? clean(src.tab).replace(/[-_ ]*\d{2,4}$/, '').trim() : '');
     const v = (r, k) => (ix[k] >= 0 && r[ix[k]] != null ? clean(r[ix[k]]) : '');
     const rowNums = Array.isArray(src.rowNums) ? src.rowNums : [];
     return src.rows.map((r, i) => {
       const qn = parseInt(v(r, 'qty'), 10);
       return {
         src: key || kind, row: rowNums[i] || null,
-        id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
+        id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand') || (key && key !== 'paid' ? tabBrand : ''),
+        topic: v(r, 'topic') || [v(r, 'product'), v(r, 'lang'), v(r, 'dim')].filter(Boolean).join(' · '),
+        product: v(r, 'product'), lang: v(r, 'lang'), dim: v(r, 'dim'),
         channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(withClient(v(r, 'cstatus'), v(r, 'cclient'), ix.cclient >= 0)),
-        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
+        eta: parseDate(v(r, 'eta')) || parseDate(v(r, 'ddate')), eta_text: v(r, 'eta') || v(r, 'ddate'), eta_from_delivery: !v(r, 'eta') && !!v(r, 'ddate'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
         design_our: v(r, 'dstatus'), design_client: v(r, 'dclient'), content_client: v(r, 'cclient'), has_client_cols: ix.dclient >= 0 || ix.cclient >= 0,
         open_file: v(r, 'file'), has_file_col: ix.file >= 0, has_cs_col: ix.cstatus >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
@@ -328,7 +335,7 @@
       if ((open || G.review || G.shared) && !des.length) flags.push('No designer assigned');
       if (G.done && !des.length) flags.push('Completed, no designer');
       if (G.done && !/^https?:/i.test(clean(r.creative_link))) flags.push('Completed, no creative link');
-      if (!dsU && !csU) flags.push('Design and content status blank');
+      if (!dsU && !csU && !r.has_client_cols) flags.push('Design and content status blank'); // brand tabs start blank: blank reads as To be picked
       if ((G.done || G.shared || G.review) && ['UNDER REVIEW', 'INCOMPLETE BRIEF', 'TBP'].includes(csU)) flags.push('Design finished but brief not approved');
       if (!clean(r.brand)) flags.push('No brand');
       if (!idU) flags.push('No Creative_ID');
@@ -354,6 +361,7 @@
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
         brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file), fileCol: !!r.has_file_col,
+        product: clean(r.product), lang: clean(r.lang), dim: clean(r.dim), eta_from_delivery: !!r.eta_from_delivery,
         has_client_cols: !!r.has_client_cols, design_our: clean(r.design_our), design_client: clean(r.design_client), content_client: clean(r.content_client),
         flags: flags.join('; ')
       };

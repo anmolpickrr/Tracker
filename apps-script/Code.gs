@@ -2416,8 +2416,8 @@ function formatBrandTab(tabName) {
   sh.setFrozenRows(1); done.push('header row frozen');
   const width = head.filter(String).length;
   if (!sh.getFilter()) { sh.getRange(1, 1, last, width).createFilter(); done.push('filter on A1:' + sh.getRange(1, width).getA1Notation().replace(/\d+/, '') + last); }
-  ['content eta', 'design eta'].forEach(function (n) { const c = col(n); if (c) { sh.getRange(2, c, rows, 1).setNumberFormat('d-mmm-yyyy'); done.push(n + ' as dates'); } });
-  const wk = col('week'); if (wk) { sh.getRange(2, wk, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'], true).setAllowInvalid(true).build()); done.push('Week dropdown'); }
+  ['content eta', 'design eta', 'delivery date'].forEach(function (n) { const c = col(n); if (c) { sh.getRange(2, c, rows, 1).setNumberFormat('d-mmm-yyyy'); done.push(n + ' as dates'); } });
+  const wk = col('week'); if (wk && !sh.getRange(2, wk).getDataValidation()) { /* keeps a Week dropdown the owner already made */ sh.getRange(2, wk, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'], true).setAllowInvalid(true).build()); done.push('Week dropdown'); }
   const ty = col('creative type');
   if (ty) {
     const r = sh.getRange(2, ty), dv = r.getDataValidation(); let opts = [];
@@ -2427,6 +2427,37 @@ function formatBrandTab(tabName) {
   }
   Logger.log(tabName + ': ' + done.join('; '));
   return done;
+}
+/** Run from the editor after adding rows to a brand tab such as Itel-27. Fills only EMPTY cells, never changes a
+ * filled one, so the dashboard reads every row the same way:
+ *   Brand           <- the brand in the tab name (Itel-27 -> Itel)
+ *   Design ETA      <- Delivery Date (the planned date; change it per row when a delivery moves)
+ *   Design Status (OUR) / (CLIENT)   <- TBP
+ *   Content Status (OUR) / (CLIENT)  <- DONE for Static (no script needed), TBP for every other type
+ * The changes are written to the activity log. Pass preview=true to only log what it would fill. */
+function fillBrandTab(tabName, preview) {
+  tabName = tabName || BRAND_TABS_[0];
+  const sh = SpreadsheetApp.openById(sheetId_(CONFIG.sources.paid.sheet)).getSheetByName(tabName);
+  if (!sh) throw new Error('Tab "' + tabName + '" not found');
+  const v = sh.getDataRange().getDisplayValues(), head = v[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  const c = function (n) { return head.indexOf(n); };
+  const C = { brand: c('brand'), eta: c('design eta'), del: c('delivery date'), type: c('creative type'), dso: c('design status (our)'), dsc: c('design status (client)'), cso: c('content status (our)'), csc: c('content status (client)') };
+  const brand = tabName.replace(/[-_ ]*\d{2,4}$/, '').trim(), fills = {}; let n = 0;
+  const put = function (r, ci, val) { if (ci < 0 || !val || String(v[r][ci]).trim() !== '') return; (fills[ci] = fills[ci] || []).push([r, val]); n++; };
+  for (let r = 1; r < v.length; r++) {
+    if (!String(v[r][0]).trim() || !String(v[r][C.type] || '').trim()) continue; // only rows with an ID and a creative type
+    const stat = /static/i.test(v[r][C.type]);
+    put(r, C.brand, brand); if (C.del >= 0) put(r, C.eta, v[r][C.del]);
+    put(r, C.dso, 'TBP'); put(r, C.dsc, 'TBP'); put(r, C.cso, stat ? 'DONE' : 'TBP'); put(r, C.csc, stat ? 'DONE' : 'TBP');
+  }
+  const summary = Object.keys(fills).map(function (ci) { return v[0][ci] + ': ' + fills[ci].length; }).join(', ');
+  if (!preview) {
+    Object.keys(fills).forEach(function (ci) { fills[ci].forEach(function (f) { sh.getRange(f[0] + 1, Number(ci) + 1).setValue(f[1]); }); });
+    if (n) audit_([{ who: 'Editor run', role: 'System', action: 'Brand tab filled', sheet: 'Design Requirements (PAID)', tab: tabName, details: 'Empty cells filled: ' + summary }]);
+    try { CacheService.getScriptCache().remove('data'); } catch (e) { /* the next sync picks it up */ }
+  }
+  Logger.log((preview ? 'Would fill ' : 'Filled ') + n + ' empty cells in ' + tabName + (summary ? ' (' + summary + ')' : ''));
+  return n;
 }
 /* Source key for a sheet + tab picked in Setup. The page computes the same key (bulk/core.js projKey). */
 function projKey_(id, tab) { return 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '').slice(0, 24) + 'X' + String(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 6); }
@@ -2802,6 +2833,7 @@ function bulkHistory_(body) {
         dstatus: col('design eta', 1) >= 0 ? col('design eta', 1) : any('design status', 'design status (our)'),
         designer: any('designer/editor', 'designer', 'creator')
       };
+      if (head[1] === 'week') ix.req = any('req. date', 'request date'); // brand tabs (Itel-27) put Week in column B
     } else {
       ix = {
         id: any('creative_id', 'req. id', 'id') >= 0 ? any('creative_id', 'req. id', 'id') : 0,
@@ -2815,17 +2847,23 @@ function bulkHistory_(body) {
       type: any('creative type'), brand: any('brands', 'brand'), topic: any('sku/topic'), channel: any('marketing channel'),
       priority: any('priority'), brief: any('creative brief'), owner: any('content owner'), cstatus: any('content status', 'content status (our)', 'content', 'script status', 'status'), // tabs head the content status column "Content Status", "Content" (PAID) or just "Status"
       link: any('creative link'), file: any('open file'), live: any('live status'), liveDate: any('status live date', 'live status date'),
-      qty: find(QTY)
+      qty: find(QTY),
+      // Brand tabs (Dec 2026, Itel-27): Delivery Date, Product, Language and Dimension columns
+      ddate: any('delivery date'), product: any('product'), lang: any('language'), dim: any('dimension', 'size', 'ratio')
     });
+    // A tab named after a brand (Itel-27) fills a blank Brand cell with that brand.
+    const tabBrand = src.brand || (src.tab ? clean(src.tab).replace(/[-_ ]*\d{2,4}$/, '').trim() : '');
     const v = (r, k) => (ix[k] >= 0 && r[ix[k]] != null ? clean(r[ix[k]]) : '');
     const rowNums = Array.isArray(src.rowNums) ? src.rowNums : [];
     return src.rows.map((r, i) => {
       const qn = parseInt(v(r, 'qty'), 10);
       return {
         src: key || kind, row: rowNums[i] || null,
-        id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand'), topic: v(r, 'topic'),
+        id: v(r, 'id'), req_date: parseDate(v(r, 'req')), req_text: v(r, 'req'), type: v(r, 'type'), brand: v(r, 'brand') || (key && key !== 'paid' ? tabBrand : ''),
+        topic: v(r, 'topic') || [v(r, 'product'), v(r, 'lang'), v(r, 'dim')].filter(Boolean).join(' · '),
+        product: v(r, 'product'), lang: v(r, 'lang'), dim: v(r, 'dim'),
         channel: v(r, 'channel'), priority: v(r, 'priority'), brief: v(r, 'brief'), owner: v(r, 'owner'), content_status: csNorm(withClient(v(r, 'cstatus'), v(r, 'cclient'), ix.cclient >= 0)),
-        eta: parseDate(v(r, 'eta')), eta_text: v(r, 'eta'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
+        eta: parseDate(v(r, 'eta')) || parseDate(v(r, 'ddate')), eta_text: v(r, 'eta') || v(r, 'ddate'), eta_from_delivery: !v(r, 'eta') && !!v(r, 'ddate'), creative_link: v(r, 'link'), design_status: withClient(v(r, 'dstatus'), v(r, 'dclient'), ix.dclient >= 0), designer: v(r, 'designer'),
         design_our: v(r, 'dstatus'), design_client: v(r, 'dclient'), content_client: v(r, 'cclient'), has_client_cols: ix.dclient >= 0 || ix.cclient >= 0,
         open_file: v(r, 'file'), has_file_col: ix.file >= 0, has_cs_col: ix.cstatus >= 0, live_status: v(r, 'live'), live_date: parseDate(v(r, 'liveDate')),
         qty: qn > 0 ? qn : null
@@ -3070,7 +3108,7 @@ function bulkHistory_(body) {
       if ((open || G.review || G.shared) && !des.length) flags.push('No designer assigned');
       if (G.done && !des.length) flags.push('Completed, no designer');
       if (G.done && !/^https?:/i.test(clean(r.creative_link))) flags.push('Completed, no creative link');
-      if (!dsU && !csU) flags.push('Design and content status blank');
+      if (!dsU && !csU && !r.has_client_cols) flags.push('Design and content status blank'); // brand tabs start blank: blank reads as To be picked
       if ((G.done || G.shared || G.review) && ['UNDER REVIEW', 'INCOMPLETE BRIEF', 'TBP'].includes(csU)) flags.push('Design finished but brief not approved');
       if (!clean(r.brand)) flags.push('No brand');
       if (!idU) flags.push('No Creative_ID');
@@ -3096,6 +3134,7 @@ function bulkHistory_(body) {
         ddate, month: ddate ? ddate.slice(0, 7) : '', date_basis: G.done ? (eta ? 'eta' : 'request') : '',
         live_status: clean(r.live_status).replace(/^Luanch/i, 'Launch'),
         brief: clean(r.brief), link: clean(r.creative_link), file: clean(r.open_file), fileCol: !!r.has_file_col,
+        product: clean(r.product), lang: clean(r.lang), dim: clean(r.dim), eta_from_delivery: !!r.eta_from_delivery,
         has_client_cols: !!r.has_client_cols, design_our: clean(r.design_our), design_client: clean(r.design_client), content_client: clean(r.content_client),
         flags: flags.join('; ')
       };
