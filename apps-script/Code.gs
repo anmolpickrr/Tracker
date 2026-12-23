@@ -2413,18 +2413,21 @@ function formatBrandTab(tabName) {
   const col = function (n) { return head.indexOf(n) + 1; };
   const last = Math.max(2, sh.getRange('A:A').getDisplayValues().filter(function (r) { return r[0]; }).length);
   const rows = sh.getMaxRows() - 1, done = [];
+  /* A tab turned into a Sheets table has typed columns whose type, format and dropdown only the table controls:
+     those steps are skipped (the table already has its own filter and dropdowns) instead of stopping the run. */
+  const step = function (label, fn) { try { fn(); } catch (e) { done.push(label + ' skipped (' + String(e.message || e).replace(/^Exception: /, '') + ')'); } };
   sh.setFrozenRows(1); done.push('header row frozen');
   const width = head.filter(String).length;
-  if (!sh.getFilter()) { sh.getRange(1, 1, last, width).createFilter(); done.push('filter on A1:' + sh.getRange(1, width).getA1Notation().replace(/\d+/, '') + last); }
-  ['content eta', 'design eta', 'delivery date'].forEach(function (n) { const c = col(n); if (c) { sh.getRange(2, c, rows, 1).setNumberFormat('d-mmm-yyyy'); done.push(n + ' as dates'); } });
-  const wk = col('week'); if (wk && !sh.getRange(2, wk).getDataValidation()) { /* keeps a Week dropdown the owner already made */ sh.getRange(2, wk, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'], true).setAllowInvalid(true).build()); done.push('Week dropdown'); }
+  step('filter', function () { if (!sh.getFilter()) { sh.getRange(1, 1, last, width).createFilter(); done.push('filter on A1:' + sh.getRange(1, width).getA1Notation().replace(/\d+/, '') + last); } });
+  ['content eta', 'design eta', 'delivery date'].forEach(function (n) { const c = col(n); if (c) step(n + ' date format', function () { sh.getRange(2, c, rows, 1).setNumberFormat('d-mmm-yyyy'); done.push(n + ' as dates'); }); });
+  const wk = col('week'); if (wk) step('Week dropdown', function () { if (sh.getRange(2, wk).getDataValidation()) return; /* keeps a Week dropdown the owner already made */ sh.getRange(2, wk, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'], true).setAllowInvalid(true).build()); done.push('Week dropdown'); });
   const ty = col('creative type');
-  if (ty) {
+  if (ty) step('Creative Type dropdown', function () {
     const r = sh.getRange(2, ty), dv = r.getDataValidation(); let opts = [];
     if (dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) opts = dv.getCriteriaValues()[0].slice();
     sh.getRange(2, ty, last - 1, 1).getDisplayValues().forEach(function (v) { const t = String(v[0]).trim(); if (t && opts.indexOf(t) < 0) opts.push(t); });
     sh.getRange(2, ty, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(opts, true).setAllowInvalid(true).build()); done.push('Creative Type dropdown (' + opts.length + ' options)');
-  }
+  });
   Logger.log(tabName + ': ' + done.join('; '));
   return done;
 }
