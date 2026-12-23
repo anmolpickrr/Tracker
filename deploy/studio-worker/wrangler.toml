@@ -1,0 +1,9 @@
+# Cloudflare Worker for studio.fastrr.ai/tracker (see README.md in this folder). Deploy: npx wrangler deploy
+name = "tracker-studio"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [
+  { pattern = "studio.fastrr.ai/tracker", zone_name = "fastrr.ai" },
+  { pattern = "studio.fastrr.ai/tracker/*", zone_name = "fastrr.ai" }
+]

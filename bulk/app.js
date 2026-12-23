@@ -402,7 +402,7 @@
     document.body.innerHTML = `
     <div class="app ${railMin ? 'rail-min' : ''} ${sideMin ? 'side-min' : ''}" id="app">
       <aside class="rail" aria-label="Projects">
-        <div class="rail-top"><a class="brandline" href="${BK.GAS ? (window.CO_GAS_URL || '#') : '../'}" target="_top" data-tip="Tracker|Open the main Tracker dashboard.">${LOGO('side')}<span><b>Bulk deliveries</b><small>Creative Ops</small></span></a><button class="ib" id="railBtn" data-tip="rail" aria-label="Collapse sidebar">${ICON.left}</button></div>
+        <div class="rail-top"><a class="brandline" href="${BK.GAS ? (window.CO_GAS_URL || '#') : /^\/tracker(\/|$)/.test(location.pathname) ? '/tracker/team/' : '../'}" target="_top" data-tip="Tracker|Open the main Tracker dashboard.">${LOGO('side')}<span><b>Bulk deliveries</b><small>Creative Ops</small></span></a><button class="ib" id="railBtn" data-tip="rail" aria-label="Collapse sidebar">${ICON.left}</button></div>
         <label class="search"><span>${ICON.search}</span><input id="pq" placeholder="Find a project" aria-label="Find a project"></label>
         <div class="rail-h"><span>${client() ? 'Your brand' : 'Bulk projects'}</span><span class="num" id="pcount">${S.projects.length}</span></div>
         <nav class="plist" id="plist" data-tip="projects"></nav>
