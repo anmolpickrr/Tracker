@@ -39,7 +39,8 @@ function defaultPerms_(role) {
   // Workspace (Nov 2026): everyone except Admins sees and manages only the tasks assigned to them; on those tasks they
   // can change the status, read the brief and submit the creative link. The owner can switch each of these per person,
   // and give access to others' tasks (scope "all").
-  const p = { pages: PAGE_KEYS.filter(function (k) { return k !== 'health' && k !== 'issues'; }), edit: false, export: true, load: false, team: false, fasty: true, scope: 'own', packages: '', pricing: false, status: false, briefs: true, links: true, eta: false, delivery: false, assign: false, details: false, issueFix: false };
+  const p = { pages: PAGE_KEYS.filter(function (k) { return k !== 'health' && k !== 'issues'; }), edit: false, export: true, load: false, team: false, fasty: true, scope: 'own', packages: '', pricing: false, status: false, briefs: true, links: true, eta: false, delivery: false, assign: false, details: false, issueFix: false, tracker: true, bulk: true };
+  // Areas (Dec 2026): Tracker and Bulk deliveries are switched on or off per person; both on unless the owner changes it.
   // Task fields, each switched on per person (Nov 2026): eta = Design ETA of open work, delivery = the date of
   // completed work (its Design ETA), status, assign = designer, details = brand requirement details (priority,
   // number of creatives). Admins have all of them.
@@ -51,10 +52,10 @@ function defaultPerms_(role) {
 }
 function permsOf_(u) {
   if (!u) return defaultPerms_('Viewer');
-  if (u.owner || isOwner_(u.email)) { const all = defaultPerms_('Admin'); all.owner = true; all.packages = 'edit'; all.pricing = true; all.hof = 'edit'; return all; }
+  if (u.owner || isOwner_(u.email)) { const all = defaultPerms_('Admin'); all.owner = true; all.tracker = true; all.bulk = true; all.packages = 'edit'; all.pricing = true; all.hof = 'edit'; return all; }
   const p = defaultPerms_(u.role), o = u.perms || {};
   if (Array.isArray(o.pages)) p.pages = o.pages.filter(function (k) { return PAGE_KEYS.indexOf(k) >= 0; });
-  ['edit', 'export', 'load', 'team', 'fasty', 'pricing', 'status', 'briefs', 'links', 'eta', 'delivery', 'assign', 'details', 'issueFix'].forEach(function (k) { if (typeof o[k] === 'boolean') p[k] = o[k]; });
+  ['edit', 'export', 'load', 'team', 'fasty', 'pricing', 'status', 'briefs', 'links', 'eta', 'delivery', 'assign', 'details', 'issueFix', 'tracker', 'bulk'].forEach(function (k) { if (typeof o[k] === 'boolean') p[k] = o[k]; });
   if (o.scope === 'own' || o.scope === 'all') p.scope = o.scope;
   if (o.packages === 'view' || o.packages === 'edit' || o.packages === '') p.packages = o.packages;
   p.hof = o.hof === 'award' || o.hof === 'edit' ? o.hof : '';
@@ -68,12 +69,16 @@ function cleanPerms_(o) {
   const out = {};
   if (Array.isArray(o.pages)) out.pages = o.pages.map(String).filter(function (k, i, a) { return PAGE_KEYS.indexOf(k) >= 0 && a.indexOf(k) === i; });
   if (out.pages && o.studioSet === true) out.studioSet = true; // the owner has set this person's sections since Studio arrived
-  ['edit', 'export', 'load', 'team', 'fasty', 'pricing', 'status', 'briefs', 'links', 'eta', 'delivery', 'assign', 'details', 'issueFix'].forEach(function (k) { if (typeof o[k] === 'boolean') out[k] = o[k]; });
+  ['edit', 'export', 'load', 'team', 'fasty', 'pricing', 'status', 'briefs', 'links', 'eta', 'delivery', 'assign', 'details', 'issueFix', 'tracker', 'bulk'].forEach(function (k) { if (typeof o[k] === 'boolean') out[k] = o[k]; });
   if (o.scope === 'own' || o.scope === 'all') out.scope = o.scope;
   if (o.packages === 'view' || o.packages === 'edit' || o.packages === '') out.packages = o.packages;
   if (o.hof === 'award' || o.hof === 'edit' || o.hof === '') out.hof = o.hof;
   return out;
 }
+/* Which dashboard a request is for: Bulk deliveries sends app 'bulk'; bulk actions always count as Bulk. */
+function areaOf_(body) { return body && (body.app === 'bulk' || /^bulk/.test(String(body.action || ''))) ? 'bulk' : 'tracker'; }
+function areaOk_(u, area) { if (!u) return false; if (u.owner || isOwner_(u.email)) return true; const p = permsOf_(u); return area === 'bulk' ? p.bulk !== false : p.tracker !== false; }
+const AREA_FREE = { me: 1, signout: 1, beat: 1, ver: 1 }; // harmless calls either page makes while showing "no access here"
 function allowed_(u, action) {
   if (!NEEDS[action]) return false;
   if (OWNER_ONLY[action]) return !!(u.owner || isOwner_(u.email));
@@ -505,6 +510,7 @@ function doPost(e) {
     if (!who.ok) return json_(who);
     const user = who.user, need = NEEDS[body.action];
     if (!need) return json_({ ok: false, error: 'unknown_action' });
+    if (!AREA_FREE[body.action] && !areaOk_(user, areaOf_(body))) return json_({ ok: false, error: areaOf_(body) === 'bulk' ? 'no_bulk' : 'no_tracker' });
     if (!allowed_(user, body.action)) return json_({ ok: false, error: 'forbidden', need: OWNER_ONLY[body.action] ? 'Owner' : need, role: user.role });
     // Reads
     if (body.action === 'me') return json_({ ok: true, user: publicUser_(user) });
@@ -1172,7 +1178,8 @@ function signin_(body, trusted) {
       u = Object.assign({}, u, patch);
     }
     if (u && u.status === 'Approved') {
-      audit_([{ who: u.email, role: u.role, action: 'Signed in' }]);
+      if (!areaOk_(u, areaOf_(body))) { audit_([{ who: u.email, role: u.role, action: 'Sign-in blocked', record: u.email, details: 'No ' + (areaOf_(body) === 'bulk' ? 'Bulk' : 'Tracker') + ' access' }]); return { ok: true, status: 'area', area: areaOf_(body), user: publicUser_(u) }; }
+      audit_([{ who: u.email, role: u.role, action: 'Signed in' + (areaOf_(body) === 'bulk' ? ' (Bulk)' : '') }]);
       return { ok: true, status: 'approved', session: makeSession_(u.email), user: publicUser_(u) };
     }
     // Whole-domain access: a waiting request from a domain the owner opened up is approved at once.
@@ -1329,7 +1336,10 @@ function setAccess_(body, admin) {
     appendUser_({ email: email, name: name, role: role || 'Viewer', status: status || 'Approved', note: 'Added by ' + admin.email, requestedOn: now, decidedBy: admin.email, decidedOn: now });
     if ((role || 'Viewer') !== 'Admin' && !teamExcept_({ email: email, name: name })) { const nu0 = userByEmail_(email); if (nu0) updateUser_(nu0, { perms: JSON.stringify(teamPerms_(body.perms && body.perms.pages)) }); }
     else if (body.perms) { const nu = userByEmail_(email); if (nu) updateUser_(nu, { perms: JSON.stringify(cleanPerms_(Object.assign({}, body.perms, { studioSet: true })) || {}) }); }
-    changes.push(Object.assign({}, base, { action: 'User added by admin', field: 'Access', before: '', after: (role || 'Viewer') + ', ' + (status || 'Approved') }));
+    // Tracker / Bulk access chosen when adding (both on when not given)
+    const ar = body.areas || body.perms || {}, areas = {}; ['tracker', 'bulk'].forEach(function (k) { if (typeof ar[k] === 'boolean') areas[k] = ar[k]; });
+    if (Object.keys(areas).length) { const nu2 = userByEmail_(email); if (nu2) { let cur = {}; try { cur = nu2.perms ? (typeof nu2.perms === 'string' ? JSON.parse(nu2.perms) : nu2.perms) : {}; } catch (e) { cur = {}; } updateUser_(nu2, { perms: JSON.stringify(Object.assign({}, cur, areas)) }); } }
+    changes.push(Object.assign({}, base, { action: 'User added by admin', field: 'Access', before: '', after: (role || 'Viewer') + ', ' + (status || 'Approved') + (areas.tracker === false ? ', Bulk only' : areas.bulk === false ? ', Tracker only' : '') }));
     u = userByEmail_(email);
     if ((status || 'Approved') === 'Approved') notifyApproved_(u);
   } else {
@@ -1346,6 +1356,17 @@ function setAccess_(body, admin) {
       const np = body.perms === null ? null : cleanPerms_(Object.assign({}, body.perms, { studioSet: true }));
       const before = JSON.stringify(permsOf_(u)), after = JSON.stringify(permsOf_(Object.assign({}, u, { perms: np })));
       if (before !== after || (body.perms === null && u.perms)) { patch.perms = np ? JSON.stringify(np) : ''; changes.push(Object.assign({}, base, { action: 'Permissions changed', field: 'Permissions', before: permText_(permsOf_(u)), after: permText_(permsOf_(Object.assign({}, u, { perms: np }))) })); }
+    }
+    if (body.areas && typeof body.areas === 'object') { // Tracker / Bulk switches only; the rest of their permissions stay as they are
+      const cur = Object.assign({}, patch.perms !== undefined ? (patch.perms ? JSON.parse(patch.perms) : {}) : (u.perms || {})), was = permsOf_(u);
+      ['tracker', 'bulk'].forEach(function (k) { if (typeof body.areas[k] === 'boolean') cur[k] = body.areas[k]; });
+      const now2 = permsOf_(Object.assign({}, u, { perms: cur }));
+      if (now2.tracker !== was.tracker || now2.bulk !== was.bulk) {
+        patch.perms = JSON.stringify(cur);
+        const lbl = function (p) { return [p.tracker !== false ? 'Tracker' : '', p.bulk !== false ? 'Bulk' : ''].filter(String).join(' + ') || 'None'; };
+        changes.push(Object.assign({}, base, { action: 'Permissions changed', field: 'Dashboard access', before: lbl(was), after: lbl(now2) }));
+        if (now2.tracker === false && now2.bulk === false) patch.validFrom = now.getTime();
+      }
     }
     if (!changes.length) return { ok: true, user: publicUser_(u) };
     patch.decidedBy = admin.email; patch.decidedOn = now;
@@ -2379,6 +2400,33 @@ function brandTabs_() {
     if (Object.keys(src).some(function (k) { return kindOf_(k) === 'paid' && String(src[k].tab || '').toLowerCase() === t.tab.toLowerCase() && sheetIdOr_(src[k].sheet) === t.id; })) return;
     if (!src[t.key]) src[t.key] = { sheet: t.id, tab: t.tab, kind: 'paid', optional: true };
   });
+}
+/** Run from the editor (once per brand tab): tidies a brand tab such as Itel-27 so people and the dashboard read it
+ * the same way. It only sets formatting, dropdowns and a filter; no column, tab or value is added, moved or renamed.
+ * Header frozen, a filter on the filled rows, dates shown as 4-Jan-2027, Week as a dropdown, and the creative types
+ * already used in the tab added to the Creative Type dropdown (the existing options are kept). */
+function formatBrandTab(tabName) {
+  tabName = tabName || BRAND_TABS_[0];
+  const s = CONFIG.sources.paid; const sh = SpreadsheetApp.openById(sheetId_(s.sheet)).getSheetByName(tabName);
+  if (!sh) throw new Error('Tab "' + tabName + '" not found');
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  const col = function (n) { return head.indexOf(n) + 1; };
+  const last = Math.max(2, sh.getRange('A:A').getDisplayValues().filter(function (r) { return r[0]; }).length);
+  const rows = sh.getMaxRows() - 1, done = [];
+  sh.setFrozenRows(1); done.push('header row frozen');
+  const width = head.filter(String).length;
+  if (!sh.getFilter()) { sh.getRange(1, 1, last, width).createFilter(); done.push('filter on A1:' + sh.getRange(1, width).getA1Notation().replace(/\d+/, '') + last); }
+  ['content eta', 'design eta'].forEach(function (n) { const c = col(n); if (c) { sh.getRange(2, c, rows, 1).setNumberFormat('d-mmm-yyyy'); done.push(n + ' as dates'); } });
+  const wk = col('week'); if (wk) { sh.getRange(2, wk, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7', 'Week 8'], true).setAllowInvalid(true).build()); done.push('Week dropdown'); }
+  const ty = col('creative type');
+  if (ty) {
+    const r = sh.getRange(2, ty), dv = r.getDataValidation(); let opts = [];
+    if (dv && dv.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) opts = dv.getCriteriaValues()[0].slice();
+    sh.getRange(2, ty, last - 1, 1).getDisplayValues().forEach(function (v) { const t = String(v[0]).trim(); if (t && opts.indexOf(t) < 0) opts.push(t); });
+    sh.getRange(2, ty, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(opts, true).setAllowInvalid(true).build()); done.push('Creative Type dropdown (' + opts.length + ' options)');
+  }
+  Logger.log(tabName + ': ' + done.join('; '));
+  return done;
 }
 /* Source key for a sheet + tab picked in Setup. The page computes the same key (bulk/core.js projKey). */
 function projKey_(id, tab) { return 'paid' + String(tab).replace(/[^A-Za-z0-9]/g, '').slice(0, 24) + 'X' + String(id).replace(/[^A-Za-z0-9]/g, '').slice(0, 6); }
@@ -3754,7 +3802,7 @@ function removeDeliveredOn_() {
 
 /* Only the person's own tasks (permission "scope: own"): rows whose designer/editor or content owner names them. */
 function permText_(p) {
-  return 'pages: ' + p.pages.join(', ') + '; edit tasks: ' + (p.edit ? 'yes' : 'no') + '; download data: ' + (p.export ? 'yes' : 'no') + '; workload and others\' work: ' + (p.load ? 'yes' : 'no') + '; manage team list: ' + (p.team ? 'yes' : 'no') + '; Fasty: ' + (p.fasty ? 'yes' : 'no') + '; tasks: ' + (p.scope === 'own' ? 'only their own' : 'all') + '; brand packages: ' + (p.packages === 'edit' ? 'view and edit' : p.packages === 'view' ? 'view' : 'no');
+  return 'access: ' + [p.tracker !== false ? 'Tracker' : '', p.bulk !== false ? 'Bulk' : ''].filter(String).join(' + ') + (p.tracker === false && p.bulk === false ? 'none' : '') + '; pages: ' + p.pages.join(', ') + '; edit tasks: ' + (p.edit ? 'yes' : 'no') + '; download data: ' + (p.export ? 'yes' : 'no') + '; workload and others\' work: ' + (p.load ? 'yes' : 'no') + '; manage team list: ' + (p.team ? 'yes' : 'no') + '; Fasty: ' + (p.fasty ? 'yes' : 'no') + '; tasks: ' + (p.scope === 'own' ? 'only their own' : 'all') + '; brand packages: ' + (p.packages === 'edit' ? 'view and edit' : p.packages === 'view' ? 'view' : 'no');
 }
 /* The team-list entry for a signed-in person (by name or alias), or null. "Only their own work" depends on it. */
 /* Which team-list entry a signed-in person is. In order: their email written under "Also written as"; their Google

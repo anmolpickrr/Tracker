@@ -168,7 +168,7 @@
     const body = parse(typeof res.text === 'string' ? res.text : await res.text());
     if (body.ok && window.__liveAct) { const f = payload.fields || {}, W = { updateTask: () => 'Updated ' + (payload.id || 'a task') + ': ' + Object.keys(f).map((k) => k + ' → ' + f[k]).join(', '), noteSave: () => 'Saved a note', noteDelete: () => 'Deleted a note', noteAction: () => 'Updated an action in a note', setMember: () => 'Changed the team list' }; if (W[payload.action]) window.__liveAct('update', W[payload.action]()); }
     // only the session this request carried can be 'lost' (a reply to an older request must not sign out a fresh sign-in)
-    if (!quiet && !body.ok && ['signin_required', 'session_expired', 'no_access'].includes(body.error)) { if (sentWith === A.session) lostAccess(body); throw new AuthLost(body.error); }
+    if (!quiet && !body.ok && ['signin_required', 'session_expired', 'no_access', 'no_tracker'].includes(body.error)) { if (sentWith === A.session) lostAccess(body); throw new AuthLost(body.error); }
     return body;
   }
   async function keyGet(params) {
@@ -5029,7 +5029,7 @@
       const row = el('div', 'pm-act');
       const save = el('button', 'co-btn primary', 'Save changes'); save.type = 'button';
       const undo = el('button', 'co-btn', 'Undo changes'); undo.type = 'button'; undo.addEventListener('click', () => { PR.draft = null; drawPerson(); });
-      save.addEventListener('click', () => { PR.draft = null; const perms = { hof: st.hof, pages: [...st.pages], scope: st.scope, packages: st.packages, edit: st.edit, team: st.team, export: st.export, load: st.load, fasty: st.fasty, pricing: st.pricing, status: st.status, briefs: st.briefs, links: st.links, eta: st.eta, delivery: st.delivery, assign: st.assign, details: st.details, issueFix: st.issueFix }; setAccess(u.email, { perms }, 'Access saved for ' + (u.name || u.email)); });
+      save.addEventListener('click', () => { PR.draft = null; const perms = { hof: st.hof, pages: [...st.pages], scope: st.scope, packages: st.packages, edit: st.edit, team: st.team, export: st.export, load: st.load, fasty: st.fasty, pricing: st.pricing, status: st.status, briefs: st.briefs, links: st.links, eta: st.eta, delivery: st.delivery, assign: st.assign, details: st.details, issueFix: st.issueFix, tracker: (u.perms || {}).tracker !== false, bulk: (u.perms || {}).bulk !== false }; setAccess(u.email, { perms }, 'Access saved for ' + (u.name || u.email)); });
       row.append(save, undo);
       if (u.custom) { const rs = el('button', 'co-btn ghost', 'Reset to ' + ROLE_LABEL[u.role] + ' defaults'); rs.type = 'button'; rs.addEventListener('click', () => setAccess(u.email, { perms: null }, (u.name || u.email) + ': back to ' + ROLE_LABEL[u.role] + ' defaults')); row.append(rs); }
       foot.append(row); box.append(foot); permEl.append(box);
@@ -5140,7 +5140,7 @@
     const order = { Approved: 0, Revoked: 1, Denied: 2 };
     let list = AX.users.filter((u) => u.status !== 'Pending').sort((a, b) => (order[a.status] - order[b.status]) || ((b.owner ? 9 : RANK[b.role]) - (a.owner ? 9 : RANK[a.role])) || (a.name || a.email).localeCompare(b.name || b.email));
     if (AXU.lv) list = list.filter((u) => axLevel(u) === AXU.lv);
-    if (AXU.q) list = list.filter((u) => ((u.name || '') + ' ' + u.email + ' ' + (u.team || '')).toLowerCase().includes(AXU.q));
+    if (AXU.q) list = list.filter((u) => ((u.name || '') + ' ' + u.email + ' ' + (u.team || '') + ' ' + ((u.perms || {}).tracker !== false ? 'tracker' : '') + ' ' + ((u.perms || {}).bulk !== false ? 'bulk' : '')).toLowerCase().includes(AXU.q));
     if (!list.length) { box.append(el('p', 'co-note ax-empty', AXU.q || AXU.lv ? 'Nobody matches. Clear the search or pick Everyone.' : 'Nobody yet. Add someone above.')); return; }
     let lastGroup = '';
     list.forEach((u) => {
@@ -5159,6 +5159,21 @@
       if (locked || u.status !== 'Approved') { const pill = el('span', 'ax-pill r-' + (u.owner ? 'Admin' : u.role), u.owner ? 'Admin' : ROLE_LABEL[u.role]); lv.append(pill); }
       else { const s = roleSelect(u.role); s.classList.add('ax-rsel', 'r-' + u.role); s.addEventListener('change', () => setAccess(u.email, { role: s.value }, (u.name || u.email) + ': ' + ROLE_LABEL[s.value])); lv.append(s); }
       if (u.custom && u.status === 'Approved' && !u.owner) lv.append(el('span', 'ax-tag', 'Custom'));
+      if (u.status === 'Approved') { // Dashboard access: Tracker and Bulk deliveries, switched on or off separately
+        const P0 = u.perms || {}, ar = el('div', 'ax-areas');
+        [['tracker', 'Tracker'], ['bulk', 'Bulk']].forEach(([k, l]) => {
+          const on = u.owner || P0[k] !== false, b = el('button', 'ax-area ' + (on ? 'on' : 'off'), l); b.type = 'button';
+          b.title = locked ? l + ' access' : (on ? 'Has ' : 'No ') + l + ' access. Click to ' + (on ? 'remove' : 'give') + ' it.'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (locked) b.disabled = true;
+          else b.addEventListener('click', () => {
+            const other = k === 'tracker' ? 'bulk' : 'tracker';
+            if (on && P0[other] === false && !confirm((u.name || u.email) + ' will have no dashboard access at all. Continue?')) return;
+            setAccess(u.email, { areas: { [k]: !on } }, (u.name || u.email) + ': ' + l + ' access ' + (on ? 'removed' : 'given'));
+          });
+          ar.append(b);
+        });
+        lv.append(ar);
+      }
       /* what they can open */
       const cv = el('div', 'ax-can');
       if (u.owner) cv.append(el('span', 'ax-can-n', 'Everything'), el('small', '', 'Owner'));
@@ -5227,6 +5242,9 @@
   const TEAM_PAGES = ['mine', 'today', 'tasks', 'notes', 'brands']; // the team default (server: TEAM_PERMS)
   const AXP = secPicker(TEAM_PAGES);
   document.getElementById('ax-role').after(AXP);
+  const AXA = el('div', 'ax-areas-pick'); AXA.append(el('span', 'ax-areas-l', 'Dashboards'));
+  [['tracker', 'Tracker'], ['bulk', 'Bulk deliveries']].forEach(([k, l]) => { const lab = el('label', 'ax-area-ck'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = true; c.dataset.area = k; lab.append(c, document.createTextNode(' ' + l)); AXA.append(lab); });
+  AXP.after(AXA);
   document.getElementById('ax-role').addEventListener('change', (e) => { if (!AXP.touched) AXP.set(e.target.value === 'Viewer' ? TEAM_PAGES : DEF_PAGES(e.target.value)); });
   document.getElementById('ax-add').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -5234,9 +5252,12 @@
     const msg = document.getElementById('ax-msg');
     if (!A.domains.some((d) => email.endsWith('@' + d))) { msg.textContent = 'Use a ' + A.domains.map((d) => '@' + d).join(' or ') + ' address.'; return; }
     const exists = (AX.users || []).find((u) => u.email === email);
+    const areas = {}; AXA.querySelectorAll('[data-area]').forEach((c) => { areas[c.dataset.area] = c.checked; });
+    if (!areas.tracker && !areas.bulk) { msg.textContent = 'Tick Tracker, Bulk deliveries or both.'; return; }
     msg.textContent = '';
-    setAccess(email, Object.assign({ status: 'Approved', role }, perms ? { perms } : {}), email + ' can now sign in: ' + ROLE_LABEL[role]);
-    e.target.reset(); AXP.touched = false; AXP.set(TEAM_PAGES);
+    const tag = areas.tracker && areas.bulk ? 'Tracker + Bulk' : areas.tracker ? 'Tracker only' : 'Bulk only';
+    setAccess(email, Object.assign({ status: 'Approved', role, areas }, perms ? { perms } : {}), email + ' can now sign in: ' + ROLE_LABEL[role] + ' · ' + tag);
+    e.target.reset(); AXP.touched = false; AXP.set(TEAM_PAGES); AXA.querySelectorAll('[data-area]').forEach((c) => { c.checked = true; });
   });
 
   /* Reminder times (IST minutes since midnight); the web app sends the admin's settings with every check. */
@@ -6953,9 +6974,11 @@
     $g('gate-asme').hidden = !asMe; $g('g-signup').hidden = asMe;
     if (asMe) $g('gate-asme').textContent = 'Request access as ' + G.unknown.email;
   }
-  function gateState(title, text, again) {
+  function gateState(title, text, again, go) {
     $g('gate-tabs').hidden = true; document.querySelectorAll('[data-gpanel]').forEach((p) => { p.hidden = true; });
     $g('gate-state').hidden = false; $g('gs-title').textContent = title; $g('gs-text').textContent = text; $g('gs-again').hidden = !again;
+    const old = document.getElementById('gs-go'); if (old) old.remove();
+    if (go === 'bulk') { const a = document.createElement('a'); a.id = 'gs-go'; a.className = 'co-btn primary'; a.textContent = 'Open Bulk deliveries'; a.target = '_top'; a.href = (window.CO_GAS_URL ? window.CO_GAS_URL + '?page=bulk' : 'bulk/'); $g('gs-text').after(a); }
     gateMsg('');
   }
   let gateNote = '';
@@ -7006,6 +7029,7 @@
     }
     if (body.status === 'unknown') { G.unknown = who; gateTab('signup'); gateMsg(who.email + ' does not have access yet. Tell us your team and request access.'); return; }
     if (body.status === 'pending') return gateState(body.isNew ? 'Request sent' : 'Waiting for approval', (body.isNew ? 'Thanks' + first + '. ' + who.email + ' does not have access yet, so a request has been sent to the Creative Head.' : 'Your request for ' + who.email + ' is still with the Creative Head.') + ' You will get an email once it is approved, then log in here. Until then the dashboard shows no data.', true);
+    if (body.status === 'area') return gateState('No Tracker access', who.email + ' has access to Bulk deliveries only. Open Bulk deliveries, or ask an admin for Tracker access.', false, 'bulk');
     if (body.status === 'denied') return gateState('Request declined', 'The request for ' + who.email + ' was declined. Talk to the Creative Head if you need access.', false);
     return gateState('Access removed', 'Access for ' + who.email + ' has been removed. Talk to the Creative Head if you need it back.', false);
   }
@@ -7040,6 +7064,7 @@
     if (signingOut) return;
     const msg = body.error === 'session_expired' ? 'Your sign-in has ended. Log in again to continue.'
       : body.error === 'no_access' ? (body.status === 'Pending' ? 'Your access request is still waiting for approval.' : 'Your access to this dashboard has been removed. Talk to the Creative Head if you need it back.')
+      : body.error === 'no_tracker' ? 'Your access is for Bulk deliveries only. Ask an admin if you need Tracker too.'
       : '';
     A.session = ''; LS.set('co.session', null); LS.set('co.me', null); DC.clear();
     if (A.user) { try { sessionStorage.setItem('co.gatemsg', msg); } catch (e) { /* ignore */ } A.user = null; location.reload(); return; }

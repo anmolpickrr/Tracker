@@ -281,12 +281,13 @@
     run(payload, ms) {
       return new Promise((ok, no) => {
         const tm = setTimeout(() => no(new Error('The server took too long to answer. Try again.')), ms || 60000);
-        google.script.run.withSuccessHandler(t => { clearTimeout(tm); try { const b = JSON.parse(t); b.ok === false ? no(Object.assign(new Error(b.error === 'forbidden' ? 'Your Tracker permissions do not allow this.' : b.error || 'Failed'), { body: b })) : ok(b); } catch (e) { no(e); } })
-          .withFailureHandler(e => { clearTimeout(tm); no(e); }).gasCall(JSON.stringify(Object.assign({ session: this.session }, payload)));
+        google.script.run.withSuccessHandler(t => { clearTimeout(tm); try { const b = JSON.parse(t); b.ok === false ? no(Object.assign(new Error(b.error === 'forbidden' ? 'Your Tracker permissions do not allow this.' : b.error === 'no_bulk' ? 'You do not have Bulk deliveries access. Ask an admin to give it to you.' : b.error || 'Failed'), { body: b })) : ok(b); } catch (e) { no(e); } })
+          .withFailureHandler(e => { clearTimeout(tm); no(e); }).gasCall(JSON.stringify(Object.assign({ session: this.session, app: 'bulk' }, payload)));
       });
     },
     async init() {
       const b = await this.run({ action: 'gasSignin', intent: 'login' }, 60000);
+      if (b.status === 'area') throw new Error('You do not have Bulk deliveries access. Ask an admin to give it to you in Tracker → Access.');
       if (b.status && b.status !== 'approved') throw new Error('Your Tracker access is ' + b.status + '. Open Tracker to request access.');
       this.session = b.session || '';
       const u = b.user || {};

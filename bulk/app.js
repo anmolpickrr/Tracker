@@ -222,7 +222,7 @@
       if (!P() || !S.projects.some(p => p.pid === S.pid)) S.pid = (S.projects[0] || {}).pid || '';
       if (!warm) applyView(canSwitch() ? LS.get('preview', null) : null, true);
     } catch (e) {
-      if (/access is|permissions/i.test(e.message || '')) { BK.Store.clear(); LS.set('who', ''); }
+      if (/access is|permissions|Bulk deliveries access/i.test(e.message || '')) { BK.Store.clear(); LS.set('who', ''); }
       if (warm) { S.sync = 'delayed'; syncPill(); toast('Showing your last saved copy — live data could not load: ' + (e.message || e), true); setInterval(poll, 45000); return; }
       return fatal(e.message || String(e));
     }
