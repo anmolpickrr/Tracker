@@ -253,7 +253,8 @@
   /* Admins: both Apps Script copies must run the newest code. Shown once per session when they do not. */
   async function checkDeploys() {
     if (!lead() || api.mode === 'demo' || S.deployChecked) return; S.deployChecked = true;
-    try { const r = await api.deployCheck(); if (r && r.inSync === false) { const bad = (r.copies || []).filter(c => !c.ok); toast(`Server copies out of sync — ${bad.map(c => `${c.copy}: ${c.problems.join('; ')}`).join(' · ')}`, true, null, true); } }
+    try { const r = await api.deployCheck(); const bad = ((r && r.copies) || []).filter(c => !c.ok && !/only one copy has reported/.test((c.problems || []).join(' ')));
+      const key = 'deployWarn', day = today(); if (bad.length && LS.get(key, '') !== day) { LS.set(key, day); toast(`Server copies out of sync — ${bad.map(c => `${c.copy}: ${c.problems.join('; ')}`).join(' · ')}`, true); } }
     catch (e) { /* an older server without this check: nothing to show */ }
   }
 

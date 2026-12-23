@@ -3710,7 +3710,8 @@ function deployCheck_() {
     if (r[8]) problems.push(String(r[8]));
     return { copy: r[0], installed: r[4], live: r[5], updatedAt: r[6] instanceof Date ? r[6].toISOString() : '', checkedAt: checked ? new Date(checked).toISOString() : '', ok: !problems.length, problems: problems };
   });
-  if (copies.length < 2) copies.push({ copy: copies.length ? 'Other copy' : 'Copies', ok: false, problems: [copies.length ? 'only one copy has reported; the other needs one update run with this code (paste Code.gs once, or wait for its timer)' : 'no copy has reported yet'] });
+  /* A copy that has never reported is not assumed to exist (the second deployment may be retired): only copies with a row are checked. */
+  if (!copies.length) copies.push({ copy: copies.length ? 'Other copy' : 'Copies', ok: false, problems: [copies.length ? 'only one copy has reported; the other needs one update run with this code (paste Code.gs once, or wait for its timer)' : 'no copy has reported yet'] });
   return { ok: true, github: gh, inSync: copies.every(function (c) { return c.ok; }), copies: copies };
 }
 /** Run from the editor to see both copies side by side in the log. */
