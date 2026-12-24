@@ -2455,12 +2455,25 @@
     }
     async function saveOrder(who, ids, label) {
       const prev = SQ.orders && SQ.orders[who] ? SQ.orders[who] : null;
-      SQ.orders = Object.assign({}, SQ.orders || {}, { [who]: { order: ids, by: (A.user && (myDesigner() || A.user.name)) || 'You', at: new Date().toISOString() } });
+      const sent = SQ.sent || (SQ.sent = {}), n = (SQ.n = (SQ.n || 0) + 1); // sent = the server's time of this page's last save per person
+      SQ.orders = Object.assign({}, SQ.orders || {}, { [who]: { local: true, order: ids, by: (A.user && (myDesigner() || A.user.name)) || 'You', at: new Date().toISOString() } });
       dash.draw('standup');
       try {
-        const b = await callApi({ action: 'suOrder', set: true, who, order: ids, base: prev ? prev.at || '' : '' }, true);
+        // in line behind other saves from this page; a busy sheet is tried again instead of failing at once
+        const b = await inTurn(async () => {
+          const base = prev && !prev.local ? prev.at || '' : sent[who] || '';
+          for (let i = 0; ; i++) {
+            let r, er;
+            try { r = await callApi({ action: 'suOrder', set: true, who, order: ids, base }, true); } catch (e) { er = e; }
+            const why = er ? String(er.message || er) : r && !r.ok && !r.conflict ? String(r.error || '') : '';
+            if (i >= 4 || !/busy|try again|lock|timed? ?out|failed to fetch|network/i.test(why)) { if (er) throw er; if (r && r.ok && r.orders && r.orders[who]) sent[who] = r.orders[who].at || ''; return r; }
+            if (i === 0) toast('Google Sheets is busy, still saving the order…');
+            await new Promise((w) => setTimeout(w, [1500, 4000, 8000, 15000][i]));
+          }
+        });
         if (b && b.conflict) { SQ.orders = b.orders || SQ.orders; SQ.memo = null; SQ.at = Date.now(); dash.draw('standup'); ['mine', 'attn', 'tw'].forEach((d) => dash.draw(d)); toast((b.by ? b.by.split(' ')[0] : 'Someone') + ' changed ' + who.split(' ')[0] + '\'s order just now. Showing the latest; move it again if needed.', true); return; }
         if (!b || !b.ok) throw new Error((b && b.error) || 'not saved');
+        if (n !== SQ.n && SQ.orders[who] && SQ.orders[who].local) return; // a newer move is on its way
         SQ.orders = b.orders || SQ.orders; SQ.at = Date.now(); SQ.memo = null; ['mine', 'attn', 'tw'].forEach((d) => dash.draw(d));
         toast(label || (ids.length ? 'Order saved for ' + who.split(' ')[0] : 'Back to the automatic order'), false, { label: 'Undo', fn: () => saveOrder(who, prev ? prev.order : [], 'Order restored') });
       } catch (er) {

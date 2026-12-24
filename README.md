@@ -153,6 +153,8 @@ Both sheets are combined and each task counts once; rows without an ID or date a
 
 **Trishla (27 Nov 2026):** a one-time step (`trishlaSetup_`, flag `TRISHLA_2026_11_27b`, main copy only) adds her to the Creative Team List as an Editor, listed as "Trishla", also written as "Trishla Raj, trishla.raj@shiprocket.com", and gives her the team default access. The team-list name is shown instead of her Google profile name ("T - Inactive User"). A second one-time step (`dropOldTrishla_`, flag `TRISHLA_2026_11_27c`) deletes the old Inactive team-list row "T - Inactive User", only if no task names it. Sign-in matching (`teamMatch_`) now always prefers an Active team-list row over an Inactive one, and ignores "Inactive"/"User" as first names.
 
+**Stand-up order retry (24 Dec 2026):** `saveOrder` goes through `inTurn` and retries a busy `suOrder` (1.5, 4, 8, 15 s).
+
 **Delivery alarms: listed people only, file ringtone (23 Dec 2026, 20261223d):** unlisted dashboards get nothing (`alList`/`alFire` need `alRings`). The ringtone is `assets/alarm.mp3` (Mixkit "spaceship alarm", looped, up to 2 minutes), with the Web Audio bell only if it cannot load. Replaces the per-person synth tones and the silent reminders.
 
 **Task saves in a queue (23 Dec 2026, 20261223b):** `saveFields` sends one `updateTask` at a time per page (`inTurn`), retries "busy" up to five times, keeps the optimistic value while queued, and holds auto-reload / warns before closing while `SAVING` is not empty.

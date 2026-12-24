@@ -4,6 +4,12 @@
    go: the section the "Open" button takes you to (optional). Write for the people using the dashboard: plain words. */
 window.CO_WHATSNEW = [
   {
+    id: '2026-12-24-order-retry', date: '2026-12-24', kind: 'fixed', who: 'all', title: 'Saving the stand-up order',
+    what: 'Reordering tasks could fail with "Google Sheets was busy".',
+    does: 'The order is now saved in turn with other changes and retried while the sheet is busy.',
+    how: 'Nothing to do. If a move failed earlier, make it again.'
+  },
+  {
     id: '2026-12-23-alarm-tone', date: '2026-12-23', kind: 'improved', who: 'admin', title: 'New delivery alarm sound, for Sagun and Abhist only',
     what: 'The four delivery alarms have a new ringtone, and only Sagun and Abhist see or hear them.',
     does: 'No one else gets the header clock, the pop-up, the sound or the vibration.',
